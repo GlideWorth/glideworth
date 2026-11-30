@@ -16,7 +16,7 @@
  * set your own returns.
  */
 import { CA_2026, CA_PROVINCES_2026, defaultsForCountry } from "@glideworth/core";
-import { formatPrice, pricing } from "../../config/pricing";
+import { yearlyPriceProof } from "../../config/pricing";
 import { facts } from "../../lib/facts";
 import { sharedQuestions } from "../shared";
 import { formatMoney } from "../tax-example";
@@ -75,10 +75,7 @@ export const ca: LandingEntry = {
       label: "things the Canadian tax estimate leaves out, listed next to every result",
     },
     { value: "0", label: "bank logins: you type in balances or import a file" },
-    {
-      value: formatPrice(pricing.yearly),
-      label: `a year in US dollars, after a ${pricing.trialDays}-day free trial with no card`,
-    },
+    yearlyPriceProof(),
   ],
   questions: [
     {

@@ -12,7 +12,7 @@
  * their own savings (the evidence and the positioning are in the pull request that rewrote this copy).
  */
 import { auMinimumDrawdownRate, AU_YEARS, defaultsForCountry, pickYear } from "@glideworth/core";
-import { formatPrice, pricing } from "../../config/pricing";
+import { yearlyPriceProof } from "../../config/pricing";
 import { facts } from "../../lib/facts";
 import { sharedQuestions } from "../shared";
 import { formatMoney } from "../tax-example";
@@ -81,10 +81,7 @@ export const au: LandingEntry = {
       value: `${auSimplifications}`,
       label: "simplifications in the Australian tax estimate, listed next to your results",
     },
-    {
-      value: `US${formatPrice(pricing.yearly)}`,
-      label: `a year, after a ${pricing.trialDays}-day free trial with no card`,
-    },
+    yearlyPriceProof(),
   ],
   questions: [
     {

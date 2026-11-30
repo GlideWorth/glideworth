@@ -131,6 +131,14 @@ export function formatPrice(amount: number): string {
   return `${pricing.currencySymbol}${amount.toFixed(digits)}`;
 }
 
+/** The yearly price, stated the same way on every country home page. */
+export function yearlyPriceProof(): { value: string; label: string } {
+  return {
+    value: formatPrice(pricing.yearly),
+    label: `a year in US dollars, after a ${pricing.trialDays}-day free trial with no card`,
+  };
+}
+
 /** What a year costs on the monthly plan, and what the yearly plan saves against it. */
 export function yearlySaving(): { amount: number; percent: number; monthsFree: number } {
   const monthlyYear = pricing.monthly * 12;

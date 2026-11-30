@@ -16,7 +16,7 @@ import {
   usRmdStartAge,
 } from "@glideworth/core";
 import { pages } from "../../config/pages";
-import { formatPrice, pricing } from "../../config/pricing";
+import { yearlyPriceProof } from "../../config/pricing";
 import { facts } from "../../lib/facts";
 import { sharedQuestions } from "../shared";
 import { formatMoney } from "../tax-example";
@@ -79,10 +79,7 @@ export const us: LandingEntry = {
       label: "US market history your plan is tested against",
     },
     { value: "0", label: "bank logins needed: type in balances or import a file" },
-    {
-      value: formatPrice(pricing.yearly),
-      label: `a year, after a ${pricing.trialDays}-day free trial with no card`,
-    },
+    yearlyPriceProof(),
   ],
   questions: sharedQuestions.map((q) =>
     QUESTION_BODIES[q.title] ? { ...q, body: QUESTION_BODIES[q.title]! } : q,

@@ -1501,6 +1501,12 @@ export const socialSecuritySpec: ToolSpec = {
       ? { ...f, showWhen: { key: "spouse", values: ["yes"] } }
       : f,
   ),
+  validate(v) {
+    const e: Record<string, string> = {};
+    // A benefit of zero makes every claiming age pay nothing, so the break-even age is meaningless.
+    if (!(n(v, "pia") > 0)) e.pia = "Enter a monthly benefit above zero.";
+    return e;
+  },
 };
 
 export const SPECS: Record<ToolId, ToolSpec> = {

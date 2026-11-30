@@ -52,11 +52,22 @@ export function mountCalculator(spec: ToolSpec): void {
   };
 
   let invalid = false;
+  /** Only the latest announcement is written. An older one must not put the previous result back. */
+  let announced = 0;
+
+  function setAnnounce(text: string) {
+    const token = ++announced;
+    announce.textContent = "";
+    requestAnimationFrame(() => {
+      if (token === announced) announce.textContent = text;
+    });
+  }
 
   function setStatus(text: string, busy = false) {
     statusText.textContent = text;
     status.hidden = text === "" && !busy;
     applyResultVisibility(results, { invalid, busy });
+    if (invalid) setAnnounce(text);
     results.setAttribute("aria-busy", String(busy && !invalid));
   }
 
@@ -152,7 +163,12 @@ export function mountCalculator(spec: ToolSpec): void {
         current = null;
         hideProgress();
         if (!out) {
-          setStatus("Cancelled. The results below are from the last completed run.");
+          // An invalid input empties the results, so there may be no earlier run to point at.
+          setStatus(
+            results.childElementCount > 0
+              ? "Cancelled. The results below are from the last completed run."
+              : "Cancelled.",
+          );
           if (runBtn) runBtn.hidden = false;
           return;
         }
@@ -164,10 +180,7 @@ export function mountCalculator(spec: ToolSpec): void {
         setStatus(notice);
         notice = "";
         // Announce after the DOM update so screen readers read the new summary once.
-        announce.textContent = "";
-        requestAnimationFrame(() => {
-          announce.textContent = out.vm.announce;
-        });
+        setAnnounce(out.vm.announce);
       })
       .catch((e: unknown) => {
         if (current !== handle) return;
@@ -252,17 +265,17 @@ export function mountCalculator(spec: ToolSpec): void {
     publish(toQuery(spec, values), null);
     setStatus("");
     if (runBtn) runBtn.hidden = true;
-    announce.textContent = "Inputs reset to the defaults.";
+    setAnnounce("Inputs reset to the defaults.");
   });
   const copyBtn = root.querySelector<HTMLButtonElement>('[data-action="copy"]');
   copyBtn?.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(location.href);
-      announce.textContent = "Link copied.";
+      setAnnounce("Link copied.");
       copyBtn.dataset.done = "true";
       setTimeout(() => delete copyBtn.dataset.done, 2000);
     } catch {
-      announce.textContent = "Copy the address from the address bar to share these results.";
+      setAnnounce("Copy the address from the address bar to share these results.");
     }
   });
 

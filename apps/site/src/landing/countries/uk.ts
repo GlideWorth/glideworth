@@ -13,7 +13,7 @@
  */
 import { defaultsForCountry, pickYear, UK_PENSION_ACCESS, UK_TAX_YEARS } from "@glideworth/core";
 import { createUkSampleDocument, UK_SAMPLE_PLAN_ID } from "@glideworth/core/samples";
-import { formatPrice, pricing } from "../../config/pricing";
+import { yearlyPriceProof } from "../../config/pricing";
 import { facts } from "../../lib/facts";
 import { formatMoney, richestTaxYear } from "../tax-example";
 import type { LandingEntry, Money } from "../types";
@@ -86,10 +86,7 @@ export const uk: LandingEntry = {
       label: "things the UK tax estimate leaves out, listed next to every result",
     },
     { value: "0", label: "bank logins needed: type in balances or import a file" },
-    {
-      value: formatPrice(pricing.yearly),
-      label: `a year in US dollars, after a ${pricing.trialDays}-day free trial with no card`,
-    },
+    yearlyPriceProof(),
   ],
   questions: [
     {

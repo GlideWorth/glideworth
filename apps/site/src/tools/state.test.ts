@@ -113,6 +113,29 @@ describe("validation", () => {
   it("every default is valid", () => {
     for (const s of specs) expect(validate(s, defaults(s)), s.id).toEqual({});
   });
+
+  it("rejects a rule-of-55 year of birth that is blank or out of range", () => {
+    const spec = SPECS["rule-of-55"];
+    const base = defaults(spec);
+    expect(validate(spec, { ...base, by: 0 }).by).toMatch(/at least/);
+    expect(validate(spec, { ...base, by: 1e9 }).by).toMatch(/at most/);
+    expect(validate(spec, { ...base, by: Number.NaN }).by).toMatch(/number/);
+    expect(validate(spec, base)).toEqual({});
+  });
+
+  it("rejects a Social Security benefit that is not above zero, and a claiming age outside 62 to 70", () => {
+    const spec = SPECS["social-security"];
+    const base = defaults(spec);
+    expect(validate(spec, { ...base, pia: 0 }).pia).toMatch(/above zero/);
+    expect(validate(spec, { ...base, pia: -1 }).pia).toBeTruthy();
+    expect(validate(spec, { ...base, pia: Number.NaN }).pia).toMatch(/number/);
+    expect(validate(spec, { ...base, pia: 1_000_000_000 }).pia).toMatch(/at most/);
+    expect(validate(spec, { ...base, claim: 50 }).claim).toMatch(/at least/);
+    expect(validate(spec, { ...base, claim: 80 }).claim).toMatch(/at most/);
+    expect(validate(spec, { ...base, pia: 1 })).toEqual({});
+    // A spouse with no work record is a real case; only the visitor's own benefit has to be positive.
+    expect(validate(spec, { ...base, spouse: "yes", spia: 0 })).toEqual({});
+  });
 });
 
 describe("planner hand-off link", () => {

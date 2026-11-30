@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { formatPrice, pricing, yearlyPriceProof } from "../config/pricing";
 import { site } from "../config/site";
 import {
   COUNTRY_CLOSED,
@@ -141,6 +142,20 @@ describe("the registry", () => {
       expect(set).toContainEqual({ hreflang: e.hreflang, href: `${site.url}${landingPath(e)}` });
     expect(set.at(-1)).toEqual({ hreflang: "x-default", href: `${site.url}/` });
     expect(versionLinks().map((v) => v.path)).toEqual(LANDINGS.map(landingPath));
+  });
+
+  it("states the yearly price the same way on every country page", () => {
+    const price = yearlyPriceProof();
+    expect(price.value).toBe(formatPrice(pricing.yearly));
+    expect(price.value.startsWith("US")).toBe(false);
+    expect(price.label).toContain("in US dollars");
+    for (const e of LANDINGS) {
+      expect(e.proof, e.code).toContainEqual(price);
+      expect(
+        e.proof.some((p) => p.value.startsWith("US$")),
+        e.code,
+      ).toBe(false);
+    }
   });
 
   it("gives every country version a /planning/ page with the same slug", () => {

@@ -20,6 +20,14 @@ describe("page descriptions", () => {
     expect(pages["/"].description.length).toBeLessThanOrEqual(155);
   });
 
+  it("keeps the 72(t) calculator title and description inside the search limits", () => {
+    const meta = pages["/tools/72t-calculator/"];
+    expect(`${meta.title} · ${site.name}`.length).toBeLessThanOrEqual(60);
+    expect(meta.description.length).toBeGreaterThanOrEqual(120);
+    expect(meta.description.length).toBeLessThanOrEqual(160);
+    expect(meta.title).toContain("three IRS methods");
+  });
+
   it("keeps the withdrawal calculator title and description inside the search limits", () => {
     const meta = pages["/tools/retirement-withdrawal-calculator/"];
     expect(meta.title.length).toBeLessThanOrEqual(60);

@@ -71,6 +71,7 @@ const faq = [
   faq={faq}
   adds="The planner takes required minimum distributions from your traditional accounts every year, alongside your other income, spending and US tax estimates."
   related={[
+    { href: '/tools/72t-calculator/', label: '72(t) calculator: the three IRS methods' },
     { href: '/planning/us/', label: 'Retirement planning in the United States' },
     { href: '/features/tax-estimates/', label: 'Tax estimates in the planner' },
   ]}
@@ -126,6 +127,10 @@ const faq = [
   <p>
     Source: the IRS Uniform Lifetime table in Treasury Regulation §1.401(a)(9)-9(c), as held in Glideworth’s US data
     (<a href={REG_URL} {...externalLinkProps(REG_URL)}>26 CFR 1.401(a)(9)-9 on eCFR</a>). The table continues to 120.
+  </p>
+  <p>
+    A series of substantially equal periodic payments under section 72(t) is a different calculation from the required
+    minimum distribution on this page. The <a href="/tools/72t-calculator/">72(t) calculator</a> works that series out.
   </p>
 
   <h2>What this assumes and leaves out</h2>

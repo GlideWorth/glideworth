@@ -155,10 +155,10 @@ export const pages = {
     ogEyebrow: "Free calculator",
   },
   "/tools/72t-calculator/": {
-    title: "72(t) calculator for SEPP payments",
+    title: "72t SEPP calculator: all three IRS methods",
     description:
-      "Free 72(t) calculator: the yearly SEPP payment under the fixed annuitisation method, from the IRS mortality rates, with the balance over the years you take it.",
-    ogTitle: "72(t) calculator",
+      "Free 72(t) SEPP calculator. Your yearly payment under all three IRS methods: required minimum distribution, fixed amortization and fixed annuitization.",
+    ogTitle: "72(t) SEPP calculator",
     ogEyebrow: "Free calculator",
   },
   "/tools/rule-of-55/": {

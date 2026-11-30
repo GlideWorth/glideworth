@@ -6,7 +6,12 @@ import {
   IRS_MORTALITY_RATES,
   irmaaMonthly,
   irmaaThresholds,
+  irsSingleLifeExpectancy,
+  seppAmortizationFactor,
   seppAnnuityFactor,
+  seppImmediateAnnuityFactor,
+  seppJointImmediateAnnuityFactor,
+  seppUniformLifetime,
   UNIFORM_LIFETIME,
   US_IRMAA_YEARS,
   usRequiredDistribution,
@@ -16,7 +21,7 @@ import { describe, expect, it } from "vitest";
 import { runTool } from "./engine";
 import { LOOKBACK_YEARS, rangeText, rowsFor, tierOf, tiers } from "./engine/irmaa";
 import { engineRmds, firstRmdYear, formulaRmds } from "./engine/rmd";
-import { comparisonRates, seppPath, seppPayment } from "./engine/sepp";
+import { seppFirstYear, seppPath, seppPayment } from "./engine/sepp";
 import { TOOLS } from "./registry";
 import { IRMAA_YEARS, SPECS } from "./specs";
 import { defaults, fromQuery, toQuery, validate } from "./state";
@@ -98,17 +103,47 @@ describe("RMD calculator", () => {
 });
 
 describe("72(t) calculator", () => {
-  it("the payment is the balance divided by core's seppAnnuityFactor", async () => {
+  it("matches the IRS worked example on the Single Life table", async () => {
     const v = seppV();
-    const f = seppAnnuityFactor(v.age as number, (v.interest as number) / 100);
-    expect(seppPayment(v.balance as number, v.age as number, (v.interest as number) / 100)).toBe(
-      (v.balance as number) / f,
-    );
+    expect(v).toMatchObject({ balance: 400_000, age: 50, interest: 4, life: "single" });
+    const interest = (v.interest as number) / 100;
+    const expectancy = irsSingleLifeExpectancy(v.age as number);
+    const amort = seppAmortizationFactor(expectancy, interest);
+    const annuity = seppImmediateAnnuityFactor(v.age as number, interest);
+    const first = seppFirstYear(v);
+    expect(first.expectancy).toBe(36.2);
+    expect(first.rmd).toBe((v.balance as number) / expectancy);
+    expect(first.amortization).toBe((v.balance as number) / amort);
+    expect(first.annuitization).toBe((v.balance as number) / annuity);
+    expect(seppAnnuityFactor(50, interest) - 1).toBeCloseTo(annuity, 9);
     const vm = await runTool("sepp-72t", v);
-    expect(vm.figures[1]!.value).toBe(f.toFixed(4));
+    expect(vm.figures.map((f) => f.value)).toEqual(["$11,050", "$21,102", "$22,030"]);
+    expect(vm.table?.rows[1]?.[1]).toBe("18.9559");
+    expect(vm.table?.rows[2]?.[1]).toBe("18.1568");
   });
 
-  it("at 0% interest the factor is the sum of the survival chances from the IRS mortality rates", () => {
+  it("uses the uniform table for the first two methods and a single life for annuitization", async () => {
+    const v = seppV({ life: "uniform" });
+    const first = seppFirstYear(v);
+    expect(first.expectancy).toBe(seppUniformLifetime(50));
+    expect(first.expectancy).toBe(48.5);
+    expect(first.annuityFactor).toBeCloseTo(seppImmediateAnnuityFactor(50, 0.04), 9);
+    const vm = await runTool("sepp-72t", v);
+    expect(vm.figures[0]!.value).toBe("$8,247");
+    expect(vm.figures[2]!.value).toBe("$22,030");
+  });
+
+  it("uses the joint table, including the notice's ages 50 and 55", async () => {
+    const v = seppV({ life: "joint", ben: 55 });
+    const first = seppFirstYear(v);
+    expect(first.expectancy).toBe(40.2);
+    expect(first.annuityFactor).toBeCloseTo(seppJointImmediateAnnuityFactor(50, 55, 0.04), 9);
+    const vm = await runTool("sepp-72t", v);
+    expect(vm.figures[0]!.value).toBe("$9,950");
+    expect(vm.headline).toMatch(/beneficiary aged 55/);
+  });
+
+  it("at 0% interest the annuity-due factor is the sum of the survival chances", () => {
     let s = 1;
     let sum = 0;
     for (let t = 0; t < 200 && s > 1e-12; t++) {
@@ -118,11 +153,13 @@ describe("72(t) calculator", () => {
     expect(seppAnnuityFactor(50, 0)).toBeCloseTo(sum, 9);
   });
 
-  it("a lower rate or a younger age gives a smaller payment", () => {
+  it("a lower rate or a younger age gives a smaller fixed annuitization payment", () => {
     expect(seppPayment(500_000, 50, 0.04)).toBeLessThan(seppPayment(500_000, 50, 0.05));
     expect(seppPayment(500_000, 45, 0.05)).toBeLessThan(seppPayment(500_000, 50, 0.05));
-    expect(comparisonRates(5)).toEqual([3, 3.5, 4, 4.5, 5]);
-    expect(comparisonRates(0.5)).toEqual([0, 0.5]);
+    const lower = seppFirstYear(seppV({ interest: 3 }));
+    const base = seppFirstYear(seppV());
+    expect(lower.rmd).toBe(base.rmd);
+    expect(lower.amortization).toBeLessThan(base.amortization);
   });
 
   it("the balance path takes the payment at the start of each year, then grows", () => {
@@ -131,9 +168,13 @@ describe("72(t) calculator", () => {
     expect(p[1]!.closing).toBeCloseTo(97_900, 9);
   });
 
-  it("warns when the account cannot pay the full amount", async () => {
+  it("warns when the rate is above 5%, the span is short, or the account cannot pay", async () => {
+    const high = await runTool("sepp-72t", seppV({ interest: 6 }));
+    expect(high.warnings.join(" ")).toMatch(/above 5%/);
+    const short = await runTool("sepp-72t", seppV({ years: 4 }));
+    expect(short.warnings.join(" ")).toMatch(/59½/);
     const vm = await runTool("sepp-72t", seppV({ growth: -10, years: 40 }));
-    expect(vm.warnings.join(" ")).toMatch(/cannot pay the full amount/);
+    expect(vm.warnings.join(" ")).toMatch(/cannot pay/);
     const zero = await runTool("sepp-72t", seppV({ balance: 0 }));
     expect(zero.headline).toMatch(/no payment/);
   });
@@ -218,7 +259,18 @@ describe("registry, specs and URL state", () => {
   it("non-default values round-trip through the query string", () => {
     const cases: [keyof typeof SPECS, Values][] = [
       ["rmd", rmdV({ born: 1958, year: 2031, balance: 812_345, ret: 2.5, timing: "end" })],
-      ["sepp-72t", seppV({ balance: 250_000, age: 47, interest: 4.75, years: 13, growth: 6.2 })],
+      [
+        "sepp-72t",
+        seppV({
+          balance: 250_000,
+          age: 47,
+          interest: 4.75,
+          years: 13,
+          growth: 6.2,
+          life: "joint",
+          ben: 40,
+        }),
+      ],
       ["irmaa", irmaaV({ magi: 260_000, status: "married-joint", year: "2026", people: "1" })],
     ];
     for (const [id, v] of cases) {

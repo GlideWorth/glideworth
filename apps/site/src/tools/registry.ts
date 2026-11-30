@@ -125,7 +125,7 @@ export const TOOLS: readonly ToolMeta[] = [
     path: "/tools/72t-calculator/",
     name: "72(t) calculator",
     summary:
-      "The yearly payment under the fixed annuitisation method, from the IRS mortality rates, and what it does to the balance.",
+      "The yearly payment under all three IRS methods: required minimum distribution, fixed amortization and fixed annuitization.",
     question: "How much can 72(t) payments give me?",
     group: "tax",
   },

@@ -1,120 +1,237 @@
 ---
-import { IRS_MORTALITY_RATES } from '@glideworth/core';
+import { irsSingleLifeExpectancy } from '@glideworth/core';
 import ToolPage from '../../components/tools/ToolPage.astro';
-import { annuityFactor, seppPath, seppPayment } from '../../tools/engine/sepp';
+import {
+  READ_ON,
+  SEPP_ACCESS_AGE,
+  SEPP_MIN_YEARS,
+  SEPP_PENALTY_RATE,
+  seppFirstYear,
+} from '../../tools/engine/sepp';
 import { money, pctInput } from '../../tools/format';
 import { externalLinkProps } from '../../lib/links';
 import { seppSpec } from '../../tools/specs';
-import { defaults, num, rate } from '../../tools/state';
+import { defaults, num } from '../../tools/state';
 
 const m = (x: number) => money(x, 'USD');
-// Worked example: the calculator's own defaults, computed by its own code at build time.
+const access = SEPP_ACCESS_AGE === 59.5 ? '59½' : String(SEPP_ACCESS_AGE);
+const pen = `${Math.round(SEPP_PENALTY_RATE * 100)}%`;
+
+// The IRS worked example, which is also this calculator's defaults. Computed by the same code.
 const ex = defaults(seppSpec);
+const first = seppFirstYear(ex);
 const balance = num(ex, 'balance');
 const age = num(ex, 'age');
 const interestPct = num(ex, 'interest');
-const i = rate(ex, 'interest');
-const years = num(ex, 'years');
-const growthPct = num(ex, 'growth');
-const factor = annuityFactor(age, i);
-const payment = seppPayment(balance, age, i);
-const path = seppPath(balance, payment, years, rate(ex, 'growth'), age);
-const lowerPct = interestPct - 1;
-const lower = seppPayment(balance, age, lowerPct / 100);
-const olderAge = age + 5;
-const older = seppPayment(balance, olderAge, i);
-const q = IRS_MORTALITY_RATES[age]!;
-const REG_URL = 'https://www.ecfr.gov/current/title-26/part-1/section-1.401(a)(9)-9';
+const lower = seppFirstYear({ ...ex, interest: interestPct - 1 });
+// IRS second year: balance $408,304 on 31 December 2023, age 51, Single Life 35.3.
+const year2 = 408_304 / irsSingleLifeExpectancy(51);
+// IRS one-time switch: $810,250 on 31 December 2025, age 55, Single Life 31.6.
+const switched = 810_250 / irsSingleLifeExpectancy(55);
+
+const NOTICE = 'https://www.irs.gov/pub/irs-drop/n-22-06.pdf';
+const USC =
+  'https://www.govinfo.gov/content/pkg/USCODE-2024-title26/html/USCODE-2024-title26-subtitleA-chap1-subchapB-partII-sec72.htm';
+const REG = 'https://www.ecfr.gov/current/title-26/part-1/section-1.401(a)(9)-9';
+const AFR = 'https://apps.irs.gov/app/picklist/list/federalRates.html';
+const FAQ = 'https://www.irs.gov/retirement-plans/substantially-equal-periodic-payments';
 
 const faq = [
   {
-    q: 'How is the 72(t) fixed annuitisation payment worked out?',
-    a: `<p>Divide the account balance by an annuity factor: the present value of 1 a year for life, first payment now, using the IRS mortality rates and your interest rate. At age ${age} and ${pctInput(interestPct)} the factor is ${factor.toFixed(4)}, so ${m(balance)} pays ${m(payment)} a year.</p>`,
+    q: 'What are the three IRS methods for 72(t) payments?',
+    a: `<p>Notice 2022-6 §3.01 names three. Required minimum distribution divides the balance by a life expectancy and does it again every year, so the payment changes. Fixed amortization spreads the balance over that same life expectancy at the interest rate, as one level payment. Fixed annuitization divides the balance by the present value of $1 a year for life. In the IRS’s example, ${m(balance)} at age ${age} and ${pctInput(interestPct)} on the Single Life table pays ${m(first.rmd)}, ${m(first.amortization)} and ${m(first.annuitization)}.</p>`,
   },
   {
     q: 'What interest rate can I use?',
-    a: '<p>IRS Notice 2022-6 sets a maximum, based on the federal mid-term rate that the IRS publishes each month. Glideworth’s data does not hold those rates, so this calculator does not check the limit: look up the one for your start date. A lower rate gives a smaller payment.</p>',
+    a: `<p>For the two fixed methods, any rate up to the greater of 5% and 120% of the federal mid-term rate for either of the two months before the month the payments start. The IRS publishes that rate each month. In its example, 120% of the mid-term rate was 2.98%, so the cap was 5%, and 4% was allowed. A lower rate gives a smaller fixed payment. The required minimum distribution method does not use an interest rate. This calculator flags a rate above 5% and does not look up the month.</p>`,
   },
   {
-    q: 'Why does this calculator show only the fixed annuitisation method?',
-    a: '<p>The required minimum distribution and fixed amortisation methods divide by a life expectancy at your age. The official life expectancy table in Glideworth’s data starts at 70, well above the ages people use 72(t) payments, so rather than approximate it, this calculator leaves those methods out. Fixed annuitisation needs only the mortality rates, which Glideworth holds for every age.</p>',
+    q: 'Can I switch from one method to another?',
+    a: `<p>Once. You may move from fixed amortization or fixed annuitization to the required minimum distribution method, and that switch is not a modification. After it, any change away from the required minimum distribution method is. In the IRS’s example, fixed amortization that started at 52 switches at 55: ${m(810_250)} divided by the single life expectancy of 31.6 is ${m(switched)} that year, and the required minimum distribution method continues. The five-year and ${access} clock still runs from the original start.</p>`,
   },
   {
-    q: 'How long must the payments continue?',
-    a: '<p>Section 72(t) sets a minimum period that depends on your age and start date, and changing the payments before it ends can be costly. This calculator lets you enter the length; check it against IRS guidance or with a tax adviser before you start.</p>',
+    q: 'How long must the payments continue, and what is the 10% additional tax?',
+    a: `<p>Until the later of ${SEPP_MIN_YEARS} years after the first payment and the day you reach ${access}. Change the series sooner, other than for death, disability or a distribution under section 72(t)(10), and the ${pen} additional tax applies to the payments in the year of the change and comes back on the earlier payments, plus interest. The IRS’s dates: someone born on 15 August 1968 who starts on 1 December 2024, at 56, cannot change the series until 1 December 2029, even though ${access} arrives on 15 February 2028. The same person starting on 1 December 2020, at 52, cannot change it until 15 February 2028. Taking the last dollars out of an empty account is not a change.</p>`,
   },
   {
-    q: 'Does the payment rise with inflation?',
-    a: '<p>No. Under this method the yearly payment is worked out once and stays the same number of dollars, so its buying power falls over time. That is why the growth input here is before inflation.</p>',
+    q: 'Which life expectancy table should I use?',
+    a: `<p>For the required minimum distribution and fixed amortization methods, one of three: the Single Life Table, the Uniform Lifetime Table in Appendix A of Notice 2022-6, or the Joint and Last Survivor Table. The joint table can be used even when the beneficiary is not your spouse, and the beneficiary has to be the actual designated beneficiary. You keep the same table. Fixed annuitization does not use those tables. It uses the mortality rates for your life, or for your life and that beneficiary’s life when you choose the joint table. At 50, single life is 36.2 years and the notice’s uniform figure is 48.5. Ages 50 and 55 on the joint table are 40.2 years.</p>`,
   },
 ];
 ---
 
 <ToolPage
   id="sepp-72t"
-  heading="72(t) calculator"
-  lede="The yearly payment from substantially equal periodic payments (SEPP) under the fixed annuitisation method, from the IRS mortality rates and the interest rate you choose, and what the fixed payment does to your balance. It runs in your browser; nothing you type is sent anywhere."
+  heading="72t / 72(t) SEPP calculator"
+  lede="The yearly payment under all three IRS methods for substantially equal periodic payments: required minimum distribution, fixed amortization and fixed annuitization. It runs in your browser; nothing you type is sent anywhere."
   faq={faq}
   adds=""
   planner={false}
   related={[
-    { href: '/tools/how-long-will-my-money-last/', label: 'How long will my money last?' },
+    { href: '/tools/rmd-calculator/', label: 'RMD calculator' },
+    { href: '/tools/rule-of-55/', label: 'Rule of 55: 401(k) withdrawals before 59½' },
+    { href: '/planning/us/', label: 'Retirement planning in the United States' },
     { href: '/legal/disclaimer/', label: 'Not-advice notice' },
   ]}
 >
-  <h2>How the calculator works</h2>
+  <Fragment slot="answer">
+    <h2>The three IRS methods</h2>
+    <p>
+      From {m(balance)} at age {age} and {pctInput(interestPct)} interest, on the Single Life table, the first year’s
+      payment is {m(first.rmd)} under the required minimum distribution method, {m(first.amortization)} under fixed
+      amortization and {m(first.annuitization)} under fixed annuitization. Those are the amounts in the IRS’s worked
+      example of the three methods.
+    </p>
+    <p>
+      Required minimum distribution divides the balance by a life expectancy and does it again every year, so the
+      payment changes. Fixed amortization spreads the balance over that same life expectancy at the interest rate, as a
+      level payment. Fixed annuitization divides the balance by the present value of $1 a year for life. Once either
+      fixed payment is set, it stays the same number of dollars.
+    </p>
+    <p>
+      You can switch once from either fixed method to the required minimum distribution method. That switch is not a
+      modification. After it, any change away from that method is. In the IRS’s example, someone who started on fixed
+      amortization at 52 and switches at 55, with {m(810_250)} and a single life expectancy of 31.6, takes {m(switched)}
+      that year and stays on that method. The {SEPP_MIN_YEARS}-year and {access} clock still runs from the original start.
+    </p>
+    <p>
+      Any other change before the later of {SEPP_MIN_YEARS} years from the first payment and the day you reach {access}
+      brings the {pen} additional tax back. It applies to the payments in the year of the change, and to the earlier
+      payments, plus interest. Death, disability and a distribution under section 72(t)(10) are the exceptions the statute
+      names. Running the account down to zero is not a change. The interest rate on the two fixed methods can be anything
+      up to the greater of 5% and 120% of the federal mid-term rate.
+    </p>
+  </Fragment>
+
+  <h2>How the three payments are worked out</h2>
   <ol>
     <li>
-      <strong>Annuity factor.</strong> For each future year, the chance you are alive (from the mortality rates in 26 CFR
-      1.401(a)(9)-9(e), which IRS Notice 2022-6 names for this method) is multiplied by the discount at your interest
-      rate. The factor is the sum, starting with a payment now.
+      <strong>Life expectancy.</strong> For the required minimum distribution and fixed amortization methods, the years
+      come from the Single Life Table, the Uniform Lifetime Table in Appendix A of Notice 2022-6, or the Joint and Last
+      Survivor Table. The age is the age you reach on your birthday in that year. On the joint table, the beneficiary’s
+      age that year is used as well, and the beneficiary has to be the actual designated beneficiary.
     </li>
-    <li><strong>Payment.</strong> Your balance divided by the factor, fixed for every year.</li>
     <li>
-      <strong>Balance.</strong> Each year’s payment comes out at the start of the year and the rest grows at the rate you
-      enter, so you can see whether the account keeps up with the payments.
+      <strong>Required minimum distribution.</strong> That year’s balance divided by that year’s life expectancy. Working
+      it out again each year, on the same table, is not a modification.
+    </li>
+    <li>
+      <strong>Fixed amortization.</strong> The level payment that uses up the balance over the first year’s life
+      expectancy, at your interest rate, with the payment at the end of each year. It is then the same number of dollars
+      every year.
+    </li>
+    <li>
+      <strong>Fixed annuitization.</strong> The balance divided by the present value of $1 a year for life, paid at the
+      end of each year the person is alive, from the mortality rates in the regulation and your interest rate. It uses
+      your life only, unless you choose the joint table, when it pays until the second of you and the beneficiary dies. The
+      notice says only “the joint lives”; paying until the second death is our reading, matching the Joint and Last
+      Survivor Table, and the IRS gives no example of it.
     </li>
   </ol>
 
-  <h2>The formula</h2>
-  <p class="formula">payment = B ÷ Σ<sub>t≥0</sub> S(x, t) ÷ (1 + i)<sup>t</sup></p>
+  <h2>The formulas</h2>
+  <p class="formula">required minimum distribution = B ÷ L</p>
+  <p class="formula">fixed amortization = B × i ÷ (1 − (1 + i)<sup>−n</sup>)</p>
+  <p class="formula">fixed annuitization = B ÷ Σ<sub>t≥1</sub> S(t) ÷ (1 + i)<sup>t</sup></p>
   <p>
-    <code>B</code> is the balance, <code>i</code> the interest rate and <code>S(x, t)</code> the chance that someone aged
-    {' '}<code>x</code> in the first year is alive <code>t</code> years later, from the yearly mortality rates
-    q(x). For example, q({age}) in the table is {q}.
+    <code>B</code> is the balance, <code>L</code> the life expectancy, <code>n</code> that same expectancy (used only in
+    the first year for amortization), <code>i</code> the interest rate and <code>S(t)</code> the chance the relevant
+    person, or at least one of the two, is alive <code>t</code> years later. At a zero interest rate the amortization
+    payment is the balance divided by <code>n</code>.
   </p>
 
   <h2>Worked example</h2>
   <p>
-    Computed by the calculator’s own code when this page was built. {m(balance)} at age {age} and {pctInput(interestPct)}
-    {' '}interest: the annuity factor is {factor.toFixed(4)}, so the payment is {m(balance)} ÷ {factor.toFixed(4)} =
-    {' '}{m(payment)} a year, about {m(payment / 12)} a month. Taking it for {years} years with {pctInput(growthPct)}
-    {' '}growth a year leaves {m(path[path.length - 1]!.closing)}.
+    The IRS’s example, computed here by the same code as the calculator. Bob is 50 in 2023. His IRA is {m(balance)} on
+    31 December 2022. He uses 4%, which is under the 5% cap in a month when 120% of the federal mid-term rate is 2.98%,
+    and the Single Life table only.
   </p>
+  <ul>
+    <li>
+      Required minimum distribution: {m(balance)} ÷ {first.expectancy.toFixed(1)} = {m(first.rmd)}. If the balance on
+      31 December 2023 is {m(408_304)} and he is 51, the next year is {m(408_304)} ÷ {irsSingleLifeExpectancy(51).toFixed(1)}
+      = {m(year2)}.
+    </li>
+    <li>
+      Fixed amortization: 36.2 years at 4% is a factor of {first.amortizationFactor.toFixed(4)}. {m(balance)} ÷{' '}
+      {first.amortizationFactor.toFixed(4)} = {m(first.amortization)} every year.
+    </li>
+    <li>
+      Fixed annuitization: the end-of-year annuity factor at 50 and 4% is {first.annuityFactor.toFixed(4)}. {m(balance)}
+      {' '}÷ {first.annuityFactor.toFixed(4)} = {m(first.annuitization)} every year.
+    </li>
+  </ul>
   <p>
-    At {pctInput(lowerPct)} instead the payment is {m(lower)}; starting at {olderAge} at {pctInput(interestPct)} it is
-    {' '}{m(older)}, because the expected payment period is shorter.
+    At {pctInput(interestPct - 1)} the fixed payments fall to {m(lower.amortization)} and {m(lower.annuitization)}. The
+    required minimum distribution payment stays {m(lower.rmd)}, because that method does not use an interest rate.
+    Splitting any of the annual amounts into monthly instalments does not change the annual amount. The chart on this
+    page takes it at the start of the year so the three balances can be compared; a later year’s required minimum
+    distribution then depends on the growth you enter, not on the IRS’s $408,304 illustration.
   </p>
 
   <h2>What this assumes and leaves out</h2>
   <ul>
     <li>
-      The fixed annuitisation method only. The required minimum distribution and fixed amortisation methods are not
-      shown, because the life expectancy table they need at these ages is not in Glideworth’s data.
+      Notice 2022-6 applies to a series that starts on or after 1 January 2023, and it may be used for a series that
+      started in 2022. An earlier series follows the rules it started under, except that a series on the required
+      minimum distribution method may move to the current tables without that counting as a modification.
     </li>
     <li>
-      The interest-rate limit, the minimum period of the payments and what counts as changing them are not checked.
-      You enter the rate and the number of years.
+      One account, and no contributions, transfers or rollovers after the first valuation date. The notice treats those
+      as a modification. Investment gains and losses are not.
     </li>
-    <li>Whole-year ages: the age you reach in the calendar year the payments start, as one yearly payment.</li>
-    <li>A steady growth rate for the balance projection, before inflation.</li>
-    <li>No tax: the calculator does not estimate tax on the payments.</li>
     <li>
-      Mortality rates: 26 CFR 1.401(a)(9)-9(e), as held in Glideworth’s US data
-      (<a href={REG_URL} {...externalLinkProps(REG_URL)}>eCFR</a>).
+      Whole-year ages. On the joint table both ages increase by one each year, and the beneficiary is assumed to stay
+      the designated beneficiary. If the beneficiary is eliminated, the notice says to switch to the Single Life table.
+      This calculator does not do that switch.
     </li>
+    <li>
+      The account balance for the fixed methods may be any date from 31 December of the year before the first payment
+      through the date of that payment. The required minimum distribution method uses the balance rules in the regulation,
+      generally the previous year-end.
+    </li>
+    <li>
+      A rate above 5% is flagged. The calculator does not store each month’s federal mid-term rate, so it cannot confirm
+      a higher rate. Check it for the two months before you start.
+    </li>
+    <li>
+      The length shown is the length you enter. The statute’s date is the later of {SEPP_MIN_YEARS} years after the first
+      payment and the day you reach {access}. The note uses your age in the first year only, not your birthday.
+    </li>
+    <li>No income tax. The {pen} additional tax is described, not calculated on a return.</li>
   </ul>
   <p>
-    A 72(t) plan is hard to undo. Read IRS Notice 2022-6 and talk to a tax adviser before you start one.
+    A 72(t) series is hard to undo. Read Notice 2022-6 and talk to a tax adviser before you start one.
   </p>
+
+  <h2>Sources</h2>
+  <p>Read on {READ_ON}.</p>
+  <ul>
+    <li>
+      <a href={NOTICE} {...externalLinkProps(NOTICE)}>IRS Notice 2022-6</a> (2022-5 IRB 460): §3.01 the three methods;
+      §3.02(a) the life expectancy tables and the age on the birthday in the distribution year; §3.02(b) the designated
+      beneficiary, and ages 50 and 55 with a joint life expectancy of 40.2; §3.02(c) the interest rate; §3.02(d) the
+      account balance; §3.02(e) additions, transfers and rollovers; §3.03(a) an account that runs out; §3.03(b) the
+      one-time switch; section 4, series starting on or after 1 January 2023.
+    </li>
+    <li>
+      <a href={USC} {...externalLinkProps(USC)}>26 U.S.C. 72(t)</a> (United States Code, 2024 edition): the {pen}
+      additional tax, (t)(1); age {access}, (t)(2)(A)(i); substantially equal periodic payments, (t)(2)(A)(iv); the
+      modification rule, including interest, and the exceptions for death, disability and (t)(10), (t)(4).
+    </li>
+    <li>
+      <a href={REG} {...externalLinkProps(REG)}>26 CFR 1.401(a)(9)-9</a>: (b) Single Life Table; (c) the Uniform Lifetime
+      Table used for required minimum distributions, which starts at age 72 (Notice 2022-6 Appendix A extends it down to age 10);
+      (d) Joint and Last Survivor Table; (e) the mortality rates used for fixed annuitization.
+    </li>
+    <li>
+      <a href={AFR} {...externalLinkProps(AFR)}>Applicable federal rates</a>, the monthly revenue rulings Notice 2022-6
+      points to for the mid-term rate.
+    </li>
+    <li>
+      <a href={FAQ} {...externalLinkProps(FAQ)}>IRS, Substantially equal periodic payments</a>: the worked amounts used
+      above (Bob’s three payments, the second year at {m(408_304)}, and the switch to {m(switched)}), and the two
+      calendar examples. The IRS says this page is not legal authority. The notice and the statute are.
+    </li>
+  </ul>
 </ToolPage>

@@ -63,4 +63,18 @@ export {
   type UsFederalYear,
   usRmdStartAge,
 } from "./us-federal.js";
+export {
+  IRS_JOINT_AND_LAST_SURVIVOR,
+  IRS_SINGLE_LIFE,
+  SEPP_UNIFORM_LIFETIME,
+} from "./irs-life-tables.js";
+export {
+  irsJointAndLastSurvivorExpectancy,
+  irsSingleLifeExpectancy,
+  seppAmortizationFactor,
+  seppImmediateAnnuityFactor,
+  seppJointImmediateAnnuityFactor,
+  seppMaxInterestRate,
+  seppUniformLifetime,
+} from "./sepp-methods.js";
 export { type LocalRow, type StateRow, US_LOCALS_2026, US_STATES_2026 } from "./us-states.js";

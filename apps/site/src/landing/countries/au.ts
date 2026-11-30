@@ -204,6 +204,11 @@ export const au: LandingEntry = {
           note: "How Glideworth models income tax, the Medicare levy, franking, capital gains and super, with the official sources.",
         },
         {
+          label: "Capital gains tax and the pension exemption",
+          href: "/planning/au/#capital-gains-tax-and-the-pension-exemption",
+          note: "15% on accumulation earnings, tax-free earnings in a retirement-phase pension, the 2027 changes and the Age Pension exemption, and what the model does with each.",
+        },
+        {
           label: "Minimum pension drawdown rates in Australia",
           href: "/blog/minimum-pension-drawdown-rates-australia/",
         },

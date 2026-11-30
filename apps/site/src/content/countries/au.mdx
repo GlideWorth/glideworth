@@ -1,6 +1,6 @@
 ---
 title: Retirement planning in Australia
-description: "How Glideworth plans Australian retirement: resident tax for 2025-26 to 2027-28, Medicare levy, franking, capital gains, superannuation, and what it leaves out."
+description: "How Glideworth plans Australian retirement: capital gains in super and the pension exemption, resident tax, Medicare, franking, and what it leaves out."
 ogTitle: Retirement planning in Australia
 countryCode: AU
 countryName: Australia
@@ -22,10 +22,12 @@ notModelled:
   - Family Medicare levy thresholds and the Medicare levy surcharge for those without private cover
   - SAPTO, the private health insurance rebate and HELP or HECS repayments
   - Carry-forward of unused concessional contributions cap (which the law allows in some cases), the transfer balance cap and excess non-concessional contributions tax
+  - The 15% tax on accumulation-phase earnings and the one-third CGT discount. Growth inside an accumulation account is not taxed each year
   - Division 296 tax on earnings for total super balances over A$3 million (law from 2026-27)
   - Untaxed elements of super benefits
   - The Age Pension (enter it as income)
   - Loss harvesting; gains are realised in proportion to cost basis and treated as long-term
+  - The capital gains changes from 1 July 2027 (cost base indexation in place of the 50% discount, and a 30% minimum tax on gains). The 50% discount is applied in every year
 ---
 
 import { facts } from '../../lib/facts';
@@ -46,7 +48,8 @@ Amendment (More Cost of Living Relief) Act 2025. The Medicare levy is 2% of taxa
 low-income threshold of A$28,011 for a single person (A$44,268 for seniors and pensioners, which the model applies from
 67); these thresholds apply from 2025-26 under an Act of June 2026. The low income tax offset is A$700 for incomes up
 to A$37,500, reducing to nil as income rises. Dividends carry franking credits at the 30% company rate. Capital gains
-get a 50% discount, and all gains are treated as held over 12 months.
+outside super get a 50% discount, and all gains are treated as held over 12 months.
+[Capital gains inside super](#capital-gains-tax-and-the-pension-exemption) follow different rules.
 
 ## Superannuation
 
@@ -63,6 +66,74 @@ Glideworth models accumulation-phase and pension-phase super accounts.
 
 Glideworth does not default a government age pension for Australian households; if you receive one, enter it as
 income.
+
+## Capital gains tax and the pension exemption
+
+Super taxes capital gains in the fund. In accumulation, a complying fund pays 15% on its assessable income, and
+that income includes investment earnings and net capital gains
+([ATO, Definitions](https://www.ato.gov.au/about-ato/using-our-website/definitions), "Complying superannuation funds" and "Contributions tax", last updated 29 July 2026;
+[ATO, How SMSFs are taxed](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/self-managed-super-funds-smsf/smsf-administration-and-reporting/how-smsfs-are-taxed), "Tax on income" and "Capital gains", last updated 2 April 2025).
+In a retirement-phase pension, the fund's earnings and capital gains on the assets that support it are exempt; the
+transfer balance cap limits how much you can move into that phase.
+
+In accumulation, a gain on an asset the fund has held for at least 12 months is reduced by one-third before that
+15% is applied
+([ATO, How SMSFs are taxed](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/self-managed-super-funds-smsf/smsf-administration-and-reporting/how-smsfs-are-taxed), "Capital gains";
+[ATO, CGT discount](https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/cgt-discount), "Trusts and companies", last updated 29 June 2026, which writes the same discount as 33.33%).
+Fifteen percent of the remaining two-thirds is 10% of the gain. The discount is taken after capital losses. A gain
+on an asset held for less than 12 months is taxed at the full 15%.
+
+A retirement-phase account-based pension is the exemption. Earnings on the assets that support it, capital gains
+included, are exempt current pension income, so the fund pays no tax on them
+([ATO, Exempt current pension income](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/self-managed-super-funds-smsf/smsf-administration-and-reporting/exempt-current-pension-income), "What is exempt current pension income?" and "Segregated method", last updated 16 September 2025;
+[ATO, Calculating your personal transfer balance cap](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/retirement-withdrawal-lump-sum-or-income-stream/calculating-your-personal-transfer-balance-cap), "Your personal transfer balance cap", last updated 31 March 2026).
+How much you can move into that phase is limited by your transfer balance cap. The general cap is A$2.1 million
+for 2026-27, up from A$2 million in 2025-26
+([ATO, Transfer balance cap](https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/transfer-balance-cap), Table 26, last updated 27 April 2026).
+The first time you start a retirement-phase pension, your personal cap equals the general cap then; if you
+started one in an earlier year, your personal cap can be lower. ATO online services shows the figure that
+applies to you. Super left above the cap stays in accumulation, at the 15% and 10% rates above.
+
+A transition-to-retirement pension is not in the retirement phase. Its earnings stay taxable at 15% until you
+turn 65 or tell the fund you have met a condition of release with no cashing restriction, such as retirement
+([ATO, Transition to retirement income streams](https://www.ato.gov.au/tax-and-super-professionals/for-superannuation-professionals/apra-regulated-funds/paying-benefits/income-streams/transition-to-retirement-income-streams), last updated 23 December 2025).
+The drawdown rates, the personal cap and the defined benefit income cap are set out in
+[Minimum pension drawdown rates in Australia](/blog/minimum-pension-drawdown-rates-australia/).
+
+Outside super, a capital gain is part of income tax. An Australian resident who held the asset for at least 12
+months reduces the gain by 50%, and the rest is taxed at marginal rates
+([ATO, How to calculate your CGT](https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/calculating-your-cgt/how-to-calculate-your-cgt), "What you pay tax on" and step 8, last updated 29 June 2026).
+That discount applies to gains from CGT events before 1 July 2027. From that date the Treasury Laws Amendment
+(Tax Reform No. 1) Act 2026 replaces it with indexation of the cost base and a 30% minimum tax on an individual's
+net capital gains. Anyone who receives the Age Pension, or certain other payments such as JobSeeker, at any time in
+the income year is exempt from the minimum tax. Complying super funds keep the one-third discount
+([Act No. 49 of 2026](https://www.legislation.gov.au/C2026A00049/asmade/text), assented to 26 June 2026, section 115-100 and Division 119, section 119-15;
+[Treasurer, second reading speech](https://ministers.treasury.gov.au/ministers/jim-chalmers-2022/speeches/second-reading-speech-treasury-laws-amendment-tax-reform-no-1), 28 May 2026).
+This is a different "pension exemption" from the super one above: it depends on receiving a government payment,
+not on where the asset is held. A third rule also goes by that name: the small business retirement exemption,
+which can disregard up to A$500,000 of gains on active business assets over a lifetime
+([ATO, Small business retirement exemption](https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/incentives-and-concessions/small-business-cgt-concessions/small-business-retirement-exemption), last updated 6 June 2023).
+Your home is a separate exemption. A main residence is exempt when you are an Australian resident and it has been
+your home for the whole time you owned it, has not been used to produce income, and is on 2 hectares or less
+([ATO, Eligibility for main residence exemption](https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/property-and-capital-gains-tax/your-main-residence-home/eligibility-for-main-residence-exemption), "Eligibility conditions", last updated 22 June 2026).
+That rule is about the house. It is not a pension rule.
+
+These figures were read on the ATO site on 30 November 2026.
+
+### In the model
+
+Glideworth gives capital gains in a taxable account the 50% discount, and it treats every gain as held for at
+least 12 months, including a gain on an asset sold sooner. A main home is exempt in full. A partial exemption,
+where the home was rented out or the land is over 2 hectares, is left out.
+
+An accumulation super account is tax-deferred. Growth inside it is not taxed each year, so the model never
+charges the fund's 15% or the one-third discount. A withdrawal is tax-free from age 60. Below 60, the taxable
+component is taxed with a 15% offset.
+
+A pension-phase account is tax-free: earnings, capital gains and the payments themselves are untaxed, and the
+minimum drawdown for the owner's age is applied. The transfer balance cap is not applied, so a pension-phase
+balance can sit above the A$2.1 million general cap and the excess stays untaxed. Transition-to-retirement
+pensions are not modelled. Division 296, listed above, is not modelled either.
 
 ## Worked example
 
@@ -93,6 +164,15 @@ Australian history is on the project's list of data sets to add.
 - Medicare levy uses the single low-income threshold for each person, so a family with children is shown a different
   figure from the real one.
 
+<FAQ items={[
+  { q: "Do you pay capital gains tax on super in pension phase?", a: "<p>On a retirement-phase account-based pension, no. Earnings and capital gains on the assets that support it are exempt, and the amount you can transfer into that phase is limited by your transfer balance cap. The general cap is A$2.1 million for 2026-27. A transition-to-retirement pension stays taxed at 15% until it enters the retirement phase.</p>" },
+  { q: "Are Age Pension recipients exempt from capital gains tax?", a: "<p>Not from capital gains tax itself. From 1 July 2027 individuals pay at least 30% on net capital gains, and anyone who receives the Age Pension at any time in the income year is exempt from that minimum. Their gains are still taxed at their marginal rates. Separately, earnings and capital gains inside a retirement-phase super pension are tax-free whether or not you get the Age Pension.</p>" },
+  { q: "How are capital gains taxed in super during accumulation?", a: "<p>A complying fund pays 15%. If it has held the asset for at least 12 months, it first reduces the gain by one-third, so the tax is 10% of the gain. The discount comes off after capital losses. An asset held for less than 12 months is taxed at 15%.</p>" },
+  { q: "What is the transfer balance cap for 2026-27?", a: "<p>The general cap is A$2.1 million, up from A$2 million in 2025-26. It is the limit on what you can transfer into retirement-phase pensions, where earnings are tax-free. Your personal cap can be lower if you started one in an earlier year. ATO online services shows it.</p>" },
+  { q: "How are capital gains taxed outside super?", a: "<p>They are part of your income tax. An Australian resident who held the asset for at least 12 months reduces the gain by 50% for gains before 1 July 2027, and the rest is taxed at marginal rates. A main residence that meets the ATO's conditions is exempt.</p><p>From 1 July 2027 the 50% discount is replaced by cost base indexation and a 30% minimum tax on gains, under the Tax Reform No. 1 Act 2026. People who receive the Age Pension at any time in the year are exempt from the minimum tax. That exemption is about your home, not about a pension.</p>" },
+  { q: "Does Glideworth model capital gains tax inside super?", a: "<p>Pension-phase earnings, capital gains and payments are untaxed, and the transfer balance cap is not applied, so a balance above the general cap stays untaxed in the plan. Accumulation growth is not taxed each year: the 15% fund tax and the one-third discount are not applied. Withdrawals are tax-free from 60. Capital gains outside super get the 50% discount, with every gain treated as held for at least 12 months, and a main home is exempt in full.</p>" },
+]} />
+
 ## Official sources
 
 - [Treasury Laws Amendment (More Cost of Living Relief) Act 2025](https://www.legislation.gov.au/C2025A00028/asmade/text) (resident rates for 2026-27 and from 2027-28)
@@ -102,6 +182,17 @@ Australian history is on the project's list of data sets to add.
 - [ATO: tax rates for Australian residents](https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents)
 - [ATO: contributions caps](https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/contributions-caps)
 - [ATO: low income tax offset](https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/tax-offsets/low-income-tax-offset)
+- [ATO, Definitions](https://www.ato.gov.au/about-ato/using-our-website/definitions), "Complying superannuation funds" and "Contributions tax" (15% on a complying fund's assessable income, including investment earnings; last updated 29 July 2026), read 30 November 2026.
+- [ATO, How SMSFs are taxed](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/self-managed-super-funds-smsf/smsf-administration-and-reporting/how-smsfs-are-taxed), 15% fund rate and the one-third CGT discount after 12 months (last updated 2 April 2025), read 30 November 2026.
+- [ATO, CGT discount](https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/cgt-discount), 50% for resident individuals and 33.33% for complying super funds (last updated 29 June 2026), read 30 November 2026.
+- [ATO, How to calculate your CGT](https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/calculating-your-cgt/how-to-calculate-your-cgt), net capital gain taxed at marginal rates (last updated 29 June 2026), read 30 November 2026.
+- [ATO, Exempt current pension income](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/self-managed-super-funds-smsf/smsf-administration-and-reporting/exempt-current-pension-income), retirement-phase earnings and capital gains (last updated 16 September 2025), read 30 November 2026.
+- [ATO, Transfer balance cap](https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/transfer-balance-cap), Table 26: general cap A$2.1 million for 2026-27 (last updated 27 April 2026), read 30 November 2026.
+- [ATO, Calculating your personal transfer balance cap](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/withdrawing-and-using-your-super/retirement-withdrawal-lump-sum-or-income-stream/calculating-your-personal-transfer-balance-cap), personal cap and tax-free retirement-phase earnings (last updated 31 March 2026), read 30 November 2026.
+- [ATO, Transition to retirement income streams](https://www.ato.gov.au/tax-and-super-professionals/for-superannuation-professionals/apra-regulated-funds/paying-benefits/income-streams/transition-to-retirement-income-streams), earnings taxed at 15% until retirement phase (last updated 23 December 2025), read 30 November 2026.
+- [Treasury Laws Amendment (Tax Reform No. 1) Act 2026](https://www.legislation.gov.au/C2026A00049/asmade/text) (No. 49, 2026, assented to 26 June 2026), section 115-100 (50% discount for individuals only for CGT events before 1 July 2027) and section 119-15 (minimum tax does not apply to Age Pension and other listed payment recipients), read 30 November 2026.
+- [ATO, Small business retirement exemption](https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/incentives-and-concessions/small-business-cgt-concessions/small-business-retirement-exemption), A$500,000 lifetime limit (last updated 6 June 2023), read 30 November 2026.
+- [ATO, Eligibility for main residence exemption](https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/property-and-capital-gains-tax/your-main-residence-home/eligibility-for-main-residence-exemption), "Eligibility conditions" (last updated 22 June 2026), read 30 November 2026.
 
 <Callout type="note" title="Estimates, not advice">
   Glideworth is planning software. Its tax figures help you compare choices under your own assumptions; they

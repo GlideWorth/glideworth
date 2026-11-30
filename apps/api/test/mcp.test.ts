@@ -253,6 +253,10 @@ describe("tool registration follows scope and the writes flag", () => {
     }
     for (const n of CALCULATION_TOOLS)
       expect(tools.find((t) => t.name === n)!.annotations!.idempotentHint, n).toBe(true);
+    // A finance directory reviewer must not read optimise_plan's "redirect" lever as moving money.
+    expect(tools.find((t) => t.name === "optimise_plan")!.description).toContain(
+      "nothing is paid, moved or invested, and no account is touched",
+    );
   });
 
   it("keeps calculations out of the audit log, which records changes to data", async () => {

@@ -8,6 +8,12 @@ listing every commit. Product news for people using the hosted service is on
 
 ## Unreleased
 
+- **MCP calculation tools are not read-only again.** The 15 tools that start a calculation (`run_monte_carlo`,
+  the solvers, `sensitivity`, `plan_roth_conversions`, `optimise_plan` and the rest) report `readOnlyHint: false`
+  (idempotent, not destructive): each stores a job record, and OpenAI's tool scan flags `readOnlyHint: true` on
+  them. They still change no plan or household data, stay out of the audit log and are callable with a
+  read-and-simulate key. `run_checkin` is `openWorldHint: true`: it sends webhooks to the workspace's own URLs.
+
 - **MCP: flows you can read, plans you can manage, household edits and a plan optimiser.** `get_plan` (summary)
   now shows each flow's amount (`40000 real/yearly`, `50% of remaining surplus`, `max`), its dates with fixed
   dates resolved (`2027-12` plus one month reads `2028-01`) and the number of months, the account or debt it

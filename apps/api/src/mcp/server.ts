@@ -261,11 +261,15 @@ export function createMcpServer(ctx: McpContext): McpServer {
     audit?: boolean;
   };
   /**
-   * Tools that start a calculation (Monte Carlo, solvers, sensitivity, Roth conversions...). Each call stores a
-   * job record, but it changes no plan or household data and repeats the same result, so a read-scope key may
-   * call it and the hint is read-only. The audit log records changes to data, and these stay out of it.
+   * Tools that start a calculation (Monte Carlo, solvers, sensitivity, Roth conversions, optimise_plan...). Each
+   * call stores a job record and counts against the job quota, so they are NOT read-only: OpenAI's tool scan
+   * flagged them as "marked readOnlyHint: true, but its behavior appears to have a user-visible side effect"
+   * (twice, Nov 2026: #150 fixed it, #167 reverted it, optimise_plan was flagged again). Do not set this back to
+   * read-only. They change no plan or household data and repeat the same result, so they are idempotent and not
+   * destructive, and they stay out of the audit log, which records changes to data. Scopes, not this hint, decide
+   * who may call them: a read-and-simulate key still can.
    */
-  const CALCULATION: Hint = { readOnly: true, idempotent: true };
+  const CALCULATION: Hint = { readOnly: false, idempotent: true, audit: false };
   function tool<S extends z.ZodRawShape>(
     name: string,
     cfg: { title: string; description: string; input: S; hint: Hint },
@@ -2759,7 +2763,8 @@ export function createMcpServer(ctx: McpContext): McpServer {
         description:
           "Re-run the plan (projection, Monte Carlo chance of success, assumption audit) and store the result in the plan health history. Returns the material changes against the previous check-in; they are also stored as notifications and sent as webhooks.",
         input: { planId },
-        hint: { readOnly: false },
+        // Webhooks go to the workspace's own URLs outside Glideworth, so the effect reaches the open world.
+        hint: { readOnly: false, openWorld: true },
       },
       async ({ planId }) => {
         const r = await services.checkins.runPlan(planId, "api", actor);

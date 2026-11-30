@@ -23,6 +23,25 @@ import { seedWorkspace, type Workspace } from "./cloud-workspaces.js";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
+/** Calculation tools: each stores a job record, so not read-only (OpenAI's tool scan), and none changes data. */
+const CALCULATION_TOOLS = [
+  "run_monte_carlo",
+  "run_historical_backtest",
+  "sensitivity",
+  "solve_max_spending",
+  "solve_retirement_date",
+  "solve_required_savings",
+  "solve_required_portfolio",
+  "solve_safe_withdrawal_rate",
+  "goal_seek",
+  "evaluate_guardrails",
+  "explain_difference",
+  "optimise_tax_strategy",
+  "strategy_matrix",
+  "plan_roth_conversions",
+  "optimise_plan",
+];
+
 let cloud: Cloud;
 let W: Workspace;
 const deliveries: string[] = [];
@@ -180,11 +199,14 @@ describe("a read-only workspace (trial ended, never paid)", () => {
       annotations?: { readOnlyHint?: boolean };
     }>;
     expect(tools.length).toBeGreaterThan(40);
-    // Write tools are gone. Every tool a lapsed workspace still sees is read-only, including calculations.
-    // A fresh calculation still refuses below: it would store a job, and the workspace is read-only.
-    expect(tools.filter((t) => t.annotations?.readOnlyHint !== true).map((t) => t.name)).toEqual(
-      [],
-    );
+    // Write tools are gone. The only tools that are not read-only are calculations (they store a job record);
+    // a fresh calculation still refuses below, because the workspace is read-only.
+    expect(
+      tools
+        .filter((t) => t.annotations?.readOnlyHint !== true)
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual([...CALCULATION_TOOLS].sort());
     expect(tools.map((t) => t.name)).not.toContain("apply_change_set");
     const mc = await mcp("tools/call", {
       name: "run_monte_carlo",
@@ -238,7 +260,11 @@ describe("a read-only workspace (trial ended, never paid)", () => {
       annotations?: { readOnlyHint?: boolean };
     }>;
     expect(tools.length).toBe(54);
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    expect(
+      tools
+        .filter((t) => t.annotations?.readOnlyHint !== true)
+        .every((t) => CALCULATION_TOOLS.includes(t.name)),
+    ).toBe(true);
     expect(tools.map((t) => t.name)).toContain("list_households");
     expect(tools.map((t) => t.name)).not.toContain("apply_change_set");
     const listed = await mcp("tools/call", { name: "list_households", arguments: {} });

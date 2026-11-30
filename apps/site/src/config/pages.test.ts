@@ -20,6 +20,17 @@ describe("page descriptions", () => {
     expect(pages["/"].description.length).toBeLessThanOrEqual(155);
   });
 
+  it("keeps the UK pension age calculator on the retirement-age query and inside the search limits", () => {
+    const meta = pages["/tools/uk-pension-age-calculator/"];
+    expect(`${meta.title} · ${site.name}`.length).toBeLessThanOrEqual(60);
+    expect(meta.description.length).toBeGreaterThanOrEqual(120);
+    expect(meta.description.length).toBeLessThanOrEqual(160);
+    expect(meta.title.toLowerCase().startsWith("uk retirement age")).toBe(true);
+    expect(meta.title.toLowerCase()).toContain("pension age calculator");
+    expect(meta.description.toLowerCase()).toContain("retirement age");
+    expect(meta.description.toLowerCase()).toContain("pension age calculator");
+  });
+
   it("keeps the 72(t) calculator title and description inside the search limits", () => {
     const meta = pages["/tools/72t-calculator/"];
     expect(`${meta.title} · ${site.name}`.length).toBeLessThanOrEqual(60);

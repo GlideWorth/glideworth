@@ -6,7 +6,7 @@ import { ageText, MONTHS, monthName, STATE_PENSION_AGE_SOURCE, ukAges } from '..
 
 const a = UK_PENSION_ACCESS;
 const rise = `${MONTHS[a.laterFromMonth - 1]} ${a.laterFromYear}`;
-const READ = '19 November 2026'; // the date core's UK sources were read (packages/core/src/tax/data/uk.ts)
+const READ = '30 November 2026'; // gov.uk and legislation.gov.uk pages read for the ages below
 const spSource = UK_TAX_YEARS.flatMap((y) => y.sources).find((s) => s.url.includes('new-state-pension/what-youll-get'));
 
 // Table of examples, computed by the calculator's own code at build time.
@@ -28,8 +28,24 @@ const sp1977 = ukAges(1977, 9);
 
 const faq = [
   {
+    q: 'What is the retirement age in the UK?',
+    a: `<p>There is no single UK retirement age, and no age at which you must stop work. State Pension age is the same for men and women: 66 for people born from 6 October 1954 to 5 April 1960, rising to 67 between April 2026 and April 2028, and under current law from 67 to 68 between April 2044 and April 2046. A third State Pension age review, launched in July 2025, is reconsidering the rise to 68. A private or workplace pension can usually be taken from ${a.age} until 6 April ${a.laterFromYear}, and from ${a.laterAge} after that. Enter your year and month of birth above for the month you reach each.</p>`,
+  },
+  {
+    q: 'Is the UK retirement age the same for men and women?',
+    a: `<p>Yes. State Pension age is the same for men and women, including the rises to 67 and to 68, and the normal minimum pension age for a private or workplace pension is the same for both. Women born before 6 December 1953 had a lower State Pension age than men born on the same day. Those dates have all passed.</p>`,
+  },
+  {
+    q: 'Is there a compulsory retirement age in the UK?',
+    a: '<p>No. The default retirement age, a forced retirement age of 65, no longer exists, and you can usually work as long as you want. An employer can make you retire at a set age only with a good reason, for example a job that needs certain physical abilities, or an age limit set by law such as the fire service.</p>',
+  },
+  {
+    q: 'When can I take my private pension?',
+    a: `<p>From the normal minimum pension age: ${a.age}, rising to ${a.laterAge} on 6 April ${a.laterFromYear}. If you reach ${a.age} before that date you can take a pension from ${a.age}. Without a protected pension age, you cannot start new benefits from 6 April ${a.laterFromYear} until you are ${a.laterAge}, for example moving more into drawdown or taking a new lump sum. Under draft HMRC rules consulted on in 2026 and not yet final, drawdown you set up or an annuity you bought before that date can keep paying. Firefighters, police and armed forces public service schemes stay at ${a.age}. A scheme can set a later age, and ill health or a protected pension age can allow an earlier one. This calculator does not model those.</p>`,
+  },
+  {
     q: 'When can I retire in the UK?',
-    a: `<p>There is no fixed retirement age: you can stop work when you can afford to. What is fixed is when your pensions can be paid. A private or workplace pension can be taken from the normal minimum pension age (${a.age}, rising to ${a.laterAge} from ${rise}), and the State Pension from your State Pension age. Before those ages you live on other savings.</p>`,
+    a: '<p>When you can afford to. Nothing in the law sets a retirement age, and work can continue past State Pension age. What is fixed is when pensions can be paid, at the ages above. Before a private or workplace pension can be taken, you live on other savings.</p>',
   },
   {
     q: 'What is my State Pension age?',
@@ -48,7 +64,7 @@ const faq = [
 
 <ToolPage
   id="uk-pension-age"
-  heading="UK pension age calculator: when can you take your pensions?"
+  heading="UK retirement age and pension age calculator"
   lede="From your year and month of birth: your State Pension age and the earliest age you can take a private or workplace pension, with the month you reach each. It uses the Glideworth engine’s UK pension rules in your browser; nothing you type is sent anywhere."
   faq={faq}
   adds="Knowing the ages is the start; the full planner works out whether your savings carry you between them."
@@ -57,11 +73,25 @@ const faq = [
     { href: '/planning/uk/', label: 'Retirement planning in the United Kingdom' },
   ]}
 >
+  <Fragment slot="answer">
+    <p>
+      The UK has no compulsory retirement age. The default retirement age of 65 no longer exists, and you can usually
+      keep working as long as you want. State Pension age is the same for men and women: 66 for people born from
+      6 October 1954 to 5 April 1960, rising to 67 between April 2026 and April 2028, and under current law from 67 to
+      68 between April 2044 and April 2046; a third review, launched in July 2025, is reconsidering the rise to 68. A
+      private or workplace pension can usually be taken from {a.age}. That
+      normal minimum pension age rises to {a.laterAge} on 6 April {a.laterFromYear}.
+    </p>
+  </Fragment>
+
   <h2>Two different ages</h2>
+  <p>
+    The UK retirement age comes down to these two ages. Neither is a date when work must stop.
+  </p>
   <ul>
     <li>
       <strong>Private and workplace pensions</strong> (SIPPs and defined contribution schemes) can be taken from the normal
-      minimum pension age: {a.age}, rising to {a.laterAge} from {rise}. The age that applies is the one in force when you
+      minimum pension age: {a.age}, rising to {a.laterAge} on 6 April {a.laterFromYear}. The age that applies is the one in force when you
       reach it.
     </li>
     <li>
@@ -111,8 +141,9 @@ const faq = [
     <li>Ages are to the month, not the day.</li>
     <li>Births from 1960 to 2010 only.</li>
     <li>
-      Protected pension ages, earlier access in some occupational schemes and access on ill health are not modelled.
-      Defined benefit schemes have their own normal pension ages.
+      Protected pension ages, access on ill health, and the firefighters’, police and armed forces public service
+      schemes, whose normal minimum pension age stays at {a.age}, are not modelled. Defined benefit schemes have their
+      own normal pension ages.
     </li>
     <li>The ages are the law as the engine records it today; a future change to State Pension age would need new legislation.</li>
     <li>It says when pensions can be paid, not how much: your State Pension depends on your National Insurance record.</li>
@@ -120,15 +151,36 @@ const faq = [
 
   <h2>Sources</h2>
   <ul>
+    <li>
+      <a href="https://www.gov.uk/working-retirement-pension-age" {...externalLinkProps('https://www.gov.uk/working-retirement-pension-age')}>Working after State Pension age</a>
+      {' '}(gov.uk, read {READ}): the default retirement age of 65 no longer exists. An employer can set a compulsory retirement age only with a good reason, such as physical abilities the job needs, or an age limit set by law.
+    </li>
     {
       STATE_PENSION_AGE_SOURCE && (
         <li>
           <a href={STATE_PENSION_AGE_SOURCE.url} {...externalLinkProps(STATE_PENSION_AGE_SOURCE.url)}>State Pension age timetable</a>
-          {' '}(gov.uk, read {READ}), as recorded in the engine’s UK rules.
+          {' '}(gov.uk, read {READ}): the same age for men and women. Table 3 gives 66 for births from 6 October 1954 to 5 April 1960. The rise to 67 is between 2026 and 2028 (table 4, Pensions Act 2014). The rise from 67 to 68 is between 2044 and 2046 under the Pensions Act 2007 (table 5). The engine’s UK rules record this timetable.
         </li>
       )
     }
-    <li>Normal minimum pension age ({a.age}, rising to {a.laterAge} from {rise}): Finance Act 2022, as recorded in the engine’s UK rules.</li>
+    <li>
+      <a href="https://www.gov.uk/government/news/state-pension-age-review" {...externalLinkProps('https://www.gov.uk/government/news/state-pension-age-review')}>State Pension age review</a>
+      {' '}(gov.uk, 5 April 2023, read {READ}): the legislated timetable stays in place, from 66 to 67 between April 2026 and April 2028, and from 67 to 68 between April 2044 and April 2046.
+    </li>
+    <li>
+      <a href="https://www.gov.uk/government/collections/third-state-pension-age-review" {...externalLinkProps('https://www.gov.uk/government/collections/third-state-pension-age-review')}>Third State Pension age review</a>
+      {' '}(gov.uk, read {READ}): launched in July 2025 to reconsider the rise to 68. No outcome yet.
+    </li>
+    <li>
+      <a href="https://www.gov.uk/government/consultations/normal-minimum-pension-age-transitional-provisions-regulations" {...externalLinkProps('https://www.gov.uk/government/consultations/normal-minimum-pension-age-transitional-provisions-regulations')}>Normal minimum pension age: transitional provisions</a>
+      {' '}(HMRC consultation, 6 August to 28 September 2026, read {READ}): draft rules that let drawdown designated, or a scheme pension or annuity started, before 6 April 2028 continue for members aged 55 or 56 then.
+    </li>
+    <li>
+      Normal minimum pension age ({a.age} before 6 April {a.laterFromYear}, then {a.laterAge}; firefighters, police and armed forces public service schemes stay at {a.age}):
+      <a href="https://www.gov.uk/government/publications/increasing-the-normal-minimum-pension-age-for-pensions-tax/increasing-the-normal-minimum-pension-age-for-pensions-tax" {...externalLinkProps('https://www.gov.uk/government/publications/increasing-the-normal-minimum-pension-age-for-pensions-tax/increasing-the-normal-minimum-pension-age-for-pensions-tax')}>Increasing the normal minimum pension age</a>
+      {' '}(gov.uk, read {READ}) and <a href="https://www.legislation.gov.uk/ukpga/2022/3/section/10" {...externalLinkProps('https://www.legislation.gov.uk/ukpga/2022/3/section/10')}>Finance Act 2022, section 10</a>.
+      The engine’s UK rules record the same ages, to the month.
+    </li>
     {spSource && <li><a href={spSource.url} {...externalLinkProps(spSource.url)}>New State Pension: what you’ll get</a> (gov.uk)</li>}
   </ul>
 </ToolPage>

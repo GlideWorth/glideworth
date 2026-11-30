@@ -190,10 +190,10 @@ export const pages = {
     ogEyebrow: "Free calculator",
   },
   "/tools/uk-pension-age-calculator/": {
-    title: "UK pension age calculator: when can I retire?",
+    title: "UK retirement age and pension age calculator",
     description:
-      "Free UK pension age calculator: your State Pension age and the earliest age you can take a private or workplace pension, by month of birth, with the dates.",
-    ogTitle: "UK pension age calculator",
+      "The UK has no compulsory retirement age. State Pension age is rising from 66 to 67 in 2026-28, then to 68. This pension age calculator uses your month of birth.",
+    ogTitle: "UK retirement age and pension age calculator",
     ogEyebrow: "Free calculator",
   },
   "/tools/uae-gratuity-calculator/": {

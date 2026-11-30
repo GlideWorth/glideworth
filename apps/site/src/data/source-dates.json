@@ -3,7 +3,7 @@
   "apps/site/src/content/blog/ai-assistant-access-to-your-financial-plan.mdx": "2026-11-19",
   "apps/site/src/content/blog/barista-fire-part-time-income.mdx": "2026-11-19",
   "apps/site/src/content/blog/coast-fire-explained.mdx": "2026-11-20",
-  "apps/site/src/content/blog/do-you-pay-tax-on-the-state-pension.mdx": "2026-11-27",
+  "apps/site/src/content/blog/do-you-pay-tax-on-the-state-pension.mdx": "2026-11-30",
   "apps/site/src/content/blog/how-long-will-my-money-last.mdx": "2026-11-19",
   "apps/site/src/content/blog/kiwisaver-tax-esct-and-pir-rates.mdx": "2026-11-27",
   "apps/site/src/content/blog/minimum-pension-drawdown-rates-australia.mdx": "2026-11-27",
@@ -46,7 +46,7 @@
   "apps/site/src/content/countries/il.mdx": "2026-11-19",
   "apps/site/src/content/countries/nl.mdx": "2026-11-19",
   "apps/site/src/content/countries/nz.mdx": "2026-11-19",
-  "apps/site/src/content/countries/uk.mdx": "2026-11-28",
+  "apps/site/src/content/countries/uk.mdx": "2026-11-30",
   "apps/site/src/content/countries/us.mdx": "2026-11-30",
   "apps/site/src/content/docs/api-and-mcp/api-authentication.mdx": "2026-11-16",
   "apps/site/src/content/docs/api-and-mcp/api-change-sets.mdx": "2026-11-16",
@@ -176,7 +176,7 @@
   "apps/site/src/pages/tools/rule-of-55.astro": "2026-11-26",
   "apps/site/src/pages/tools/social-security-break-even-calculator.astro": "2026-11-26",
   "apps/site/src/pages/tools/uae-gratuity-calculator.astro": "2026-11-24",
-  "apps/site/src/pages/tools/uk-fire-calculator.astro": "2026-11-24",
-  "apps/site/src/pages/tools/uk-pension-age-calculator.astro": "2026-11-24",
+  "apps/site/src/pages/tools/uk-fire-calculator.astro": "2026-11-30",
+  "apps/site/src/pages/tools/uk-pension-age-calculator.astro": "2026-11-30",
   "apps/site/src/pages/tools/uk-pension-drawdown-calculator.astro": "2026-11-24"
 }

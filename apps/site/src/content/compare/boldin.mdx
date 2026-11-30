@@ -1,67 +1,125 @@
 ---
-title: "Boldin pricing and features vs Glideworth"
-description: "Boldin compared with Glideworth from sourced, dated facts: what Boldin costs, who each suits, tax outside the US, Monte Carlo, bank linking, AI and moving over."
-ogTitle: Glideworth vs Boldin
+title: "Boldin alternatives: cost and is it worth it?"
+description: "Boldin alternatives compared from sourced, dated facts: what Boldin costs, whether PlannerPlus is worth it for you, and how ProjectionLab, Empower and Glideworth differ."
+ogTitle: Boldin alternatives
 competitor: Boldin
-checkedOn: 2026-11-16
+checkedOn: 2026-11-30
 sources:
   - label: Boldin pricing page
     url: https://boldin.com/pricing/
-  - label: "Boldin help: is PlannerPlus suitable for Canadians or other non-US citizens"
+  - label: "Boldin help: is PlannerPlus suitable for Canadians or other non-US citizens (29 May 2026)"
     url: https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement
   - label: Boldin security page
     url: https://www.boldin.com/security
   - label: "Boldin article: understanding Boldin's Monte Carlo simulation (4 July 2025)"
     url: https://www.boldin.com/retirement/understanding-boldins-monte-carlo-simulation-what-it-is-why-it-matters-and-whats-new/
+    accessed: 2026-11-16
   - label: Boldin release notes
     url: https://www.boldin.com/retirement/release-notes/
   - label: Boldin about page
     url: https://www.boldin.com/about
+  - label: Boldin developer documentation
+    url: https://developers.boldin.com/
+  - label: Boldin MCP server documentation
+    url: https://developers.boldin.com/docs/mcp/
   - label: Boldin press release on the rebrand from NewRetirement
     url: https://www.boldin.com/retirement/press/newretirement-rebrands-boldin/
+    accessed: 2026-11-16
 ---
 
 import { formatPrice, pricing } from '../../config/pricing';
 import { facts } from '../../lib/facts';
 import { site } from '../../config/site';
 
-Boldin (the trading name of NewRetirement, Inc.) and Glideworth are both retirement planners. They differ most
-in who they are built for: Boldin is a US-focused planner with linked bank accounts and optional human advice;
-Glideworth answers in money and dates (how much you can spend, when you can retire), needs no bank login, works
-with ChatGPT or Claude, and estimates tax for {facts.taxCountryCount} countries. Every statement about Boldin below
-links to the page it came from and the date we read it.
+Boldin (the trading name of NewRetirement, Inc.) is a US retirement planner with a free tier, a paid PlannerPlus
+plan and an optional flat-fee advice service. This page sets out what Boldin costs, what the paid plan adds, who it
+suits, and the alternatives people weigh it against: ProjectionLab, Empower, free calculators and Glideworth. We
+make Glideworth, so we are a competitor: weigh what we say about it accordingly. Every statement about another
+product links to the page it came from and the date we read it.
 
 <Callout type="note" title="How to read this page">
-  Facts about Boldin were checked on 16 November 2026 from its public pages. We did not create an account or use
-  the product, so we describe what Boldin says it does. Products change. If you find something out of date or
-  wrong, write to <a href={`mailto:${site.contact.hello}`}>{site.contact.hello}</a> and we will correct it.
+  Facts about Boldin were checked on 30 November 2026 from its public pages. We did not create an account or use
+  the product, so this is not a hands-on review: it describes what Boldin says it does. Products change. If you
+  find something out of date or wrong, write to <a href={`mailto:${site.contact.hello}`}>{site.contact.hello}</a>
+  and we will correct it.
 </Callout>
 
-## Who each suits
+## What Boldin costs
 
-**Boldin is the better choice if** you live in the United States and want a hosted planner you can start using
-today, with human help available. Its pricing page lists a Boldin Advisors service: a one-off plan check-up with
-a CERTIFIED FINANCIAL PLANNER professional for a $3,200 flat fee
-([pricing](https://boldin.com/pricing/), read 16 Nov 2026). Glideworth offers no advice or coaching. Boldin's
-PlannerPlus plan lists connected accounts, so balances can come from your institutions rather than being typed
-in ([pricing](https://boldin.com/pricing/), 16 Nov 2026); Glideworth never asks for a bank login, by design, and
-takes CSV files instead. Boldin also says it holds SOC 2 Type 1 and Type 2 reports and offers
-optional two-factor sign-in
-([security](https://www.boldin.com/security), 16 Nov 2026); Glideworth holds no certifications, and its hosted service
-offers two-factor sign-in with an authenticator app. And Boldin has a longer history: it renamed itself from
-NewRetirement in September 2024
-([press release](https://www.boldin.com/retirement/press/newretirement-rebrands-boldin/), 16 Nov 2026), and says
-more than 450,000 people have complete plans with it ([about](https://www.boldin.com/about), 16 Nov 2026).
-Glideworth is new.
+Boldin's pricing page lists three options ([pricing](https://boldin.com/pricing/), read 30 Nov 2026):
+
+- **Basic: free.** It lists building a personalised plan, planning answers and what-if scenarios, with 100+
+  inputs and two interactive explorers.
+- **PlannerPlus: $14 a month or $168 a year.** The yearly price is "billed annually after your 14 day free
+  trial", and the page says you can cancel at any time. It does not say whether the trial needs a card.
+- **Boldin Advisors: a $3,200 flat fee** for a one-off "comprehensive retirement plan checkup" with a fee-only
+  adviser, which the page says includes a written plan, Roth conversion recommendations and stress testing.
+
+The page lists these among PlannerPlus features: 250+ inputs, Boldin AI ("ask questions, or have it update your
+plan"), a Roth conversion explorer, lifetime tax planning, a Social Security explorer, Medicare and IRMAA
+strategies, several scenarios, stress testing and Monte Carlo, the early-withdrawal penalty, connected accounts and
+reports, a document vault, and live classes and Q&A sessions ([pricing](https://boldin.com/pricing/), 30 Nov 2026).
+Its help pages say free users have a flat 3% state tax rate modelled
+([help](https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement),
+30 Nov 2026).
+
+## Is Boldin worth it?
+
+That depends on what you need, and we have not used it, so we cannot tell you how well it does any of this. From
+Boldin's own pages, PlannerPlus is most likely to be worth $168 a year to you if most of these are true:
+
+- **You live in the United States and plan only there.** Boldin's help says "The Planner is based on US tax law"
+  and that PlannerPlus "does not have features for the retirement and tax regulations of other countries"
+  ([help](https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement),
+  30 Nov 2026).
+- **You want balances to update from your institutions.** Connected accounts are a PlannerPlus feature
+  ([pricing](https://boldin.com/pricing/), 30 Nov 2026).
+- **You want US tax tools in one place**: Roth conversions, Medicare and IRMAA, and, from its release notes, the
+  3.8% net investment income tax added on 28 October 2026
+  ([pricing](https://boldin.com/pricing/), [release notes](https://www.boldin.com/retirement/release-notes/),
+  30 Nov 2026).
+- **You like a built-in assistant and classes.** Since 4 August 2026 Boldin AI can make changes to your plan, and its
+  release notes still list it as in beta ([release notes](https://www.boldin.com/retirement/release-notes/),
+  30 Nov 2026).
+- **You may want human help later**, through the Boldin Advisors service.
+
+It is less likely to be worth it if you plan outside the US, would rather not link your bank, or only need one
+answer (whether a withdrawal rate survives, say), which a free calculator gives you. The free Basic plan is a
+low-risk way to find out whether you like how Boldin works before paying.
+
+Boldin has a track record: it renamed itself from NewRetirement in September 2024
+([press release](https://www.boldin.com/retirement/press/newretirement-rebrands-boldin/), read 16 Nov 2026), and its
+about page says more than 450,000 individuals have built complete financial plans with it
+([about](https://www.boldin.com/about), 30 Nov 2026). It says it adheres to SOC 2 Type 1 and Type 2 controls, with
+the latest Type 2 period completed on 30 September 2025, and offers optional two-factor sign-in
+([security](https://www.boldin.com/security), 30 Nov 2026).
+
+## Boldin alternatives
+
+These are the planners and tools people most often weigh against Boldin. Each suits a different person.
+
+- **ProjectionLab** has a free tier that includes Monte Carlo and historical backtesting, a Premium plan at $129 a
+  year, and tax presets for several countries, and it needs no linked accounts. See
+  [Boldin vs ProjectionLab](/compare/boldin-vs-projectionlab/) for both side by side.
+- **Empower** offers free money tools, including a retirement planner, built around connected accounts, and sells
+  advisory services charged as a percentage of the assets it manages. See
+  [Boldin vs Empower](/compare/boldin-vs-empower/).
+- **Free calculators and spreadsheets** (FIRECalc, cFIREsim, FI Calc, or your own) answer a narrower question in
+  minutes. See [FIRECalc vs cFIREsim](/compare/spreadsheets/) for how they compare with a planner.
+- **Glideworth**, which we make, is described below.
+
+## Where Glideworth differs from Boldin
 
 **Glideworth may suit you better if** you want answers in money and dates: solvers for the most you can spend,
 the earliest date you can retire, the savings you need and a safe withdrawal rate, with a year-by-year table that
-shows why a plan falls short. It suits you if you plan outside the United States, because Boldin says its planner
-has no features for other countries' tax or retirement rules
-([help article](https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement),
-16 Nov 2026). It also suits you if you would rather not link your bank, want to talk to your own ChatGPT or
-Claude about your plan, or want a planner whose code is open, so it keeps working whatever happens to the company.
-A year of the hosted plan costs less than PlannerPlus; see [price](#price).
+shows why a plan falls short. It suits you if you plan outside the United States, because it estimates tax for
+{facts.taxCountryCount} countries. It also suits you if you would rather not link your bank, or want a planner whose
+code is open, so it keeps working whatever happens to the company. A year of the hosted plan costs less than
+PlannerPlus; see [price](#price).
+
+**Boldin is the better choice if** you want connected accounts, a longer track record, security certifications,
+classes, or the option of paid human advice. Glideworth has none of those: it never asks for a bank login (it takes
+CSV files instead), holds no certifications, and offers no advice or coaching.
 
 ## Side by side
 
@@ -70,68 +128,77 @@ repository today.
 
 | | Glideworth | Boldin |
 |---|---|---|
-| Price | Self-hosted: free, every feature. Hosted: {formatPrice(pricing.monthly)} a month or {formatPrice(pricing.yearly)} a year | Basic: free. PlannerPlus: $14 a month or $168 a year, after a 14-day free trial. Boldin Advisors: $3,200 flat fee ([pricing](https://boldin.com/pricing/), 16 Nov 2026) |
-| What the free option includes | Self-hosting: everything | Basic lists 100+ inputs, two interactive explorers, 10+ charts and limited AI Q&A, and states no Monte Carlo, tax insights, withdrawal strategy or Roth conversion explorer ([pricing](https://boldin.com/pricing/), 16 Nov 2026) |
-| Source and hosting | Open source (AGPL-3.0); run it yourself | Hosted; the pages we read do not mention self-hosting or source availability ([security](https://www.boldin.com/security), 16 Nov 2026) |
-| Countries | {facts.taxCountryCount} countries with tax estimates, each with a written list of what it leaves out; flat or custom rates elsewhere | US tax law only: its help says other countries' tax rules cannot be applied ([help](https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement), 16 Nov 2026) |
-| US tax detail | Federal, payroll, every state and some cities, IRMAA, the ACA credit, Roth conversions; the SALT cap and itemised phase-outs are not applied automatically | PlannerPlus lists federal and state taxes, Medicare and IRMAA, net investment income tax and the 10% early-withdrawal penalty ([pricing](https://boldin.com/pricing/) and [release notes](https://www.boldin.com/retirement/release-notes/), 16 Nov 2026) |
+| Price | Self-hosted: free, every feature. Hosted: {formatPrice(pricing.monthly)} a month or {formatPrice(pricing.yearly)} a year | Basic: free. PlannerPlus: $14 a month or $168 a year, after a 14-day free trial. Boldin Advisors: $3,200 flat fee ([pricing](https://boldin.com/pricing/), 30 Nov 2026) |
+| What the free option includes | Self-hosting: everything | Basic lists 100+ inputs, two interactive explorers and what-if scenarios; Monte Carlo, the Roth conversion explorer and connected accounts are listed as PlannerPlus features ([pricing](https://boldin.com/pricing/), 30 Nov 2026) |
+| Source and hosting | Open source (AGPL-3.0); run it yourself | Hosted; the pages we read do not mention self-hosting or source availability ([security](https://www.boldin.com/security), 30 Nov 2026) |
+| Countries | {facts.taxCountryCount} countries with tax estimates, each with a written list of what it leaves out; flat or custom rates elsewhere | US tax law only: its help says other countries' tax rules and retirement accounts are not supported ([help](https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement), 30 Nov 2026) |
+| US tax detail | Federal, payroll, every state and some cities, IRMAA, the ACA credit, Roth conversions; the SALT cap and itemised phase-outs are not applied automatically | PlannerPlus lists lifetime tax planning, a Roth conversion explorer, Medicare and IRMAA and the early-withdrawal penalty; net investment income tax added 28 Oct 2026 ([pricing](https://boldin.com/pricing/) and [release notes](https://www.boldin.com/retirement/release-notes/), 30 Nov 2026) |
 | Monte Carlo | Historical restart, sequential, block bootstrap, normal, lognormal and fat-tail returns; seeded; US history 1928 to 2025, UK history 1983 to 2025 | PlannerPlus: thousands of trials with randomised monthly returns, one blended return and standard deviation per account ([article](https://www.boldin.com/retirement/understanding-boldins-monte-carlo-simulation-what-it-is-why-it-matters-and-whats-new/), 16 Nov 2026). The article names no historical data set or replay mode; that is not proof there is none |
-| Account connections | None, so no bank login; CSV import | Connected accounts on PlannerPlus ([pricing](https://boldin.com/pricing/), 16 Nov 2026) |
-| AI | Your own ChatGPT or Claude connects to your plan; any change it suggests is a proposal you approve | A built-in Boldin AI: Basic is limited, PlannerPlus lists unlimited Q&A ([pricing](https://boldin.com/pricing/), 16 Nov 2026) |
-| API | REST API (OpenAPI 3.1), scoped keys, signed webhooks; MCP server | An API behind its branded planning solutions for businesses ([about](https://www.boldin.com/about), 16 Nov 2026); we found no consumer API, plugin or MCP server on the pages we read |
-| Security assurances | No certifications, no external audit | Says SOC 2 Type 1 and Type 2 (latest Type 2 period ended 30 September 2025), TrustArc certified, optional two-factor sign-in ([security](https://www.boldin.com/security), 16 Nov 2026) |
-| Human advice | None | Boldin Advisors, $3,200 flat fee ([pricing](https://boldin.com/pricing/), 16 Nov 2026) |
+| Account connections | None, so no bank login; CSV import | Connected accounts on PlannerPlus ([pricing](https://boldin.com/pricing/), 30 Nov 2026) |
+| AI | Your own ChatGPT or Claude connects to your plan over MCP; any change it suggests is a proposal you approve | Built-in Boldin AI, which can update your plan, still marked beta ([pricing](https://boldin.com/pricing/), [release notes](https://www.boldin.com/retirement/release-notes/), 30 Nov 2026). An MCP server that connects Claude, ChatGPT and Codex to Boldin, with a Boldin sign-in ([MCP docs](https://developers.boldin.com/docs/mcp/), 30 Nov 2026) |
+| API | REST API (OpenAPI 3.1), scoped keys, signed webhooks; MCP server | A data API, embeddable widgets and white-label planning for businesses, with access through sales ([developer docs](https://developers.boldin.com/), 30 Nov 2026) |
+| Security assurances | No certifications, no external audit | Says it adheres to SOC 2 Type 1 and Type 2 controls (latest Type 2 period completed 30 September 2025), TrustArc certified, optional two-factor sign-in ([security](https://www.boldin.com/security), 30 Nov 2026) |
+| Human advice | None | Boldin Advisors, $3,200 flat fee ([pricing](https://boldin.com/pricing/), 30 Nov 2026) |
+
+## Boldin MCP and AI assistants
+
+Both products now let an AI assistant reach your plan. Boldin's developer documentation describes an MCP server
+that lets "AI assistants like Claude, Claude Code, ChatGPT, and Codex connect to Boldin tools directly", signed in
+with a Boldin account ([MCP docs](https://developers.boldin.com/docs/mcp/), read 30 Nov 2026). The page we read
+does not say which plan it needs or list its tools, so we do not compare them.
+
+Glideworth's [MCP server](/features/mcp-server/) gives your assistant {facts.mcpTools} tools, including solvers,
+Monte Carlo and Roth conversion planning, and any edit it suggests is a change set that you review and approve
+before it is applied. Self-hosted, it runs against your own server.
 
 ## Price
 
-Boldin's pricing page lists a free Basic plan, PlannerPlus at $14 a month or $168 a year ("billed annually after
-your 14 day free trial", "cancel anytime"), and Boldin Advisors at a $3,200 flat fee
-([pricing](https://boldin.com/pricing/), read 16 Nov 2026). It does not state how monthly billing works after the
-trial.
+A year of Glideworth's hosted plan is {formatPrice(pricing.yearly)}, against $168 for Boldin PlannerPlus. The hosted
+service costs {formatPrice(pricing.monthly)} a month or {formatPrice(pricing.yearly)} a year, after a
+{pricing.trialDays}-day free trial that needs no card; see [pricing](/pricing/). Self-hosting is free with every
+feature, but you look after backups and updates yourself.
 
-Glideworth is free to self-host with every feature. The hosted service, Glideworth Cloud, costs
-{formatPrice(pricing.monthly)} a month or {formatPrice(pricing.yearly)} a year, after a {pricing.trialDays}-day
-free trial that needs no card; see
-[pricing](/pricing/).
-
-A year of the hosted plan is {formatPrice(pricing.yearly)}, against $168 for PlannerPlus. They are not
-like-for-like: PlannerPlus includes connected accounts and sits beside a human-advice service, and Glideworth's
-hosted plan does not. If you self-host, you pay nothing for the software but look after backups and updates
-yourself.
+They are not like-for-like: PlannerPlus includes connected accounts, classes and a built-in assistant, and sits
+beside a human-advice service. Glideworth's hosted plan has none of those.
 
 ## Moving over from Boldin
 
 Glideworth has no Boldin importer, so a move means entering your plan: accounts and balances, income, spending
 and milestones. You can bring balances in from a bank or budgeting tool by CSV (Monarch, YNAB or a generic
-layout), and build the plan in the web app or by talking it through with your AI assistant. Expect Boldin and Glideworth to give different results for the same inputs: they use different tax tables,
-different return models and different conventions. Run your plan in both for a while before you rely on either.
+layout), and build the plan in the web app or by talking it through with your AI assistant. Expect Boldin and
+Glideworth to give different results for the same inputs: they use different tax tables, different return models
+and different conventions. Run your plan in both for a while before you rely on either.
 
 ## Questions
 
 <FAQ items={[
   {
     q: 'How much does Boldin cost?',
-    a: '<p>Boldin’s pricing page, read on 16 November 2026, lists a free Basic plan, PlannerPlus at $14 a month or $168 a year after a 14-day free trial, and Boldin Advisors at a $3,200 flat fee. Check its <a href="https://boldin.com/pricing/" rel="noopener noreferrer">pricing page</a> for the current figures.</p>'
+    a: '<p>Boldin’s pricing page, read on 30 November 2026, lists a free Basic plan, PlannerPlus at $14 a month or $168 a year after a 14-day free trial, and Boldin Advisors at a $3,200 flat fee. Check its <a href="https://boldin.com/pricing/" rel="noopener noreferrer">pricing page</a> for the current figures.</p>'
   },
   {
-    q: 'What are the alternatives to Boldin?',
-    a: '<p>Other planners people compare with Boldin include ProjectionLab (see <a href="/compare/boldin-vs-projectionlab/">Boldin vs ProjectionLab</a>), spreadsheets and free calculators, and Glideworth. Glideworth suits you if you plan outside the US, want answers in money and dates, or would rather not link a bank.</p>'
+    q: 'Is Boldin worth it?',
+    a: '<p>It depends on what you need. From Boldin’s own pages, PlannerPlus suits people in the United States who want connected accounts, US tax tools such as Roth conversions and IRMAA, a built-in assistant and classes. It suits you less if you plan outside the US or would rather not link a bank. The free Basic plan lets you try it first. We have not used Boldin ourselves.</p>'
+  },
+  {
+    q: 'What are the best alternatives to Boldin?',
+    a: '<p>People most often compare Boldin with ProjectionLab (see <a href="/compare/boldin-vs-projectionlab/">Boldin vs ProjectionLab</a>), Empower (see <a href="/compare/boldin-vs-empower/">Boldin vs Empower</a>), free calculators and spreadsheets, and Glideworth. Which is best depends on where you live, whether you want linked accounts and whether you want human advice.</p>'
+  },
+  {
+    q: 'Does Boldin have an MCP server?',
+    a: '<p>Yes. Boldin’s developer documentation, read on 30 November 2026, describes an MCP server for Claude, ChatGPT and Codex that needs a Boldin sign-in. Glideworth also has one, and any change your assistant suggests there is a proposal you approve.</p>'
   },
   {
     q: 'Does Glideworth replace a financial adviser?',
-    a: '<p>No. Glideworth is planning software with no advice or coaching. Boldin offers a paid service with a CERTIFIED FINANCIAL PLANNER professional; if you want human advice, that kind of service is what you are looking for.</p>'
-  },
-  {
-    q: 'Does Glideworth connect to my bank?',
-    a: '<p>No, by design: it never asks for a bank login. You enter balances yourself or import CSV files. If automatic balance updates matter most to you, Boldin lists connected accounts on its PlannerPlus plan.</p>'
+    a: '<p>No. Glideworth is planning software with no advice or coaching. Boldin offers a paid service with a fee-only adviser; if you want human advice, that kind of service is what you are looking for.</p>'
   },
   {
     q: 'Can I use Glideworth for retirement outside the United States?',
-    a: `<p>Yes: it has tax estimates for ${facts.taxCountryCount} countries, each with a written list of what it leaves out. Boldin says its planner is built on US rules.</p>`
+    a: `<p>Yes: it has tax estimates for ${facts.taxCountryCount} countries, each with a written list of what it leaves out. Boldin says its planner is built on US tax law.</p>`
   },
   {
     q: 'Where did these facts come from, and how do I report a mistake?',
-    a: `<p>Every Boldin statement links to a public Boldin page and the date it was read, 16 November 2026. Pages change, so a statement can go out of date. Email <a href="mailto:${site.contact.hello}">${site.contact.hello}</a> with the page and what is wrong.</p>`
+    a: `<p>Every Boldin statement links to a public Boldin page and the date it was read, mostly 30 November 2026. Pages change, so a statement can go out of date. Email <a href="mailto:${site.contact.hello}">${site.contact.hello}</a> with the page and what is wrong.</p>`
   }
 ]} />
 

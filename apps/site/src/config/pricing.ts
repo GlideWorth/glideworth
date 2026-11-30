@@ -108,7 +108,7 @@ export const pricing = {
  * `checkedOn`. The compare pages (src/content/compare) carry the full, sourced detail; keep the two in step.
  */
 export const competitorPrices = {
-  checkedOn: "19 November 2026",
+  checkedOn: "30 November 2026",
   plans: [
     {
       name: "ProjectionLab Premium",

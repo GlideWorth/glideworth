@@ -1,0 +1,135 @@
+---
+title: "Boldin vs Empower: price, planner and advice"
+description: "Boldin and Empower's free retirement planner side by side from their public pages: what is free, what costs money, linked accounts, tax tools and advice, all sourced."
+ogTitle: Boldin vs Empower
+competitor: Boldin and Empower
+checkedOn: 2026-11-30
+sources:
+  - label: Boldin pricing page
+    url: https://boldin.com/pricing/
+  - label: "Boldin help: is PlannerPlus suitable for Canadians or other non-US citizens (29 May 2026)"
+    url: https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement
+  - label: Boldin security page
+    url: https://www.boldin.com/security
+  - label: Boldin release notes
+    url: https://www.boldin.com/retirement/release-notes/
+  - label: Boldin about page
+    url: https://www.boldin.com/about
+  - label: Boldin MCP server documentation
+    url: https://developers.boldin.com/docs/mcp/
+  - label: "Empower: financial service overview (free tools)"
+    url: https://www.empower.com/personal-investors/financial-service-overview
+  - label: "Empower: retirement planner sign-up page"
+    url: https://www.empower.com/retirement-planner
+  - label: "Empower: retirement planner tool page"
+    url: https://www.empower.com/tools/retirement-planner
+  - label: "Empower: Personal Strategy fees and minimums"
+    url: https://www.empower.com/products-solutions/personal-strategy
+  - label: "Empower: cybersecurity"
+    url: https://www.empower.com/individuals/about-empower/cybersecurity
+  - label: "Empower: about us"
+    url: https://www.empower.com/about-us
+---
+
+import { formatPrice, pricing } from '../../config/pricing';
+import { facts } from '../../lib/facts';
+import { site } from '../../config/site';
+
+Boldin and Empower both offer a retirement planner you can start for free, but they make money in different ways.
+Boldin sells a planning subscription, PlannerPlus, and a flat-fee plan check-up. Empower gives its money tools away
+and sells investment management charged as a percentage of the assets it manages. This page puts the two side by
+side using only what each says on its public pages, with the page and the date we read it next to every statement.
+We make Glideworth, a third planner, so we say where it fits at the end and keep it out of the comparison itself.
+
+<Callout type="note" title="How to read this page">
+  We did not create accounts or use either product, so this is not a hands-on review: it describes what each
+  company says its product does. Facts were read on 30 November 2026. Empower's pages say less about how its
+  planner calculates than Boldin's do, so some cells say "not stated" rather than guess. Products change. If you
+  find something out of date or wrong, write to <a href={`mailto:${site.contact.hello}`}>{site.contact.hello}</a>
+  and we will correct it.
+</Callout>
+
+## The short version
+
+- **Boldin** is a planning product. Its free Basic plan builds a plan; PlannerPlus ($14 a month or $168 a year)
+  adds Monte Carlo, a Roth conversion explorer, US tax tools, connected accounts and a built-in AI assistant, and
+  Boldin Advisors offers a one-off plan check-up for a $3,200 flat fee
+  ([pricing](https://boldin.com/pricing/), read 30 Nov 2026).
+- **Empower** offers free money tools, a retirement planner among them, built around connecting your accounts
+  ([free tools](https://www.empower.com/personal-investors/financial-service-overview), 30 Nov 2026). Its paid
+  service is Personal Strategy, investment management with an annual advisory fee of 0.89% at its lower tiers
+  ([Personal Strategy](https://www.empower.com/products-solutions/personal-strategy), 30 Nov 2026).
+
+## Side by side
+
+| | Boldin | Empower |
+|---|---|---|
+| What is free | Basic: a personalised plan, what-if scenarios, 100+ inputs and two interactive explorers ([pricing](https://boldin.com/pricing/), 30 Nov 2026) | Money tools including a retirement planner, net worth, budgeting and cash flow, portfolio analysis, a savings planner and debt paydown ([free tools](https://www.empower.com/personal-investors/financial-service-overview), 30 Nov 2026) |
+| What costs money | PlannerPlus: $14 a month or $168 a year, after a 14-day free trial ([pricing](https://boldin.com/pricing/), 30 Nov 2026) | Personal Strategy investment management: an annual fee of 0.89% of assets managed from $100,000 to $999,999, lower percentages above $1 million ([Personal Strategy](https://www.empower.com/products-solutions/personal-strategy), 30 Nov 2026) |
+| Retirement planner | 250+ inputs on PlannerPlus, several scenarios, stress testing and Monte Carlo ([pricing](https://boldin.com/pricing/), 30 Nov 2026) | Compare scenarios, see what you can afford each month, add other income and set up retirement withdrawals ([planner](https://www.empower.com/tools/retirement-planner), [sign-up page](https://www.empower.com/retirement-planner), 30 Nov 2026). The pages we read do not name a simulation method |
+| Linked accounts | Connected accounts on PlannerPlus ([pricing](https://boldin.com/pricing/), 30 Nov 2026) | Central to the free tools: "Connect your accounts to see your investments, cash, credit, and more in one place" ([free tools](https://www.empower.com/personal-investors/financial-service-overview), 30 Nov 2026) |
+| Tax planning | Lifetime tax planning, a Roth conversion explorer, Medicare and IRMAA, the early-withdrawal penalty; net investment income tax added 28 Oct 2026 ([pricing](https://boldin.com/pricing/), [release notes](https://www.boldin.com/retirement/release-notes/), 30 Nov 2026) | No Roth conversion or tax planning feature named for the free tools on the pages we read; Personal Strategy lists a personalised tax report when you invest $250,000 ([Personal Strategy](https://www.empower.com/products-solutions/personal-strategy), 30 Nov 2026) |
+| Countries | US tax law only ([help](https://help.boldin.com/en/articles/6509299-is-plannerplus-suitable-for-canadians-or-other-non-us-citizens-planning-for-retirement), 30 Nov 2026) | Not stated on the pages we read; they speak of Americans served and say data is stored in the United States ([free tools](https://www.empower.com/personal-investors/financial-service-overview), [cybersecurity](https://www.empower.com/individuals/about-empower/cybersecurity), 30 Nov 2026) |
+| Human help | Boldin Advisors: a one-off plan check-up for a $3,200 flat fee ([pricing](https://boldin.com/pricing/), 30 Nov 2026) | Financial professionals through Personal Strategy, from a $100,000 minimum on its fees page ([Personal Strategy](https://www.empower.com/products-solutions/personal-strategy), 30 Nov 2026); the planner page's footnote says more than $250,000 ([planner](https://www.empower.com/tools/retirement-planner), 30 Nov 2026) |
+| Contact after sign-up | Not stated on the pages we read | Signing up for the planner includes agreeing "to receive marketing calls and text messages" at the number you give ([sign-up page](https://www.empower.com/retirement-planner), 30 Nov 2026) |
+| AI | Built-in Boldin AI on PlannerPlus ([pricing](https://boldin.com/pricing/), 30 Nov 2026); an MCP server for Claude, ChatGPT and Codex ([MCP docs](https://developers.boldin.com/docs/mcp/), 30 Nov 2026) | No AI assistant or MCP server on the pages we read |
+| Security | Says it adheres to SOC 2 Type 1 and Type 2 controls; optional two-factor sign-in ([security](https://www.boldin.com/security), 30 Nov 2026) | AES-256 encryption with multifactor key management; data stored in the United States ([cybersecurity](https://www.empower.com/individuals/about-empower/cybersecurity), 30 Nov 2026) |
+| Size | More than 450,000 individuals have built complete plans ([about](https://www.boldin.com/about), 30 Nov 2026) | Helping more than 22 million people, as of 30 September 2026 ([about](https://www.empower.com/about-us), 30 Nov 2026) |
+
+## Which one suits whom
+
+**Boldin may suit you if** you want a detailed US retirement plan and are happy to pay for planning software: Roth
+conversions, IRMAA, Monte Carlo and scenarios are its focus, and its advice option is a flat fee rather than a share
+of your assets.
+
+**Empower may suit you if** you want a free dashboard of all your accounts, with net worth, budgeting and a
+retirement planner in one place, and you do not mind that its business is investment management. If you want it to
+manage your investments, its fees are a percentage of the assets it manages, so they grow with your portfolio.
+
+**On cost**, the question is what you pay for. Boldin's paid plan is $168 a year whatever your balance. Empower's
+tools are free, and its advisory fee is 0.89% a year at its lower tiers, which on $250,000 would be $2,225 a year
+before fund expenses. Neither is a better deal in general: they sell different things.
+
+## Where Glideworth fits
+
+Glideworth is a third option, and we make it, so weigh this section accordingly. It is planning software, like
+Boldin, not an investment manager. It answers in money and dates (the most you can spend, the earliest you can
+retire, at a chance of success you choose), estimates tax for {facts.taxCountryCount} countries including every US
+state, plans Roth conversions year by year, never asks for a bank login, connects to your own ChatGPT or Claude,
+and is open source, so you can self-host every feature for free. The hosted service costs
+{formatPrice(pricing.monthly)} a month or {formatPrice(pricing.yearly)} a year. It is new, has no human advice and
+no account linking, and is less mature than either product above.
+
+The detailed comparison with Boldin is on [Boldin alternatives](/compare/boldin/). To try the maths before choosing
+any planner, the [free calculators](/tools/) run Glideworth's engine in your browser with no sign-up, including a
+[Roth conversion calculator](/tools/roth-conversion-calculator/).
+
+## Questions
+
+<FAQ items={[
+  {
+    q: 'Is Empower’s retirement planner free?',
+    a: '<p>Empower describes its money tools, including the retirement planner, as free. Its paid service is Personal Strategy investment management, with an annual fee of 0.89% of managed assets at its lower tiers, from its fees page read on 30 November 2026.</p>'
+  },
+  {
+    q: 'Is Boldin or Empower cheaper?',
+    a: '<p>For planning alone, Empower’s tools are free and Boldin’s free Basic plan is too. Boldin PlannerPlus costs $14 a month or $168 a year. Empower charges only if it manages your money, as a percentage of those assets. They sell different things, so compare what you would actually use.</p>'
+  },
+  {
+    q: 'Which has better tax and Roth conversion planning?',
+    a: '<p>From their pages, Boldin lists a Roth conversion explorer, lifetime tax planning and IRMAA on PlannerPlus. The Empower pages we read name no Roth conversion or tax planning feature in the free tools. We have not used either.</p>'
+  },
+  {
+    q: 'Do I have to link my accounts?',
+    a: '<p>Empower’s free tools are built around connecting your accounts. Boldin lists connected accounts as a PlannerPlus feature. Glideworth never asks for a bank login; you type balances or import CSV files.</p>'
+  },
+  {
+    q: 'Did you test both products?',
+    a: `<p>No. This page reports what each company says on its public pages, with the date read. If something is out of date, email <a href="mailto:${site.contact.hello}">${site.contact.hello}</a>.</p>`
+  }
+]} />
+
+<Callout type="note" title="Not a recommendation">
+  This page describes products as they were on the date shown. It is not financial advice or a recommendation
+  of any product.
+</Callout>

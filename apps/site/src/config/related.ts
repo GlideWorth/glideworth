@@ -235,6 +235,7 @@ export const clusters: { subject: string; paths: string[] }[] = [
       "/compare/projectionlab/",
       "/compare/switch-from-projectionlab/",
       "/compare/boldin-vs-projectionlab/",
+      "/compare/boldin-vs-empower/",
       "/compare/spreadsheets/",
       "/pricing/",
       "/open-source/",

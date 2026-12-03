@@ -178,7 +178,7 @@ primary keyword. `—` means the URL has no secondary.
 | /tools/retirement-tax-calculator/                     | retirement tax calculator                     | —                                                                           | Retirement tax calculator: US federal estimate · Glideworth (59)  | Retirement tax calculator                                                               |
 | /tools/retirement-withdrawal-calculator/              | safe withdrawal rate calculator               | 4% rule; retirement withdrawal calculator                                   | Retirement withdrawal calculator: SWR, 4% rule · Glideworth (59)  | Retirement withdrawal calculator: safe withdrawal rate, the 4% rule and four strategies |
 | /tools/rmd-calculator/                                | rmd calculator                                | required minimum distribution calculator                                    | RMD calculator: required minimum distributions · Glideworth (59)  | RMD calculator                                                                          |
-| /tools/roth-conversion-calculator/                    | roth conversion calculator                    | roth conversion tax bracket                                                 | Roth conversion calculator: fill a tax bracket · Glideworth (59)  | Roth conversion calculator                                                              |
+| /tools/roth-conversion-calculator/                    | roth conversion calculator                    | roth conversion software; roth conversion planner                           | Roth conversion calculator: fill a tax bracket · Glideworth (59)  | Roth conversion calculator                                                              |
 | /tools/rule-of-55/                                    | rule of 55                                    | rule of 55 calculator; 401(k) withdrawal at 55                              | Rule of 55: 401(k) withdrawals before 59½ · Glideworth (54)       | Rule of 55: take money from your 401(k) before 59½                                      |
 | /tools/social-security-break-even-calculator/         | social security break even calculator         | social security 62 vs 67; social security spousal benefits calculator       | Social Security break-even calculator · Glideworth (50)           | Social Security break-even calculator                                                   |
 | /tools/uae-gratuity-calculator/                       | uae gratuity calculator                       | —                                                                           | UAE gratuity calculator for end of service · Glideworth (55)      | UAE gratuity calculator: your end-of-service benefit                                    |
@@ -359,6 +359,17 @@ Nearby Australian demand the page answers in its copy but does not target: **pre
 **early retirement australia** (260, difficulty 0). **age pension calculator** (5,400) is a calculator the
 product does not have.
 
+### Roth conversion calculator and Roth conversion software
+
+`/tools/roth-conversion-calculator/` owns **roth conversion calculator** (8,100 searches a month, KD 20; OpenSEO,
+Google US, read 2026-11-30). Its secondaries are **roth conversion software** (210, KD 0, CPC about $15, the
+highest-intent query found) and **roth conversion planner** (210, KD 18), served by a section on what the full
+planner's Roth conversion plan does (the web app's panel and the `plan_roth_conversions` MCP tool). They stay on
+the calculator rather than a new page because it is the site's page on the topic, and a second page would compete
+with it. `/planning/us/`, `/features/tax-estimates/` and `/features/solvers/` do not
+target them; when they mention Roth conversion planning, the anchor is "Roth conversion calculator" and the link
+is the tool.
+
 ## Unowned searches
 
 No indexable URL targets these. A nearby page is not the owner.
@@ -371,8 +382,6 @@ No indexable URL targets these. A nearby page is not the owner.
 - **boldin review** and **projectionlab review.** See the Boldin and ProjectionLab cost sections above.
 - **pralana vs boldin** (170) and **boldin vs maxifi** (90). Nothing compares those products yet. A new page
   would need sourced facts from Pralana's or MaxiFi's own pages.
-- **roth conversion software** (210, KD 0) and **roth conversion planner** (210, KD 18). No page targets them
-  yet.
 
 ## Title over the limit
 

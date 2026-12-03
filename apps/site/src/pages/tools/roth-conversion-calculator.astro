@@ -7,6 +7,8 @@ import { money, pct } from '../../tools/format';
 import { SPECS } from '../../tools/specs';
 import { defaults } from '../../tools/state';
 import { externalLinkProps } from '../../lib/links';
+import { site } from '../../config/site';
+import { plannerOpen } from '../../tools/carry';
 
 const m = (x: number) => money(x, 'USD');
 // The worked example is the calculator's defaults, computed by its own code at build time.
@@ -54,6 +56,10 @@ const faq = [
   {
     q: 'Who pays the tax on the conversion?',
     a: '<p>In the multi-year comparison the engine pays it from taxable savings first, like your spending. Paying it from outside the IRA is what usually makes a conversion worthwhile; once taxable savings run out, the engine draws on the other accounts.</p>',
+  },
+  {
+    q: 'Is there Roth conversion software that plans every year for me?',
+    a: '<p>Glideworth’s full planner does. Its Roth conversion plan proposes an amount for each year and each person, filling the room under a federal bracket, an IRMAA tier or the ACA subsidy limit after the year’s other income, says which limit bound each year, and compares the result with making no conversions. You review the proposed conversions before they are added to your plan. It is part of the paid hosted service and free when you run Glideworth yourself; this calculator stays free and needs no sign-up.</p>',
   },
   {
     q: 'Does this include state tax or Medicare premiums?',
@@ -134,6 +140,48 @@ const faq = [
       <tbody>{byBracket.map((row) => <tr>{row.map((c) => <td>{c}</td>)}</tr>)}</tbody>
     </table>
   </div>
+
+  <h2>Roth conversion software: a plan for every year</h2>
+  <p>
+    This calculator answers one question at a time: how much fits in a bracket this year, and what a steady ladder
+    does. Choosing an amount for every year of a real plan is a bigger job, because each year’s room depends on
+    everything else in it. The full Glideworth planner has a Roth conversion planner for that, in the web app and as
+    the <code>plan_roth_conversions</code> tool your own ChatGPT or Claude can call over <a href="/features/mcp-server/">MCP</a>.
+    For a US plan it:
+  </p>
+  <ul>
+    <li>
+      proposes a conversion amount for each year and each person, after the year’s wages, pensions, the taxable part
+      of Social Security, investment income, required distributions and the withdrawals that pay the bills;
+    </li>
+    <li>
+      fills the room under the ceiling you choose (a federal bracket, an IRMAA tier, the ACA subsidy limit in years
+      with marketplace cover) or tries each bracket and keeps what leaves the most after tax at the end of the plan;
+    </li>
+    <li>
+      gives a reason for every year: which limit bound it, the room left and the tax on the conversion;
+    </li>
+    <li>
+      compares the schedule with making no conversions, and with the conversions already in your plan;
+    </li>
+    <li>
+      adds nothing to your plan until you review it: the schedule is proposed as a change set that you apply or
+      discard.
+    </li>
+  </ul>
+  <p>
+    It uses the same tax engine as this page, and the plan it compares also carries state tax, IRMAA and the ACA credit
+    year by year. It is an estimate, not tax advice. The planner is free with every feature when you <a href="/self-hosting/">run it yourself</a>; the hosted
+    service has a free trial and then a subscription (see <a href="/pricing/">pricing</a>). This calculator stays free,
+    with no sign-up, and nothing you type here is sent anywhere.
+  </p>
+  {
+    plannerOpen && (
+      <p>
+        <a href={site.signupUrl} rel="noopener noreferrer">Start a free trial of the hosted planner</a>
+      </p>
+    )
+  }
 
   <h2>Where the figures come from</h2>
   <p>Brackets, deductions and capital gains bands come from the engine’s US tax data, which records its sources:</p>

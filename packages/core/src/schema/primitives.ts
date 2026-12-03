@@ -33,32 +33,38 @@ export type Money = z.infer<typeof Money>;
 /** Non-negative money. */
 export const NonNegativeMoney = z.number().nonnegative().meta({ id: "NonNegativeMoney" });
 
+/** In the error, so a percentage sent by mistake (45 for 45%) says what to send instead. */
+const RATE_FORMAT = "a rate is a fraction per year: 0.045 means 4.5%";
 /** Annual rate as a decimal fraction (0.07 = 7%/yr). Negative values allowed (e.g. depreciation). */
 export const Rate = z
   .number()
-  .min(-1)
-  .max(10)
+  .min(-1, `${RATE_FORMAT}; the minimum is -1`)
+  .max(10, `${RATE_FORMAT}; the maximum is 10`)
   .meta({ id: "Rate", description: "Decimal fraction per year: 0.07 means 7%." });
 export type Rate = z.infer<typeof Rate>;
 
 /** Share in [0, 1]. */
+const FRACTION_FORMAT = "a share is a fraction from 0 to 1: 0.3 means 30%";
 export const Fraction = z
   .number()
-  .min(0)
-  .max(1)
+  .min(0, FRACTION_FORMAT)
+  .max(1, FRACTION_FORMAT)
   .meta({ id: "Fraction", description: "Share in [0, 1]." });
 
 /** Calendar month, 'YYYY-MM'. The engine's time unit for event boundaries. */
 export const MonthDate = z
   .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "expected YYYY-MM")
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'expected YYYY-MM, a month such as "2027-01" (no day)')
   .meta({ id: "MonthDate", description: "Calendar month 'YYYY-MM'." });
 export type MonthDate = z.infer<typeof MonthDate>;
 
 /** Calendar date, 'YYYY-MM-DD'. Used for progress snapshots and audit timestamps. */
 export const IsoDate = z
   .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "expected YYYY-MM-DD")
+  .regex(
+    /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
+    'expected YYYY-MM-DD, a date such as "2027-01-15"',
+  )
   .meta({ id: "IsoDate", description: "Calendar date 'YYYY-MM-DD'." });
 export type IsoDate = z.infer<typeof IsoDate>;
 

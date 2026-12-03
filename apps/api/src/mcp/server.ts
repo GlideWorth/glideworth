@@ -21,7 +21,7 @@ import {
   HistoryParseOptions,
   HistoryRowBody,
 } from "../services/history.js";
-import { HouseholdChangeOp } from "../services/household-changes.js";
+import { HouseholdChangeOp, householdActionError } from "../services/household-changes.js";
 import type { JobView } from "../services/jobs.js";
 import type { Services } from "../services.js";
 import {
@@ -113,7 +113,7 @@ const HINTS: Record<string, string> = {
   NOT_FOUND:
     "Ids must be copied exactly from the list_* tools (list_plans, list_accounts, list_households, get_plan). Call the matching list tool and retry.",
   VALIDATION:
-    "Fix the arguments named in details/message and retry. Money is in major units, rates are fractions, dates are YYYY-MM or YYYY-MM-DD.",
+    'Fix the field the message names and retry. Money is a plain number in major units; rates are fractions (0.045 = 4.5%); plan and account dates are months "YYYY-MM" (a year: "2027-01"); only snapshot dates take "YYYY-MM-DD".',
   VERSION_CONFLICT:
     "It changed since you read it. For a plan, call get_plan_summary for the current version and try again; for a household, run preview_household_change again for the current householdVersion.",
   CHANGESET_CONFLICT:
@@ -145,6 +145,18 @@ const forAssistant = (e: ReturnType<typeof describeError>): ReturnType<typeof de
           "this workspace is read-only in Glideworth, so it cannot start new analyses or change data here",
       }
     : e;
+/** Patch ops from a tool argument; error paths start with the argument (`ops.0.op`), not a bare index. */
+const parseOps = (ops: unknown, arg = "ops"): PatchOp[] => {
+  const parsed = z.array(PatchOp).safeParse(ops);
+  if (parsed.success) return parsed.data;
+  throw new z.ZodError(parsed.error.issues.map((i) => ({ ...i, path: [arg, ...i.path] })));
+};
+/**
+ * What an agent needs to write plan ops first time, shared by every tool that takes them. Each example is run
+ * by apps/api/test/mcp-edit-examples.test.ts.
+ */
+export const PLAN_OPS_DESCRIPTION =
+  'RFC 6902 ops; list items by id, never index. Months "YYYY-MM" (no day; a year = "2027-01"); money a plain number in major units; rates fractions (0.045 = 4.5%); amount basis "real" (today\'s money) or "nominal". Unknown fields are dropped. Change one field: {"op":"replace","path":"/income/[id=inc-avery-salary]/amount/value","value":95000}. One-time income in a month: {"op":"add","path":"/income/-","value":{"id":"inc-gift","name":"Gift","type":"windfall","owner":"joint","amount":{"value":10000,"basis":"nominal"},"frequency":"once","range":{"start":{"kind":"date","date":"2027-01"},"end":{"kind":"never"}}}}. Fixed growth for an account in this plan only (replaces its plan overrides): {"op":"add","path":"/accountSettings/acc-cash","value":{"growth":{"kind":"fixed","rate":0.045}}}.';
 const asError = (err: unknown, validIds?: (message: string) => string[]) => {
   const e = forAssistant(describeError(err));
   const hint = HINTS[e.code];
@@ -1447,12 +1459,12 @@ export function createMcpServer(ctx: McpContext): McpServer {
             .array(z.record(z.string(), z.unknown()))
             .min(1)
             .max(50)
-            .describe('[{"op":"replace","path":"/expenses/[id=rent]/amount/value","value":2400}]'),
+            .describe(PLAN_OPS_DESCRIPTION),
         },
         hint: { readOnly: true },
       },
       async ({ planId, ops }) => {
-        const out = services.sim.preview(planId, z.array(PatchOp).parse(ops));
+        const out = services.sim.preview(planId, parseOps(ops));
         const text = {
           planVersion: out.plan.version,
           changes: out.diff.changes.slice(0, 40).map((c) => c.description),
@@ -1961,9 +1973,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       .array(z.record(z.string(), z.unknown()))
       .min(1)
       .max(100)
-      .describe(
-        'RFC 6902 ops: [{"op":"replace","path":"/income/[id=salary]/amount/value","value":95000}]',
-      );
+      .describe(PLAN_OPS_DESCRIPTION);
     const readable = (cs: ReturnType<Services["changeSets"]["get"]>) => ({
       id: cs.id,
       planId: cs.planId,
@@ -2007,7 +2017,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           services.changeSets.propose(
             planId,
             {
-              ops: z.array(PatchOp).parse(ops),
+              ops: parseOps(ops),
               summary,
               ...(rationale ? { rationale } : {}),
               ...(baseVersion !== undefined ? { baseVersion } : {}),
@@ -2210,7 +2220,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           {
             name,
             ...(description ? { description } : {}),
-            ...(ops ? { patch: z.array(PatchOp).parse(ops) } : {}),
+            ...(ops ? { patch: parseOps(ops) } : {}),
             pinParentVersion,
           },
           actor,
@@ -2410,52 +2420,56 @@ export function createMcpServer(ctx: McpContext): McpServer {
     const itemKind = z.enum(["account", "realAsset", "debt", "person", "dependent"]);
     const householdOps = z
       .array(
-        z.discriminatedUnion("action", [
-          z.object({
-            action: z.literal("add"),
-            kind: itemKind,
-            item: z
-              .record(z.string(), z.unknown())
-              .describe(
-                'The new item as in get_household detail="full", e.g. {"name":"Stocks ISA","type":"isa","owner":"p-1","balance":20000}. id optional.',
-              ),
-          }),
-          z.object({
-            action: z.literal("update"),
-            kind: itemKind,
-            id: z.string(),
-            changes: z
-              .record(z.string(), z.unknown())
-              .describe(
-                'JSON merge patch: only the fields to change, e.g. {"interest":{"apr":0.045}} or {"archived":true}; null removes an optional field.',
-              ),
-          }),
-          z.object({ action: z.literal("remove"), kind: itemKind, id: z.string() }),
-          z.object({
-            action: z.literal("updateHousehold"),
-            changes: z
-              .object({
-                name: z.string().min(1).max(120).optional(),
-                location: z
-                  .object({
-                    country: z.string(),
-                    region: z.string().optional(),
-                    locality: z.string().optional(),
-                  })
-                  .optional(),
-                locale: z.string().optional(),
-              })
-              .strict()
-              .describe(
-                "Household name, location (tax residence) or locale. The currency cannot be changed here.",
-              ),
-          }),
-        ]),
+        z.discriminatedUnion(
+          "action",
+          [
+            z.object({
+              action: z.literal("add"),
+              kind: itemKind,
+              item: z
+                .record(z.string(), z.unknown())
+                .describe(
+                  'The new item as in get_household detail="full"; id optional, owner a person id or "joint", balance a plain number in major units. Account with fixed growth: {"name":"Easy-access savings","type":"savings","owner":"joint","balance":20000,"behaviour":{"growth":{"kind":"fixed","rate":0.045}}}.',
+                ),
+            }),
+            z.object({
+              action: z.literal("update"),
+              kind: itemKind,
+              id: z.string(),
+              changes: z
+                .record(z.string(), z.unknown())
+                .describe(
+                  'JSON merge patch: only the fields to change; null removes an optional field; unknown fields are ignored. Rates are fractions (0.045 = 4.5%), months "YYYY-MM". Fixed annual growth on any account, cash and savings included: {"behaviour":{"growth":{"kind":"fixed","rate":0.045}}} ({"kind":"inherit"} returns to the plan\'s rates). Debt rate: {"interest":{"apr":0.049}}. Archive: {"archived":true}.',
+                ),
+            }),
+            z.object({ action: z.literal("remove"), kind: itemKind, id: z.string() }),
+            z.object({
+              action: z.literal("updateHousehold"),
+              changes: z
+                .object({
+                  name: z.string().min(1).max(120).optional(),
+                  location: z
+                    .object({
+                      country: z.string(),
+                      region: z.string().optional(),
+                      locality: z.string().optional(),
+                    })
+                    .optional(),
+                  locale: z.string().optional(),
+                })
+                .strict()
+                .describe(
+                  "Household name, location (tax residence) or locale. The currency cannot be changed here.",
+                ),
+            }),
+          ],
+          { error: householdActionError },
+        ),
       )
       .min(1)
       .max(50)
       .describe(
-        "Applied in order, all or nothing. kind realAsset holds a property and its mortgage (loan).",
+        'Applied in order, all or nothing. kind realAsset holds a property and its mortgage (loan). Not RFC 6902: e.g. [{"action":"update","kind":"account","id":"acc-cash","changes":{"balance":30000}}].',
       );
     const parseHouseholdOps = (ops: unknown) => z.array(HouseholdChangeOp).parse(ops);
 

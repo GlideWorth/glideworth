@@ -32,28 +32,38 @@ export type HouseholdItemKind = (typeof HOUSEHOLD_ITEM_KINDS)[number];
 
 const Fields = z.record(z.string(), z.unknown());
 
-export const HouseholdChangeOp = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("add"), kind: z.enum(HOUSEHOLD_ITEM_KINDS), item: Fields }),
-  z.object({
-    action: z.literal("update"),
-    kind: z.enum(HOUSEHOLD_ITEM_KINDS),
-    id: z.string().min(1),
-    /** JSON merge patch (RFC 7396): fields to set; null removes an optional field. */
-    changes: Fields,
-  }),
-  z.object({
-    action: z.literal("remove"),
-    kind: z.enum(HOUSEHOLD_ITEM_KINDS),
-    id: z.string().min(1),
-  }),
-  z.object({
-    action: z.literal("updateHousehold"),
-    changes: z
-      .object({ name: z.string().min(1).max(120), location: Location, locale: LocaleTag })
-      .partial()
-      .strict(),
-  }),
-]);
+/** The error for a missing or unknown `action` (an agent sending RFC 6902 `op`s here, say). */
+export const householdActionError = (issue: { code: string }) =>
+  issue.code === "invalid_union"
+    ? 'expected "action" to be add, update, remove or updateHousehold, e.g. {"action":"update","kind":"account","id":"acc-cash","changes":{"balance":30000}}'
+    : undefined;
+
+export const HouseholdChangeOp = z.discriminatedUnion(
+  "action",
+  [
+    z.object({ action: z.literal("add"), kind: z.enum(HOUSEHOLD_ITEM_KINDS), item: Fields }),
+    z.object({
+      action: z.literal("update"),
+      kind: z.enum(HOUSEHOLD_ITEM_KINDS),
+      id: z.string().min(1),
+      /** JSON merge patch (RFC 7396): fields to set; null removes an optional field. */
+      changes: Fields,
+    }),
+    z.object({
+      action: z.literal("remove"),
+      kind: z.enum(HOUSEHOLD_ITEM_KINDS),
+      id: z.string().min(1),
+    }),
+    z.object({
+      action: z.literal("updateHousehold"),
+      changes: z
+        .object({ name: z.string().min(1).max(120), location: Location, locale: LocaleTag })
+        .partial()
+        .strict(),
+    }),
+  ],
+  { error: householdActionError },
+);
 export type HouseholdChangeOp = z.infer<typeof HouseholdChangeOp>;
 
 const LABEL: Record<HouseholdItemKind, string> = {

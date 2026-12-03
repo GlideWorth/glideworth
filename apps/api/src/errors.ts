@@ -68,9 +68,12 @@ function isGlideworthLike(err: unknown): err is GlideworthError {
 
 /** "validation failed: income.0.amount.value: ..." — the first issues, with their paths. */
 export function zodMessage(err: z.ZodError): string {
+  // zod says "expected nonoptional" for a missing field whose schema is `unknown` (a patch op's value).
+  const text = (i: z.core.$ZodIssue) =>
+    i.code === "invalid_type" && i.expected === "nonoptional" ? "required" : i.message;
   const parts = err.issues
     .slice(0, 3)
-    .map((i) => `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`);
+    .map((i) => `${i.path.length ? `${i.path.join(".")}: ` : ""}${text(i)}`);
   const more = err.issues.length > 3 ? ` (and ${err.issues.length - 3} more)` : "";
   return parts.length ? `validation failed: ${parts.join("; ")}${more}` : "validation failed";
 }

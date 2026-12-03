@@ -36,7 +36,9 @@ Design rules:
   row counts before/after calling every one). Compute tools do write cache and job rows, which is why Monte
   Carlo results are reproducible and repeat calls are instant.
 - **Units are spelled out** in the server instructions: money in major currency units, rates as
-  fractions, `real` = today's money, "20k/month" is `20000` with frequency `monthly`.
+  fractions, `real` = today's money, "20k/month" is `20000` with frequency `monthly`. The tool schemas that
+  edit plans and households carry the date format (months are `YYYY-MM`, "in 2027" is `2027-01`) and a
+  one-line example of each common edit, each one run by `apps/api/test/mcp-edit-examples.test.ts`.
 
 ## Connect
 
@@ -477,7 +479,11 @@ Ops are JSON Patch with id-addressed array items. Never use indexes:
  { "op": "add", "path": "/milestones/-", "value": { "id": "ms-move", "name": "Move", "kind": "custom", "criteria": [ ... ] } }]
 ```
 
-An op whose target does not exist, or a failed `test` op, is `PATCH_CONFLICT` (nothing is applied).
+An op whose target does not exist, or a failed `test` op, is `PATCH_CONFLICT` (nothing is applied). An op
+that leaves the plan invalid is `VALIDATION`, naming the field by the same id-addressed path and the format it
+expects: `patched plan is invalid: /income/[id=inc-gift]/range/start/date: expected YYYY-MM, a month such as
+"2027-01" (no day)`. A percentage sent as a rate (`45` for 45%) gets `a rate is a fraction per year: 0.045
+means 4.5%`; `4.5` for 4.5% is a valid (450%) rate and is not caught, so check the preview.
 Read `glideworth://schema/plan` (below) for the exact shapes.
 
 ## Resources
@@ -679,8 +685,10 @@ otherPlanId }` -> the edits ranked by how much of the outcome change each explai
 "lifetimeTaxesReal" }` -> ranked strategies; preview the best one's ops with `preview_changes`.
 
 **"I opened an ISA" / "we sold the car" / "my mortgage rate changed."** `preview_household_change { operations:
-[{ action: "add", kind: "account", item: { name: "Stocks ISA", type: "isa", owner: "<personId>", balance: 20000 } }] }`
+[{ action: "add", kind: "account", item: { name: "Stocks ISA", type: "uk-isa", owner: "<personId>", balance: 20000 } }] }`
 (or `{ action: "update", kind: "realAsset", id: "<assetId>", changes: { loan: { interest: { apr: 0.049 } } } }`,
+or `{ action: "update", kind: "account", id: "<accountId>", changes: { behaviour: { growth: { kind: "fixed", rate: 0.045 } } } }`
+for a fixed 4.5% a year on a savings account,
 or `{ action: "remove", kind: "debt", id: "<debtId>" }`) -> show the changes and the main plan before/after ->
 `apply_household_change` with the same operations and `householdVersion` after the user agrees.
 

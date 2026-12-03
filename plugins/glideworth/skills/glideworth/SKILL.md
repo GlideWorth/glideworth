@@ -50,7 +50,7 @@ defaults to the main plan and `householdId` to the only household.
 | Rates       | Fractions: `0.07` is 7% a year                                                              |
 | Basis       | `real` is today's money, `nominal` is future money. Outputs are in today's money by default |
 | Frequencies | "20k a month" is `20000` with frequency `monthly`                                           |
-| Dates       | `YYYY-MM` or `YYYY-MM-DD`                                                                   |
+| Dates       | Months are `YYYY-MM` (`2027-01`; "in 2027" is `2027-01`); only snapshot dates take a day    |
 
 Report money in today's money unless the user asks otherwise, and say so.
 
@@ -127,8 +127,11 @@ write directly, because they record what happened rather than assumptions. Read 
 and get their confirmation before you call them. Other household edits (a new account, a property sold, a new
 mortgage rate, a partner) go through `preview_household_change`, which stores nothing and lists each change
 with the main plan before and after; after the user agrees, `apply_household_change` with the same operations
-and the `householdVersion` the preview returned. Something a plan still uses cannot be removed: archive it
-(`update` with `{"archived": true}`) or change the plan first.
+and the `householdVersion` the preview returned. Household operations are not RFC 6902: each is
+`{"action": "add" | "update" | "remove", "kind": "account", ...}`, and `update` takes a merge patch of the
+fields to change, such as `{"behaviour": {"growth": {"kind": "fixed", "rate": 0.045}}}` for a fixed 4.5% a
+year on a savings account. Something a plan still uses cannot be removed: archive it (`update` with
+`{"archived": true}`) or change the plan first.
 
 `optimise_plan` only searches the levers you give it, with the deterministic projection (no Monte Carlo):
 say so when you report its answer, and check the chance of success of the result with `run_monte_carlo` on a

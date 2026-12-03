@@ -145,6 +145,27 @@ describe("applyPlanPatch", () => {
     ).toThrow(ValidationError);
   });
 
+  it("names the invalid field by id-addressed path and the format it expects", () => {
+    expect(() =>
+      applyPlanPatch(main, [
+        { op: "replace", path: "/expenses/[id=exp-car]/range/start/date", value: "2031-06-15" },
+      ]),
+    ).toThrow(
+      'patched plan is invalid: /expenses/[id=exp-car]/range/start/date: expected YYYY-MM, a month such as "2027-01" (no day)',
+    );
+    expect(() =>
+      applyPlanPatch(main, [
+        {
+          op: "add",
+          path: "/accountSettings/acc-cash",
+          value: { growth: { kind: "fixed", rate: 45 } },
+        },
+      ]),
+    ).toThrow(
+      "patched plan is invalid: /accountSettings/acc-cash/growth/rate: a rate is a fraction per year: 0.045 means 4.5%; the maximum is 10",
+    );
+  });
+
   it("returns an inverse for undo", () => {
     const ops: PatchOp[] = [
       { op: "remove", path: "/expenses/[id=exp-travel]" },

@@ -14,7 +14,7 @@ import { GlideworthError, ScenarioError, ValidationError } from "../errors.js";
 import type { PatchOp } from "../schema/changes.js";
 import { Plan, type PlanInput } from "../schema/plan.js";
 import { clone, deepEqual, isPlainObject } from "./json.js";
-import { formatPointer, isUnsafeKey, parsePointer, type Segment } from "./pointer.js";
+import { formatPointer, isUnsafeKey, keySeg, parsePointer, type Segment } from "./pointer.js";
 
 export class PatchConflictError extends GlideworthError {
   constructor(message: string, details?: Record<string, unknown>) {
@@ -279,10 +279,40 @@ export function invertPatch<T>(doc: T, ops: readonly PatchOp[]): PatchOp[] {
   return applyPatchWithInverse(doc, ops).inverse;
 }
 
+/**
+ * An issue path as a patch pointer, with list items by id where they have one
+ * (`["income", 4, "range"]` -> `/income/[id=inc-gift]/range`), so it can be pasted into the next op.
+ */
+function issuePointer(raw: unknown, path: readonly PropertyKey[]): string {
+  const segments: Segment[] = [];
+  let cur = raw;
+  for (const key of path) {
+    const next: unknown =
+      Array.isArray(cur) && typeof key === "number"
+        ? cur[key]
+        : isPlainObject(cur)
+          ? cur[String(key)]
+          : undefined;
+    const id = isPlainObject(next) ? next.id : undefined;
+    segments.push(
+      Array.isArray(cur) && typeof id === "string" ? { kind: "id", id } : keySeg(String(key)),
+    );
+    cur = next;
+  }
+  return formatPointer(segments);
+}
+
 function validatePlan(raw: unknown): Plan {
   const parsed = Plan.safeParse(raw);
-  if (!parsed.success)
-    throw new ValidationError("patched plan is invalid", { issues: parsed.error.issues });
+  if (!parsed.success) {
+    const issues = parsed.error.issues;
+    const where = issues
+      .slice(0, 3)
+      .map((i) => `${issuePointer(raw, i.path)}: ${i.message}`)
+      .join("; ");
+    const more = issues.length > 3 ? ` (and ${issues.length - 3} more)` : "";
+    throw new ValidationError(`patched plan is invalid: ${where}${more}`, { issues });
+  }
   return parsed.data;
 }
 

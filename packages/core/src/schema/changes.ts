@@ -9,13 +9,23 @@ import { z } from "zod";
 import { Id, Timestamp } from "./primitives.js";
 
 export const PatchOp = z
-  .discriminatedUnion("op", [
-    z.object({ op: z.literal("add"), path: z.string(), value: z.unknown() }),
-    z.object({ op: z.literal("remove"), path: z.string() }),
-    z.object({ op: z.literal("replace"), path: z.string(), value: z.unknown() }),
-    z.object({ op: z.literal("move"), from: z.string(), path: z.string() }),
-    z.object({ op: z.literal("test"), path: z.string(), value: z.unknown() }),
-  ])
+  .discriminatedUnion(
+    "op",
+    [
+      z.object({ op: z.literal("add"), path: z.string(), value: z.unknown() }),
+      z.object({ op: z.literal("remove"), path: z.string() }),
+      z.object({ op: z.literal("replace"), path: z.string(), value: z.unknown() }),
+      z.object({ op: z.literal("move"), from: z.string(), path: z.string() }),
+      z.object({ op: z.literal("test"), path: z.string(), value: z.unknown() }),
+    ],
+    {
+      // A missing or unknown `op` (an agent sending {"operation": ...} or {"op": "update"}).
+      error: (issue) =>
+        issue.code === "invalid_union"
+          ? 'expected "op" to be add, remove, replace, move or test, e.g. {"op":"replace","path":"/expenses/[id=exp-living]/amount/value","value":5700}'
+          : undefined,
+    },
+  )
   .meta({ id: "PatchOp" });
 export type PatchOp = z.infer<typeof PatchOp>;
 

@@ -65,6 +65,13 @@ export const ChangeSet = z
     createdAt: Timestamp,
     appliedAt: Timestamp.optional(),
     preview: z.object({ before: OutcomeSummary, after: OutcomeSummary }).optional(),
+    /**
+     * Set when one proposal made this change set and others like it for several plans of one household: apply
+     * or discard them together by this id. Absent on a single-plan change set.
+     */
+    groupId: Id.optional().describe(
+      "Shared by the change sets one multi-plan proposal made (one per plan); apply or discard them together by it.",
+    ),
   })
   .meta({ id: "ChangeSet" });
 export type ChangeSet = z.infer<typeof ChangeSet>;

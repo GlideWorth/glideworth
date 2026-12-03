@@ -121,6 +121,14 @@ beforeAll(async () => {
       summary: "x",
     })
   ).json.id;
+  ids.changeSetGroup = (
+    await own("/api/v1/households/hh-sample/change-sets", "POST", {
+      planIds: ["plan-main"],
+      ops: [{ op: "replace", path: "/expenses/[id=exp-living]/amount/value", value: 4322 }],
+      summary: "x",
+      preview: false,
+    })
+  ).json.groupId;
   const hook = await own("/api/v1/webhooks", "POST", {
     url: "https://example.test/hook",
     events: ["plan.updated"],
@@ -163,6 +171,7 @@ function paramFor(path: string, name: string): string {
     "households/{id}": "hh-sample",
     "plans/{id}": "plan-main",
     "change-sets/{id}": ids.changeSet!,
+    "change-set-groups/{id}": ids.changeSetGroup!,
     "jobs/{id}": ids.job!,
     "keys/{id}": ids.ownerKey!,
     "webhooks/{id}": ids.webhook!,

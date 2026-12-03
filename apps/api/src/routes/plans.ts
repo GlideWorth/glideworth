@@ -2,7 +2,12 @@ import { Id, OutcomeSummary, PatchOp, Plan, PlanChange, PlanDiff } from "@glidew
 import { z } from "@hono/zod-openapi";
 import { parseIfMatch } from "../middleware.js";
 import type { Services } from "../services.js";
-import { ChangeSetView, ProposeBody } from "../services/changesets.js";
+import {
+  ChangeSetGroupView,
+  ChangeSetView,
+  ProposeBody,
+  ProposeManyBody,
+} from "../services/changesets.js";
 import {
   COLLECTIONS,
   type CollectionDef,
@@ -587,6 +592,99 @@ export function planRoutes({ app, svc }: RouteCtx) {
       responses: { 200: json(ChangeSetView, "Discarded") },
     }),
     (c) => c.json(svc(c).changeSets.discard(c.req.valid("param").id), 200),
+  );
+
+  // ----------------------------------------------------------------------------- change set groups (several plans)
+  const G = "/api/v1/change-set-groups";
+  const GroupOutcome = z
+    .object({
+      groupId: Id,
+      applied: z.array(z.object({ changeSet: ChangeSetView, plan: Plan })),
+    })
+    .meta({ id: "ChangeSetGroupApplied" });
+  app.openapi(
+    route("write", {
+      method: "post",
+      path: "/api/v1/households/{id}/change-sets",
+      operationId: "proposeChangeSetGroup",
+      tags: ["Change sets"],
+      summary: "Propose the same edits to several plans of a household (one change set per plan)",
+      description:
+        "For an edit that belongs in every plan (a one-time income, a new expense): propose the ops to `planIds`, or to every active (non-archived) plan when it is omitted. " +
+        "Each plan gets an ordinary change set (its own diff, preview, history and conflict check), all sharing `groupId`. All or nothing: if the ops fail on any plan nothing is stored, " +
+        "and the 422 CHANGESET_PLANS_FAILED lists each failing plan and why. A branch that follows a targeted plan's latest version gets no change set of its own (`inherited`): " +
+        "it takes the change from that plan. Apply or discard the group with /change-set-groups/{id}.",
+      request: {
+        params: IdParam,
+        body: { content: { "application/json": { schema: ProposeManyBody } }, required: true },
+      },
+      responses: { 201: json(ChangeSetGroupView, "Proposed change sets, one per plan") },
+    }),
+    (c) => {
+      const body = c.req.valid("json");
+      return c.json(
+        svc(c).changeSets.proposeMany(
+          { householdId: c.req.valid("param").id, planIds: body.planIds },
+          body,
+          actorOf(c),
+        ),
+        201,
+      );
+    },
+  );
+  app.openapi(
+    route("read", {
+      method: "get",
+      path: `${G}/{id}`,
+      operationId: "getChangeSetGroup",
+      tags: ["Change sets"],
+      summary: "The change sets one multi-plan proposal made",
+      request: { params: IdParam },
+      responses: { 200: json(ChangeSetGroupView.omit({ inherited: true }), "Change set group") },
+    }),
+    (c) => {
+      const s = svc(c);
+      const changeSets = s.changeSets.group(c.req.valid("param").id);
+      const householdId = s.plans.get(changeSets[0]!.planId).householdId;
+      return c.json({ groupId: c.req.valid("param").id, householdId, changeSets }, 200);
+    },
+  );
+  app.openapi(
+    route("write", {
+      method: "post",
+      path: `${G}/{id}/apply`,
+      operationId: "applyChangeSetGroup",
+      tags: ["Change sets"],
+      summary: "Apply every change set of a group, all or none (one transaction)",
+      description:
+        "Fails with 409 CHANGESET_CONFLICT, writing nothing, when any plan changed since the proposal (`details.conflicts` names them); propose again.",
+      request: { params: IdParam },
+      responses: { 200: json(GroupOutcome, "Applied") },
+    }),
+    (c) => {
+      const out = svc(c).changeSets.applyMany({ groupId: c.req.valid("param").id }, actorOf(c));
+      return c.json({ groupId: c.req.valid("param").id, applied: out.applied }, 200);
+    },
+  );
+  app.openapi(
+    route("write", {
+      method: "post",
+      path: `${G}/{id}/discard`,
+      operationId: "discardChangeSetGroup",
+      tags: ["Change sets"],
+      summary: "Discard the group's change sets that are not applied",
+      request: { params: IdParam },
+      responses: {
+        200: json(
+          z.object({ groupId: Id, changeSets: z.array(ChangeSetView) }),
+          "Each change set with its status",
+        ),
+      },
+    }),
+    (c) => {
+      const out = svc(c).changeSets.discardMany({ groupId: c.req.valid("param").id });
+      return c.json({ groupId: c.req.valid("param").id, changeSets: out.changeSets }, 200);
+    },
   );
   app.openapi(
     route("simulate", {

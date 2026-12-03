@@ -3,6 +3,7 @@
  * sent as a rate, or a wrong op shape comes back naming the field and the format it expects. An agent reads
  * only the schema and the errors, so both are checked here against the real engine. Synthetic sample only.
  */
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -141,6 +142,38 @@ describe("plan op examples in the tool schemas", () => {
     const out = await call("preview_changes", { planId: "plan-main", ops: [PLAN_GROWTH] });
     expect(out.isError).toBeUndefined();
     expect(out.preview.after.endNetWorthReal).not.toBe(out.preview.before.endNetWorthReal);
+  });
+});
+
+describe("the multi-plan example in the agent skill", () => {
+  it("proposes to every active plan and applies as one, as written", async () => {
+    await connect();
+    const skill = readFileSync(
+      new URL("../../../skills/glideworth/SKILL.md", import.meta.url),
+      "utf8",
+    );
+    const section = skill.slice(skill.indexOf("**The same edit in several plans**"));
+    const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(section)![1]!);
+    expect(example.allPlans).toBe(true);
+    const actor = { kind: "user" as const, label: "test" };
+    h.services.plans.duplicate("plan-main", { name: "Copy" }, actor);
+    const out = await call("propose_change_set", example);
+    expect(out.isError).toBeUndefined();
+    expect(out.changes).toEqual([
+      "Added income: Deposit refund US$3,462 (future money) in Jan 2027",
+    ]);
+    const active = h.services.plans.list({ status: "active" }).map((p) => p.id);
+    expect(active.length).toBeGreaterThan(2);
+    expect(out.plans.map((p: Json) => p.planId).sort()).toEqual(active.sort());
+    const applied = await call("apply_change_set", { groupId: out.groupId });
+    expect(applied.status).toBe("applied");
+    for (const id of active)
+      expect(
+        h.services.plans.get(id).income.find((i) => i.id === "inc-deposit-refund"),
+      ).toMatchObject({
+        frequency: "once",
+        amount: { value: 3461.5, basis: "nominal" },
+      });
   });
 });
 

@@ -112,6 +112,36 @@ written for.
    the meantime: call `get_plan_summary` again, propose again and ask again. Use `discard_change_set` if the
    user says no.
 
+**The same edit in several plans** ("add this refund to all my plans"): one proposal, so no plan is missed.
+Call `propose_change_set` with `allPlans: true` (every active plan of the household) or `planIds`, and no
+`planId` or `baseVersion`. It is all or nothing: if the operations fail on any plan, nothing is proposed and
+the error lists each failing plan and why; leave those plans out with `planIds`, or fix the operations. The
+answer has a `groupId`, the changes once and each plan's before and after; a branch that follows a plan in
+the group takes the change from that plan (`inherited`). Show the user, then `apply_change_set` with the
+`groupId`: every plan changes or none does. `discard_change_set` takes the `groupId` too.
+
+```json
+{
+  "allPlans": true,
+  "summary": "Deposit refund in January 2027",
+  "ops": [
+    {
+      "op": "add",
+      "path": "/income/-",
+      "value": {
+        "id": "inc-deposit-refund",
+        "name": "Deposit refund",
+        "type": "windfall",
+        "owner": "joint",
+        "amount": { "value": 3461.5, "basis": "nominal" },
+        "frequency": "once",
+        "range": { "start": { "kind": "date", "date": "2027-01" }, "end": { "kind": "never" } }
+      }
+    }
+  ]
+}
+```
+
 For a what-if the user wants to keep alongside the main plan, create a branch instead
 (`create_branch`, or `create_branch_from_template` after `preview_whatif`); the main plan is untouched. Undo
 is a proposal too: `list_plan_versions`, then `propose_revert`.

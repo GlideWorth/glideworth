@@ -96,6 +96,7 @@ function paramFor(path: string, name: string): string {
     "households/{id}": A.ids.household,
     "plans/{id}": A.ids.plan,
     "change-sets/{id}": A.ids.changeSet,
+    "change-set-groups/{id}": A.ids.changeSetGroup,
     "jobs/{id}": A.ids.job,
     "keys/{id}": A.ids.ownerKeyId,
     "webhooks/{id}": A.ids.webhook,

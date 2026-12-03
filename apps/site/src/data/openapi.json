@@ -12996,6 +12996,13 @@
        "after"
       ]
      },
+     "groupId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "Shared by the change sets one multi-plan proposal made (one per plan); apply or discard them together by it."
+     },
      "changes": {
       "type": "array",
       "items": {
@@ -13092,6 +13099,159 @@
        }
       ]
      }
+    ]
+   },
+   "ChangeSetGroupView": {
+    "type": "object",
+    "properties": {
+     "groupId": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "householdId": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "changeSets": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ChangeSetView"
+      },
+      "description": "One per plan, in the household's plan order."
+     },
+     "inherited": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "planId": {
+         "$ref": "#/components/schemas/Id"
+        },
+        "planName": {
+         "type": "string"
+        },
+        "viaPlanId": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 64,
+         "pattern": "^[A-Za-z0-9_-]+$",
+         "description": "The targeted plan this branch follows; it takes the change from there."
+        }
+       },
+       "required": [
+        "planId",
+        "planName",
+        "viaPlanId"
+       ]
+      },
+      "description": "Targeted branches that follow a targeted plan's latest version: they get no change set of their own and take the change when that plan's change set is applied."
+     }
+    },
+    "required": [
+     "groupId",
+     "householdId",
+     "changeSets"
+    ]
+   },
+   "ProposeChangeSetGroup": {
+    "type": "object",
+    "properties": {
+     "ops": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PatchOp"
+      },
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "RFC 6902 operations; address array entities by id: /income/[id=salary]/amount/value."
+     },
+     "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "One line: what this change does."
+     },
+     "rationale": {
+      "type": "string",
+      "maxLength": 4000
+     },
+     "preview": {
+      "type": "boolean",
+      "default": true,
+      "description": "Run before/after simulations (set false to skip)."
+     },
+     "planIds": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Id"
+      },
+      "minItems": 1,
+      "maxItems": 50,
+      "description": "Plans of this household to change. Omit for every active (non-archived) plan."
+     }
+    },
+    "required": [
+     "ops",
+     "summary"
+    ],
+    "examples": [
+     {
+      "summary": "Add the 2027 deposit refund",
+      "ops": [
+       {
+        "op": "add",
+        "path": "/income/-",
+        "value": {
+         "id": "inc-deposit-refund",
+         "name": "Deposit refund",
+         "type": "windfall",
+         "owner": "joint",
+         "amount": {
+          "value": 3461.5,
+          "basis": "nominal"
+         },
+         "frequency": "once",
+         "range": {
+          "start": {
+           "kind": "date",
+           "date": "2027-01"
+          },
+          "end": {
+           "kind": "never"
+          }
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ChangeSetGroupApplied": {
+    "type": "object",
+    "properties": {
+     "groupId": {
+      "$ref": "#/components/schemas/Id"
+     },
+     "applied": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "changeSet": {
+         "$ref": "#/components/schemas/ChangeSetView"
+        },
+        "plan": {
+         "$ref": "#/components/schemas/Plan"
+        }
+       },
+       "required": [
+        "changeSet",
+        "plan"
+       ]
+      }
+     }
+    },
+    "required": [
+     "groupId",
+     "applied"
     ]
    },
    "IncomeCreate": {
@@ -37918,6 +38078,564 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ChangeSetView"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid request (VALIDATION)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid API key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "API key lacks the required scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict (duplicate id, version mismatch, in use)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Scenario is inconsistent (dangling reference, circular milestone...) or Idempotency-Key reused",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limited",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "501": {
+      "description": "The plan uses a feature that is not implemented yet (details.feature, details.workstream)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/households/{id}/change-sets": {
+   "post": {
+    "operationId": "proposeChangeSetGroup",
+    "tags": [
+     "Change sets"
+    ],
+    "summary": "Propose the same edits to several plans of a household (one change set per plan)",
+    "description": "For an edit that belongs in every plan (a one-time income, a new expense): propose the ops to `planIds`, or to every active (non-archived) plan when it is omitted. Each plan gets an ordinary change set (its own diff, preview, history and conflict check), all sharing `groupId`. All or nothing: if the ops fail on any plan nothing is stored, and the 422 CHANGESET_PLANS_FAILED lists each failing plan and why. A branch that follows a targeted plan's latest version gets no change set of its own (`inherited`): it takes the change from that plan. Apply or discard the group with /change-set-groups/{id}.\n\nScope: `write` (role owner or editor).",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "required": true,
+      "name": "id",
+      "in": "path"
+     },
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 255,
+       "description": "Makes this write safe to retry: the first successful response is replayed for 24h."
+      },
+      "required": false,
+      "description": "Makes this write safe to retry: the first successful response is replayed for 24h.",
+      "name": "idempotency-key",
+      "in": "header"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProposeChangeSetGroup"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Proposed change sets, one per plan",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeSetGroupView"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid request (VALIDATION)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid API key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "API key lacks the required scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict (duplicate id, version mismatch, in use)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Scenario is inconsistent (dangling reference, circular milestone...) or Idempotency-Key reused",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limited",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "501": {
+      "description": "The plan uses a feature that is not implemented yet (details.feature, details.workstream)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/change-set-groups/{id}": {
+   "get": {
+    "operationId": "getChangeSetGroup",
+    "tags": [
+     "Change sets"
+    ],
+    "summary": "The change sets one multi-plan proposal made",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "Scope: `read`.",
+    "x-required-scope": "read",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "required": true,
+      "name": "id",
+      "in": "path"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Change set group",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "groupId": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "householdId": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "changeSets": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ChangeSetView"
+           },
+           "description": "One per plan, in the household's plan order."
+          }
+         },
+         "required": [
+          "groupId",
+          "householdId",
+          "changeSets"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid request (VALIDATION)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid API key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "API key lacks the required scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict (duplicate id, version mismatch, in use)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Scenario is inconsistent (dangling reference, circular milestone...) or Idempotency-Key reused",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limited",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "501": {
+      "description": "The plan uses a feature that is not implemented yet (details.feature, details.workstream)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/change-set-groups/{id}/apply": {
+   "post": {
+    "operationId": "applyChangeSetGroup",
+    "tags": [
+     "Change sets"
+    ],
+    "summary": "Apply every change set of a group, all or none (one transaction)",
+    "description": "Fails with 409 CHANGESET_CONFLICT, writing nothing, when any plan changed since the proposal (`details.conflicts` names them); propose again.\n\nScope: `write` (role owner or editor).",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "required": true,
+      "name": "id",
+      "in": "path"
+     },
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 255,
+       "description": "Makes this write safe to retry: the first successful response is replayed for 24h."
+      },
+      "required": false,
+      "description": "Makes this write safe to retry: the first successful response is replayed for 24h.",
+      "name": "idempotency-key",
+      "in": "header"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Applied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeSetGroupApplied"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid request (VALIDATION)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid API key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "API key lacks the required scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict (duplicate id, version mismatch, in use)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Scenario is inconsistent (dangling reference, circular milestone...) or Idempotency-Key reused",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limited",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "501": {
+      "description": "The plan uses a feature that is not implemented yet (details.feature, details.workstream)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/change-set-groups/{id}/discard": {
+   "post": {
+    "operationId": "discardChangeSetGroup",
+    "tags": [
+     "Change sets"
+    ],
+    "summary": "Discard the group's change sets that are not applied",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "Scope: `write` (role owner or editor).",
+    "x-required-scope": "write",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "required": true,
+      "name": "id",
+      "in": "path"
+     },
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 255,
+       "description": "Makes this write safe to retry: the first successful response is replayed for 24h."
+      },
+      "required": false,
+      "description": "Makes this write safe to retry: the first successful response is replayed for 24h.",
+      "name": "idempotency-key",
+      "in": "header"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Each change set with its status",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "groupId": {
+           "$ref": "#/components/schemas/Id"
+          },
+          "changeSets": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ChangeSetView"
+           }
+          }
+         },
+         "required": [
+          "groupId",
+          "changeSets"
+         ]
         }
        }
       }

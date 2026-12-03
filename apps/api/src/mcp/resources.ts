@@ -40,6 +40,8 @@ export const CHANGE_SET_WORKFLOW = `# Editing plans safely
 5. Apply: apply_change_set(changeSetId). If the plan changed meanwhile you get CHANGESET_CONFLICT: re-read and propose again.
 6. Undo: list_plan_versions then propose_revert(planId, version), then apply it.
 
+The same edit in several plans (a one-time income for every plan): propose_change_set(allPlans: true, ops, summary), or planIds: [...] for some of them. One change set per plan, sharing a groupId; if the ops fail on any plan nothing is proposed and the error names each failing plan. Show the user, then apply_change_set(groupId): every plan or none. discard_change_set(groupId) drops them.
+
 Prefer create_branch for exploratory scenarios: the parent stays untouched.
 `;
 

@@ -33,6 +33,7 @@ export interface Workspace {
     household: string;
     plan: string;
     changeSet: string;
+    changeSetGroup: string;
     job: string;
     webhook: string;
     shareLink: string;
@@ -105,6 +106,15 @@ export async function seedWorkspace(
     }),
     "change set",
   );
+  const group = ok(
+    await k.post(`/api/v1/households/${dup.json.householdId}/change-sets`, {
+      planIds: [plan],
+      ops: [{ op: "replace", path: "/name", value: `${marker} Grouped Name` }],
+      summary: `${marker} grouped rename`,
+      preview: false,
+    }),
+    "change set group",
+  );
   const job = ok(await k.post(`/api/v1/plans/${plan}/monte-carlo?wait=5`, {}), "job");
   const wh = ok(
     await k.post("/api/v1/webhooks", {
@@ -174,6 +184,7 @@ export async function seedWorkspace(
       household: hhId,
       plan,
       changeSet: cs.json.id,
+      changeSetGroup: group.json.groupId,
       job: job.json.id,
       webhook: wh.json.id,
       shareLink: share.json.link.id,

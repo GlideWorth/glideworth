@@ -440,9 +440,9 @@ Carlo uses a fixed default seed, so repeated calls are reproducible, comparable 
 
 | Tool                                    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `propose_change_set`                    | propose RFC 6902 `ops` for a plan: returns the readable diff and before/after outcome. **Applies nothing.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `apply_change_set`                      | apply a proposed set atomically; `CHANGESET_CONFLICT` if the plan moved since                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `discard_change_set`                    | drop a proposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `propose_change_set`                    | propose RFC 6902 `ops` for a plan, or the same ops for several plans (`planIds`, or `allPlans` for every active one; all or nothing, a `groupId`): returns the readable diff and before/after outcome. **Applies nothing.**                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `apply_change_set`                      | apply a proposed set atomically, or a group (`groupId` or `changeSetIds`): all or none; `CHANGESET_CONFLICT` if a plan moved since                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `discard_change_set`                    | drop a proposal, or a group's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `propose_revert`                        | propose a change set that turns the plan back into version N (undo is also a proposal)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `create_branch`                         | create a what-if branch (optionally with initial ops); the parent is untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `create_branch_from_template`           | store a what-if template as a branch of the plan; the parent is untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -654,6 +654,62 @@ The agent re-reads (`get_plan_summary`), proposes again against version 5, and s
 `{ version: 5, by: { kind: "mcp", label: "..." }, changeSetId: "cs_9f2c1a" }`. To go back:
 `propose_revert { planId: "plan-main", version: 4 }` -> review -> `apply_change_set`. History is
 append-only: the revert is version 6 holding version 4's content.
+
+**7. The same edit in every plan.** A household with a main plan and several what-if plans often needs
+one fact in all of them (a one-time deposit refund in January 2027, say). One proposal covers them, so no
+plan is missed and the plans do not drift apart:
+
+```json
+propose_change_set {
+  "allPlans": true,
+  "summary": "Deposit refund in January 2027",
+  "ops": [{ "op": "add", "path": "/income/-", "value": { "id": "inc-deposit-refund", "name": "Deposit refund", "type": "windfall", "owner": "joint", "amount": { "value": 3461.5, "basis": "nominal" }, "frequency": "once", "range": { "start": { "kind": "date", "date": "2027-01" }, "end": { "kind": "never" } } } }]
+}
+```
+
+`allPlans: true` means every active (non-archived) plan of the household (`householdId`, default the only
+one); `planIds: [...]` names some instead. Each plan gets an ordinary change set of its own (its diff,
+before/after, history entry and conflict check), and they share a `groupId`. Changes that are the same in
+every plan are listed once:
+
+```json
+{
+  "groupId": "csg_4d1e",
+  "status": "proposed",
+  "summary": "Deposit refund in January 2027",
+  "changes": ["Added income: Deposit refund £3,462 (future money) in Jan 2027"],
+  "plans": [
+    {
+      "changeSetId": "cs_a1",
+      "planId": "plan-main",
+      "planName": "Main",
+      "baseVersion": 7,
+      "before": { "endNetWorthReal": 910000 },
+      "after": { "endNetWorthReal": 913000 }
+    },
+    {
+      "changeSetId": "cs_a2",
+      "planId": "plan-lean",
+      "planName": "Lean",
+      "baseVersion": 3,
+      "before": { "endNetWorthReal": 640000 },
+      "after": { "endNetWorthReal": 643000 }
+    }
+  ],
+  "next": "Show the user the changes and each plan's before/after, then apply_change_set with this groupId (or discard_change_set)."
+}
+```
+
+Proposing is all or nothing: if the ops do not apply to some plan (an op names an item id that plan does
+not have, or an `add` would repeat an item id it already has), nothing is stored and the error
+(`CHANGESET_PLANS_FAILED`) lists each failing plan and why, so the agent can leave it out with `planIds` or
+fix the ops. A branch that follows a plan in the group (not pinned to a version) gets no change set of its
+own: it takes the change from that plan, and the answer lists it under `inherited`. After the user agrees,
+`apply_change_set { "groupId": "csg_4d1e" }` applies every change set in one transaction: if any plan changed
+since the proposal, nothing is applied and `CHANGESET_CONFLICT` names those plans (discard the group and
+propose again). `apply_change_set` and `discard_change_set` also take `changeSetIds: [...]`. Plans of another
+household cannot be named. Over REST: `POST /api/v1/households/{id}/change-sets` (body as for one plan, plus
+optional `planIds`), then `POST /api/v1/change-set-groups/{id}/apply` or `/discard`.
 
 What makes it safe: the agent cannot overwrite a plan or delete anything; each edit is checked against
 the version it was written for; the user sees the diff and the before/after before anything changes; and

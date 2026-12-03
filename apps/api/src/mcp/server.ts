@@ -99,7 +99,7 @@ export const SERVER_INSTRUCTIONS = [
   "WHAT-IF: list_whatif_templates -> preview_whatif (nothing stored) -> create_branch_from_template; survivor_scenarios for couples.",
   "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_by_country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
   "DATA: export_table / export_report for tables and report data; preview_csv_import (dry run) before apply_csv_import; balance history per account (a spreadsheet of dates x accounts): preview_balance_history_import before apply_balance_history_import.",
-  "EDITS: plan changes are never overwrites. Use preview_changes for what-ifs, then propose_change_set -> show the user the diff + before/after -> apply_change_set only after they agree. Edits are RFC 6902 ops; address list items by id: /income/[id=salary]/amount/value. Plans themselves: duplicate_plan, rename_plan, set_main_plan, set_plan_archived.",
+  "EDITS: plan changes are never overwrites. Use preview_changes for what-ifs, then propose_change_set -> show the user the diff + before/after -> apply_change_set only after they agree. Same edit in all plans: propose_change_set allPlans=true (or planIds), then apply_change_set groupId. Edits are RFC 6902 ops; address list items by id: /income/[id=salary]/amount/value. Plans themselves: duplicate_plan, rename_plan, set_main_plan, set_plan_archived.",
   "Household data (balances, snapshots, CSV imports) is written directly by update_account_balances / record_progress_snapshot / apply_csv_import; other household edits (accounts, property, debts, people) by preview_household_change -> apply_household_change; plan edits always go through change sets or branches.",
   "Read-only unless the server enables writes; write tools are absent otherwise.",
   'Tools return compact JSON; pass detail="full" only when you need everything.',
@@ -119,7 +119,9 @@ const HINTS: Record<string, string> = {
   VERSION_CONFLICT:
     "It changed since you read it. For a plan, call get_plan_summary for the current version and try again; for a household, run preview_household_change again for the current householdVersion.",
   CHANGESET_CONFLICT:
-    "The plan changed after this proposal. Call get_plan_summary, then propose_change_set again against the new version.",
+    "The plan changed after this proposal. Call get_plan_summary, then propose_change_set again against the new version (for a group: discard_change_set the groupId first).",
+  CHANGESET_PLANS_FAILED:
+    "Nothing was proposed. details.failures gives each failing plan and why: leave those out of planIds, or fix the ops, and propose again.",
   CHANGESET_NOT_PROPOSED:
     "Only proposed change sets can be applied or discarded. Call get_change_set to see its status.",
   PATCH_CONFLICT:
@@ -2022,14 +2024,50 @@ export function createMcpServer(ctx: McpContext): McpServer {
       return withWidget(text, () => widgetBuilders.review(widgetEnv, cs, text.changes));
     };
 
+    /** One multi-plan proposal, compact: changes shared by every plan once, then per plan its outcome. */
+    const readableGroup = (g: ReturnType<Services["changeSets"]["proposeMany"]>) => {
+      const lists = g.changeSets.map((cs) => cs.changes.slice(0, 60).map((c) => c.description));
+      const first = JSON.stringify(lists[0] ?? []);
+      const same = lists.every((l) => JSON.stringify(l) === first);
+      const name = (id: string) => services.plans.tryGet(id)?.name ?? id;
+      return {
+        groupId: g.groupId,
+        status: "proposed",
+        summary: g.changeSets[0]?.summary,
+        ...(same ? { changes: lists[0] ?? [] } : {}),
+        plans: g.changeSets.map((cs, i) => ({
+          changeSetId: cs.id,
+          planId: cs.planId,
+          planName: name(cs.planId),
+          baseVersion: cs.baseVersion,
+          ...(same ? {} : { changes: lists[i] }),
+          ...(cs.preview ? { before: cs.preview.before, after: cs.preview.after } : {}),
+        })),
+        ...(g.inherited?.length
+          ? {
+              inherited: g.inherited.map((x) => ({
+                planId: x.planId,
+                planName: x.planName,
+                via: x.viaPlanId,
+              })),
+            }
+          : {}),
+        next: "Show the user the changes and each plan's before/after, then apply_change_set with this groupId (or discard_change_set).",
+      };
+    };
+    const optionalId = (d: string) => z.string().optional().describe(d);
+
     tool(
       "propose_change_set",
       {
         title: "Propose change set",
         description:
-          "Propose edits to the plan itself WITHOUT applying them: a readable diff and before/after outcomes; nothing changes until apply_change_set. Ops are against the version you read (stale = conflict). A separate scenario instead: create_branch.",
+          "Propose edits to the plan itself WITHOUT applying them: a readable diff and before/after outcomes; nothing changes until apply_change_set. Ops are against the version you read (stale = conflict). Same edit in several plans: planIds or allPlans (one call, a groupId; all or nothing). A separate scenario instead: create_branch.",
         input: {
-          planId,
+          planId: optionalId("Default: the main plan (list_plans)."),
+          planIds: z.array(z.string()).min(1).max(50).optional().describe("Several plans at once."),
+          allPlans: z.boolean().optional().describe("true: every active plan of the household."),
+          householdId: optionalId("With allPlans. Default: the only household."),
           ops: opsShape,
           summary: z.string().min(1).max(500).describe("One line: what this does."),
           rationale: z.string().max(4000).optional(),
@@ -2041,10 +2079,36 @@ export function createMcpServer(ctx: McpContext): McpServer {
         },
         hint: { readOnly: false },
       },
-      async ({ planId, ops, summary, rationale, baseVersion }) => {
+      async ({ planId, planIds, allPlans, householdId, ops, summary, rationale, baseVersion }) => {
+        const targets = [planId !== undefined, planIds !== undefined, allPlans === true];
+        if (targets.filter(Boolean).length > 1)
+          throw new ApiError(400, "VALIDATION", "give one of planId, planIds or allPlans");
+        if (planIds || allPlans) {
+          if (baseVersion !== undefined)
+            throw new ApiError(
+              400,
+              "VALIDATION",
+              "baseVersion is for one plan; with planIds or allPlans each plan's current version is used",
+            );
+          return readableGroup(
+            services.changeSets.proposeMany(
+              {
+                householdId: allPlans ? (householdId ?? defaultHouseholdId()) : householdId,
+                planIds,
+              },
+              {
+                ops: parseOps(ops),
+                summary,
+                ...(rationale ? { rationale } : {}),
+                preview: true,
+              },
+              actor,
+            ),
+          );
+        }
         return reviewable(
           services.changeSets.propose(
-            planId,
+            planId ?? defaultPlanId(),
             {
               ops: parseOps(ops),
               summary,
@@ -2058,22 +2122,53 @@ export function createMcpServer(ctx: McpContext): McpServer {
       },
     );
 
+    /** The selection of a multi-plan apply or discard, or the single id. */
+    const selection = (a: { changeSetId?: string; changeSetIds?: string[]; groupId?: string }) => {
+      const given = [a.changeSetId, a.changeSetIds, a.groupId].filter((x) => x !== undefined);
+      if (given.length !== 1)
+        throw new ApiError(400, "VALIDATION", "give one of changeSetId, changeSetIds or groupId");
+      return a.changeSetId !== undefined
+        ? { one: a.changeSetId }
+        : a.groupId !== undefined
+          ? { many: { groupId: a.groupId } }
+          : { many: { changeSetIds: a.changeSetIds! } };
+    };
+    const selectionInput = {
+      changeSetId: optionalId("One change set."),
+      changeSetIds: z.array(z.string()).min(1).max(50).optional().describe("Several, as one."),
+      groupId: optionalId("Every change set of a multi-plan proposal."),
+    };
+
     tool(
       "apply_change_set",
       {
         title: "Apply change set",
         description:
-          "Apply a PROPOSED change set to its plan (atomic, recorded in the plan history with your identity). Fails with CHANGESET_CONFLICT if the plan changed since the proposal: propose again.",
-        input: { changeSetId: z.string() },
+          "Apply a PROPOSED change set to its plan (atomic, recorded in the plan history with your identity), or a group: all or none. Fails with CHANGESET_CONFLICT if a plan changed since the proposal: propose again.",
+        input: selectionInput,
         hint: { readOnly: false, destructive: true },
       },
-      ({ changeSetId }) => {
-        const out = services.changeSets.apply(changeSetId, actor);
+      (args) => {
+        const sel = selection(args);
+        if (sel.one !== undefined) {
+          const out = services.changeSets.apply(sel.one, actor);
+          return {
+            changeSetId: sel.one,
+            status: out.changeSet.status,
+            planId: out.plan.id,
+            newVersion: out.plan.version,
+          };
+        }
+        const out = services.changeSets.applyMany(sel.many!, actor);
         return {
-          changeSetId,
-          status: out.changeSet.status,
-          planId: out.plan.id,
-          newVersion: out.plan.version,
+          ...(out.groupId ? { groupId: out.groupId } : {}),
+          status: "applied",
+          plans: out.applied.map((a) => ({
+            changeSetId: a.changeSet.id,
+            planId: a.plan.id,
+            planName: a.plan.name,
+            newVersion: a.plan.version,
+          })),
         };
       },
     );
@@ -2082,13 +2177,25 @@ export function createMcpServer(ctx: McpContext): McpServer {
       "discard_change_set",
       {
         title: "Discard change set",
-        description: "Discard a proposed change set without applying it.",
-        input: { changeSetId: z.string() },
+        description: "Discard a proposed change set (or a group's) without applying it.",
+        input: selectionInput,
         hint: { readOnly: false, idempotent: true, destructive: true },
       },
-      ({ changeSetId }) => {
-        const c = services.changeSets.discard(changeSetId);
-        return { changeSetId: c.id, status: c.status };
+      (args) => {
+        const sel = selection(args);
+        if (sel.one !== undefined) {
+          const c = services.changeSets.discard(sel.one);
+          return { changeSetId: c.id, status: c.status };
+        }
+        const out = services.changeSets.discardMany(sel.many!);
+        return {
+          ...(out.groupId ? { groupId: out.groupId } : {}),
+          changeSets: out.changeSets.map((c) => ({
+            changeSetId: c.id,
+            planId: c.planId,
+            status: c.status,
+          })),
+        };
       },
     );
 

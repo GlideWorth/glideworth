@@ -64,7 +64,7 @@ export const facts = {
    * mcpTools: the registry as apps/api/test/tool-count.test.ts counts it (all scopes, writes on); mcpReadTools
    * are the tools marked read-only, mcpWriteTools the rest.
    */
-  apiOperations: 304,
+  apiOperations: 308,
   apiOperationsSelfHost: selfHostOperations,
   mcpTools: 79,
   mcpReadTools: 54,

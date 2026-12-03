@@ -31,7 +31,8 @@ If you need to install Glideworth or connect it to an assistant, stop and follow
 ## Start here
 
 Call `get_plan_summary` first. One call returns the plan (milestones, income, expenses, flows, each with its
-id), the household's finances today (accounts, net worth) and the deterministic outcome (`success`,
+id), the household's finances today (accounts, net worth, converted into the household currency; any currency
+without a rate is listed in `missingFxRates`) and the deterministic outcome (`success`,
 `depletionYear`, `endNetWorthReal`, `retirementYear`, milestone dates and a five-yearly table). `planId`
 defaults to the main plan and `householdId` to the only household.
 

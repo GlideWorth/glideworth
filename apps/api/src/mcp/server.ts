@@ -13,7 +13,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { allows, type Principal, type Scope } from "../auth.js";
 import { ApiError, describeError } from "../errors.js";
-import { baseConverter } from "../fx.js";
+import { householdTotals } from "../fx.js";
 import { findUnsafeInput } from "../security.js";
 import {
   BalanceHistoryImportBody,
@@ -555,7 +555,9 @@ export function createMcpServer(ctx: McpContext): McpServer {
         const rec = services.households.get(householdId);
         if (detail === "full") return rec;
         const f = rec.finances;
-        const fx = baseConverter(f, rec.household.currency);
+        const base = rec.household.currency;
+        const foreign = (c: string | undefined) => (c && c !== base ? { currency: c } : {});
+        const totals = householdTotals(f, base);
         const accounts = f.accounts.filter((a) => !a.archived);
         return {
           id: rec.household.id,
@@ -575,9 +577,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             type: a.type,
             owner: a.owner,
             balance: roundMoney(a.balance),
-            ...(a.currency && a.currency !== rec.household.currency
-              ? { currency: a.currency }
-              : {}),
+            ...foreign(a.currency),
           })),
           realAssets: f.realAssets
             .filter((r) => !r.archived)
@@ -587,24 +587,24 @@ export function createMcpServer(ctx: McpContext): McpServer {
               type: r.type,
               value: roundMoney(r.currentValue),
               loan: r.loan ? roundMoney(r.loan.balance) : 0,
+              ...foreign(r.currency),
             })),
           debts: f.debts
             .filter((d) => !d.archived)
-            .map((d) => ({ id: d.id, name: d.name, type: d.type, balance: roundMoney(d.balance) })),
+            .map((d) => ({
+              id: d.id,
+              name: d.name,
+              type: d.type,
+              balance: roundMoney(d.balance),
+              ...foreign(d.currency),
+            })),
           // Totals are in the household currency (foreign items converted with the FX rates).
           totals: {
-            accounts: roundMoney(
-              accounts.reduce((s, a) => s + fx.convert(a.balance, a.currency), 0),
-            ),
-            realAssets: roundMoney(
-              f.realAssets.reduce((s, r) => s + fx.convert(r.currentValue, r.currency), 0),
-            ),
-            liabilities: roundMoney(
-              f.debts.reduce((s, d) => s + fx.convert(d.balance, d.currency), 0) +
-                f.realAssets.reduce((s, r) => s + fx.convert(r.loan?.balance ?? 0, r.currency), 0),
-            ),
+            accounts: roundMoney(totals.accounts),
+            realAssets: roundMoney(totals.realAssets),
+            liabilities: roundMoney(totals.liabilities),
           },
-          ...(fx.missing.size ? { missingFxRates: [...fx.missing] } : {}),
+          ...(totals.missingFxRates.length ? { missingFxRates: totals.missingFxRates } : {}),
         };
       },
     );
@@ -958,23 +958,19 @@ export function createMcpServer(ctx: McpContext): McpServer {
           outcome = { error: forAssistant(describeError(err)) };
         }
         const f = hh.finances;
-        const accounts = f.accounts.filter((a) => !a.archived).reduce((t, a) => t + a.balance, 0);
-        const realAssets = f.realAssets
-          .filter((r) => !r.archived)
-          .reduce((t, r) => t + r.currentValue, 0);
-        const liabilities =
-          f.debts.filter((d) => !d.archived).reduce((t, d) => t + d.balance, 0) +
-          f.realAssets.filter((r) => !r.archived).reduce((t, r) => t + (r.loan?.balance ?? 0), 0);
+        const totals = householdTotals(f, hh.household.currency);
         return {
           plan: compactPlan(plan, planViewContext(hh)),
           finances: {
             householdId: hh.household.id,
             asOf: f.asOf,
-            accounts: roundMoney(accounts),
-            realAssets: roundMoney(realAssets),
-            liabilities: roundMoney(liabilities),
-            netWorth: roundMoney(accounts + realAssets - liabilities),
-            note: "Today's money. Account-level detail: get_household.",
+            currency: hh.household.currency,
+            accounts: roundMoney(totals.accounts),
+            realAssets: roundMoney(totals.realAssets),
+            liabilities: roundMoney(totals.liabilities),
+            netWorth: roundMoney(totals.netWorth),
+            ...(totals.missingFxRates.length ? { missingFxRates: totals.missingFxRates } : {}),
+            note: "Today's money in the household currency (foreign items converted with the FX rates). Account-level detail: get_household.",
           },
           outcome,
         };

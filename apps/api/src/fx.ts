@@ -34,3 +34,32 @@ export function baseConverter(finances: Pick<CurrentFinances, "fxRates">, base: 
   };
   return { convert, missing };
 }
+
+/**
+ * A household's current totals in its base currency: accounts, real assets and liabilities (debts plus loans on
+ * real assets, a loan being in its asset's currency), archived items left out. `missingFxRates` lists the
+ * currencies without a rate; their amounts are counted at 1, as `baseConverter` does.
+ */
+export function householdTotals(
+  finances: Pick<CurrentFinances, "fxRates" | "accounts" | "realAssets" | "debts">,
+  base: string,
+) {
+  const { convert, missing } = baseConverter(finances, base);
+  let accounts = 0;
+  for (const a of finances.accounts) if (!a.archived) accounts += convert(a.balance, a.currency);
+  let realAssets = 0;
+  let liabilities = 0;
+  for (const r of finances.realAssets) {
+    if (r.archived) continue;
+    realAssets += convert(r.currentValue, r.currency);
+    liabilities += convert(r.loan?.balance ?? 0, r.currency);
+  }
+  for (const d of finances.debts) if (!d.archived) liabilities += convert(d.balance, d.currency);
+  return {
+    accounts,
+    realAssets,
+    liabilities,
+    netWorth: accounts + realAssets - liabilities,
+    missingFxRates: [...missing],
+  };
+}

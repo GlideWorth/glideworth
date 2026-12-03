@@ -13,7 +13,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { allows, type Principal, type Scope } from "../auth.js";
 import { ApiError, describeError } from "../errors.js";
-import { householdTotals } from "../fx.js";
+import { fxRateTo, householdTotals } from "../fx.js";
 import { findUnsafeInput } from "../security.js";
 import {
   BalanceHistoryImportBody,
@@ -90,10 +90,12 @@ export const SERVER_INSTRUCTIONS = [
   "Glideworth is a personal financial planning engine (retirement / life-plan projections).",
   "UNITS: money is in MAJOR currency units of the household currency (1234.56). Rates are decimal fractions (0.07 = 7%/yr).",
   'Amounts have a basis: "real" = today\'s money, "nominal" = future money. Tool outputs default to REAL (today\'s money) unless they say otherwise.',
-  "START: get_plan_summary (one compact call: plan + outcome; planId defaults to the main plan, householdId to the only household). Use ids exactly as returned by list_* tools.",
+  "START: get_plan_summary (plan, net worth and outcome in one call; planId defaults to the main plan, householdId to the only household). Use ids exactly as returned by list_* tools.",
+  "HOUSEHOLD: get_household is every account, property and debt (foreign rows also in the base currency), totals with netWorth and the FX rates in one call; no need for list_accounts or list_fx_rates first.",
   'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve_max_spending; "retire N years earlier" -> preview_whatif early-retirement, create_branch_from_template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
-  "MORE ANALYSIS: strategy_matrix, income_by_tax_rate. MULTI-CURRENCY: list_fx_rates / set_fx_rate; to hold an item in another currency, a convertCurrency operation in preview_household_change converts all its amounts. CHECK-INS: what_changed_since_checkin, explain_result_change (why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
-  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year(s) / explain_difference, audit_plan, sensitivity, compare_plans, solve_* (max spending, earliest retirement, required savings / portfolio, safe withdrawal rate), optimise_plan (which flow levers best meet a goal), evaluate_guardrails / guyton_klinger, optimise_tax_strategy, plan_roth_conversions (US: a conversion amount per year with the reason).",
+  "MULTI-CURRENCY: rates and converted totals come with get_household; change a rate with set_fx_rate; move an item into another currency with a convertCurrency operation in preview_household_change (it converts every amount); sync many balances at once, each in its own currency, with update_account_balances.",
+  "CHECK-INS: what_changed_since_checkin, explain_result_change (why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
+  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year(s) / explain_difference, audit_plan, sensitivity, compare_plans, solve_* (max spending, earliest retirement, required savings / portfolio, safe withdrawal rate), optimise_plan (which flow levers best meet a goal), evaluate_guardrails / guyton_klinger, optimise_tax_strategy, strategy_matrix, income_by_tax_rate, plan_roth_conversions (US: a conversion amount per year with the reason).",
   "WHAT-IF: list_whatif_templates -> preview_whatif (nothing stored) -> create_branch_from_template; survivor_scenarios for couples.",
   "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_by_country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
   "DATA: export_table / export_report for tables and report data; preview_csv_import (dry run) before apply_csv_import; balance history per account (a spreadsheet of dates x accounts): preview_balance_history_import before apply_balance_history_import.",
@@ -353,15 +355,13 @@ export function createMcpServer(ctx: McpContext): McpServer {
   const planId = z
     .string()
     .optional()
-    .describe("Plan id from list_plans. Default: the main plan.") as unknown as z.ZodString;
+    .describe("Default: the main plan (list_plans).") as unknown as z.ZodString;
   /** A plan that must be named (comparisons): there is no sensible default. */
   const planRef = z.string().describe("Plan id from list_plans.");
   const householdId = z
     .string()
     .optional()
-    .describe(
-      "Household id from list_households. Default: the only household.",
-    ) as unknown as z.ZodString;
+    .describe("Default: the only household (list_households).") as unknown as z.ZodString;
 
   // Balance-history import: one input shape for the preview and the apply tool.
   const historyInput = {
@@ -443,14 +443,14 @@ export function createMcpServer(ctx: McpContext): McpServer {
   const detail = z
     .enum(["summary", "full"])
     .default("summary")
-    .describe("'summary' = compact (default); 'full' = everything (large).");
+    .describe("'full' = everything (large); default compact.");
   const waitSeconds = z
     .number()
     .min(0)
     .max(110)
     .default(30)
     .describe(
-      "Seconds to wait for the result. A longer calculation keeps running and returns a jobId; read the result with get_job. Calculations change nothing in the plan or household.",
+      "Seconds to wait; a longer run returns a jobId for get_job. Calculations change no plan or household data.",
     );
 
   /** Wait for a job, forwarding progress to the client when it asked for it. */
@@ -559,7 +559,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Get household",
         description:
-          "A household with its current finances: accounts, real assets, debts and totals (today's money). 'full' returns the raw documents.",
+          "Today's finances item by item in one call: accounts, property (with loans) and debts, foreign rows also converted to the base currency, totals with netWorth and the FX rates. Plan and outcome: get_plan_summary. detail='full' = raw documents.",
         input: { householdId, detail },
         hint: { readOnly: true },
       },
@@ -568,9 +568,28 @@ export function createMcpServer(ctx: McpContext): McpServer {
         if (detail === "full") return rec;
         const f = rec.finances;
         const base = rec.household.currency;
-        const foreign = (c: string | undefined) => (c && c !== base ? { currency: c } : {});
+        // A foreign-currency row names its currency and, when a rate exists, adds `<field>InBase` next to each
+        // amount (converted as `totals` converts it). Base-currency rows carry neither, to keep the payload small.
+        const foreign = (
+          c: string | undefined,
+          amounts: Record<string, number | undefined>,
+        ): Record<string, unknown> => {
+          if (!c || c === base) return {};
+          const r = fxRateTo(f.fxRates, c, base);
+          const out: Record<string, unknown> = { currency: c };
+          if (r !== null)
+            for (const [k, v] of Object.entries(amounts))
+              if (v) out[`${k}InBase`] = roundMoney(v * r);
+          return out;
+        };
         const totals = householdTotals(f, base);
         const accounts = f.accounts.filter((a) => !a.archived);
+        const realAssets = f.realAssets.filter((r) => !r.archived);
+        const debts = f.debts.filter((d) => !d.archived);
+        const fxRates = f.fxRates ?? [];
+        const hasForeign = [...accounts, ...realAssets, ...debts].some(
+          (i) => i.currency && i.currency !== base,
+        );
         return {
           id: rec.household.id,
           name: rec.household.name,
@@ -589,33 +608,41 @@ export function createMcpServer(ctx: McpContext): McpServer {
             type: a.type,
             owner: a.owner,
             balance: roundMoney(a.balance),
-            ...foreign(a.currency),
+            ...foreign(a.currency, { balance: a.balance }),
           })),
-          realAssets: f.realAssets
-            .filter((r) => !r.archived)
-            .map((r) => ({
-              id: r.id,
-              name: r.name,
-              type: r.type,
-              value: roundMoney(r.currentValue),
-              loan: r.loan ? roundMoney(r.loan.balance) : 0,
-              ...foreign(r.currency),
-            })),
-          debts: f.debts
-            .filter((d) => !d.archived)
-            .map((d) => ({
-              id: d.id,
-              name: d.name,
-              type: d.type,
-              balance: roundMoney(d.balance),
-              ...foreign(d.currency),
-            })),
+          realAssets: realAssets.map((r) => ({
+            id: r.id,
+            name: r.name,
+            type: r.type,
+            value: roundMoney(r.currentValue),
+            loan: r.loan ? roundMoney(r.loan.balance) : 0,
+            ...foreign(r.currency, { value: r.currentValue, loan: r.loan?.balance }),
+          })),
+          debts: debts.map((d) => ({
+            id: d.id,
+            name: d.name,
+            type: d.type,
+            balance: roundMoney(d.balance),
+            ...foreign(d.currency, { balance: d.balance }),
+          })),
           // Totals are in the household currency (foreign items converted with the FX rates).
           totals: {
             accounts: roundMoney(totals.accounts),
             realAssets: roundMoney(totals.realAssets),
             liabilities: roundMoney(totals.liabilities),
+            netWorth: roundMoney(totals.netWorth),
           },
+          // The stored pairs exactly as list_fx_rates returns them (1 `from` = rate `to`), drift only when set.
+          ...(hasForeign || fxRates.length
+            ? {
+                fxRates: fxRates.map(({ from, to, rate, annualDrift }) => ({
+                  from,
+                  to,
+                  rate,
+                  ...(annualDrift ? { annualDrift } : {}),
+                })),
+              }
+            : {}),
           ...(totals.missingFxRates.length ? { missingFxRates: totals.missingFxRates } : {}),
         };
       },
@@ -626,7 +653,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "List accounts",
         description:
-          "Accounts of a household: id, name, type, owner, balance. Use these ids in update_account_balances and plan edits.",
+          "Accounts only (id, name, type, owner, native balance), optionally with archived ones. get_household has these plus property, debts, totals and FX.",
         input: { householdId, includeArchived: z.boolean().default(false) },
         hint: { readOnly: true },
       },
@@ -671,7 +698,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Get plan",
         description:
-          "A plan. 'summary' (default) lists milestones, income, expenses and flows with ids, amounts (value basis/frequency or a share), date ranges (fixed dates resolved, with the number of months when both ends are fixed) and, for flows, priority order, target account or debt by name and id, and whether it is mandatory (always funded). 'full' is the complete plan JSON (very large).",
+          "A plan's inputs, no outcome (with outcome: get_plan_summary). 'summary' (default): milestones, income, expenses and flows with ids, amounts (value basis/frequency or a share), date ranges (fixed dates resolved, with months when both ends are fixed) and, for flows, priority, target account or debt and whether mandatory. 'full' = the complete JSON (very large).",
         input: { planId, detail },
         hint: { readOnly: true },
       },
@@ -709,7 +736,8 @@ export function createMcpServer(ctx: McpContext): McpServer {
       "diff_plans",
       {
         title: "Diff two plans",
-        description: "Human-readable differences between two plans (e.g. a branch and its parent).",
+        description:
+          "Input differences between two plans in words (e.g. a branch and its parent); no simulation. Outcomes side by side: compare_plans; outcome gap per edit: explain_difference.",
         input: { basePlanId: planRef, otherPlanId: planRef },
         hint: { readOnly: true },
       },
@@ -801,7 +829,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Export a projection table",
         description:
-          "A year-by-year projection table (year-by-year, cash-flow, taxes, account-balances) as compact rows, or as CSV text. Money in the requested basis (default real).",
+          "A projection table to export (year-by-year, cash-flow, taxes, account-balances) as rows or CSV, in a basis (default real). Chosen series for a reply: simulate_plan.",
         input: {
           planId,
           table: z
@@ -871,7 +899,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Plan summary for a partner",
         description:
-          "A one-page plain-words summary to explain the plan to a partner: when you can stop working, what the plan spends, how confident it is, what happens to the survivor if either partner dies, the biggest risks and what was assumed. Every number in its sentences is in `figures` with the engine result it came from: quote the sentences, do not add numbers of your own. The chance of success appears once a default run_monte_carlo has run for this plan version.",
+          "A one-page plain-words summary for a partner: when you can stop working, spending, confidence, the survivor if either dies, the biggest risks and assumptions. Every number in its sentences is in `figures` with its engine source: quote the sentences, add no numbers of your own. The chance of success appears once a default run_monte_carlo has run for this plan version.",
         input: { planId },
         hint: { readOnly: true },
       },
@@ -883,7 +911,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview a CSV import (dry run)",
         description:
-          "Parse CSV text (account balances, progress/net-worth history or transactions) and show what an import would do: detected columns, issues and a reconciliation of before/after balances. Writes nothing. Use apply_csv_import to apply.",
+          "Dry run of a CSV of account balances, net-worth history or transactions: detected columns, issues and a before/after reconciliation; writes nothing. Apply with apply_csv_import. A dates x accounts spreadsheet: preview_balance_history_import.",
         input: {
           householdId,
           kind: z.enum(["account-balances", "progress-snapshots", "transactions"]),
@@ -920,7 +948,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview a balance-history import (dry run)",
         description:
-          "Per-account balances over time from a spreadsheet (pasted cells, CSV or TSV) or from already-mapped rows. Reads the dates and numbers, matches columns to accounts/assets/loans/debts (parse.columns shows the match and its confidence), flags problem cells by reference, and returns what merge or replace would add, update and remove. Writes nothing. Show the user the counts and changes, then call apply_balance_history_import with the same arguments.",
+          "Dry run of past balances per account from a spreadsheet (pasted cells, CSV, TSV) or mapped rows: matches columns to accounts/assets/loans/debts (parse.columns, with confidence), flags problem cells by reference and returns what merge or replace would add, update and remove. Writes nothing. Show the user the changes, then apply_balance_history_import with the same arguments.",
         input: historyInput,
         hint: { readOnly: true },
       },
@@ -935,7 +963,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Plan summary with outcome",
         description:
-          "Best first call: the compact plan (ids, amounts, dates), the household's current finances (net worth, accounts, debts) and the deterministic outcome (success, end net worth, first shortfall year, milestones, warnings) with a 5-yearly net-worth table in today's money. For the chance of success call run_monte_carlo.",
+          "Best first call: the compact plan (ids, amounts, dates), net-worth totals and the deterministic outcome (success, end net worth, first shortfall, milestones, warnings, 5-yearly net worth) in today's money. Item balances and FX: get_household; chance of success: run_monte_carlo.",
         input: { planId, basis: z.enum(["real", "nominal"]).default("real") },
         hint: { readOnly: true },
       },
@@ -994,7 +1022,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Simulate plan",
         description:
-          "Deterministic projection of a stored plan, compact: per-year series in the requested basis. Choose years/series to keep it small. For chance of success use run_monte_carlo.",
+          "Per-year numbers of the deterministic projection: the series and years you choose, in a basis. Why it ends so: explain_projection; one year's flows: explain_year; chance of success: run_monte_carlo.",
         input: {
           planId,
           basis: z.enum(["real", "nominal"]).default("real").describe("'real' = today's money"),
@@ -1050,7 +1078,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Run Monte Carlo",
         description:
-          "Chance of success. Returns a one-sentence headline, the success rate, outcome category counts, a thinned p10/p50/p90 net-worth fan, and (when some trials fail) failureAnalysis: the years first shortfalls land in, sequence-of-returns risk and failures before/after retirement. Fixed default seed: reproducible and comparable across plans; pass seed to vary.",
+          "Chance of success: a headline, the success rate, outcome counts, a p10/p50/p90 net-worth fan and, when trials fail, failureAnalysis (when first shortfalls land, sequence-of-returns risk, failures before/after retirement). Fixed default seed, so results compare across plans; pass seed to vary. Real market history instead: run_historical_backtest.",
         input: {
           planId,
           trials: z
@@ -1113,7 +1141,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Compare plans",
         description:
-          "Outcomes of 2-6 plans side by side (the first is the baseline) with what differs and, optionally, why the outcome differs.",
+          "Outcomes of 2-6 plans side by side (first = baseline), with what differs and optionally why. Inputs only: diff_plans; gap sized per edit: explain_difference.",
         input: { planIds: z.array(z.string()).min(2).max(6), explain: z.boolean().default(false) },
         hint: { readOnly: true },
       },
@@ -1147,7 +1175,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Explain projection",
         description:
-          "Why the plan ended up where it did: findings from the engine trace and ledger (shortfalls, withdrawal sources, tax drivers). Optional question focuses it.",
+          "Why the plan ends where it does, as findings (shortfalls, withdrawal sources, tax drivers); a question focuses it. Per-year numbers: simulate_plan; one year in detail: explain_year.",
         input: { planId, question: z.string().max(500).optional(), detail },
         hint: { readOnly: true },
       },
@@ -1338,7 +1366,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Evaluate spending guardrails",
         description:
-          "Risk-based guardrails: what the guardrail rules give for this year's spending (hold / cut / raise) and why, from the plan's riskGuardrails.",
+          "Chance-of-success guardrails: this year's spending action (hold / cut / raise) and why, from the plan's riskGuardrails. Money-terms rules: guyton_klinger.",
         input: {
           planId,
           trials: z
@@ -1369,7 +1397,8 @@ export function createMcpServer(ctx: McpContext): McpServer {
       "tax_breakdown",
       {
         title: "Tax breakdown",
-        description: "Taxes per year by jurisdiction and kind, with effective and marginal rates.",
+        description:
+          "Taxes per year by jurisdiction and kind, with effective and marginal rates. By source/residence country: tax_by_country; income per rate band: income_by_tax_rate.",
         input: {
           planId,
           fromYear: z.number().int().optional(),
@@ -1399,7 +1428,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Tax by country and basis",
         description:
-          "Plans with accounts, property or income in another country: lifetime and per-year tax per country and basis (residence = the household's country, source = charged by another country as a non-resident, citizenship = US citizens abroad, relief = credit for tax paid elsewhere (negative)). Plans with nothing abroad show one residence row. Includes the simplifications that apply.",
+          "Tax per country and basis, lifetime and per year, for plans with items abroad (residence = the household's country, source = another country's non-resident tax, citizenship = US citizens abroad, relief = credit for foreign tax, negative); otherwise one residence row. With the simplifications that apply. One item's rules: explain_item_taxation.",
         input: {
           planId,
           basis: z.enum(["real", "nominal"]).default("real"),
@@ -1430,7 +1459,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "How is this item taxed, and why",
         description:
-          "For one account, real asset, debt or income: its country, the country the household lives in, and per income category whether the source country taxes it (non-resident rule), the treaty article, whether the household's country taxes it and the relief (credit / exemption). Warnings flag unknown treaty pairs and unrecognised foreign wrappers. Ids from get_household / get_plan.",
+          "How one account, real asset, debt or income is taxed across borders: its country and the home country, and per income category whether the source country taxes it (non-resident rule), the treaty article, whether home taxes it and the relief (credit / exemption). Warnings flag unknown treaties and unrecognised foreign wrappers. Ids from get_household / get_plan.",
         input: {
           planId,
           itemId: z.string().describe("Account, real asset, debt or income id."),
@@ -1452,7 +1481,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview changes (what-if)",
         description:
-          "Apply RFC 6902 ops IN MEMORY and return what would change plus before/after outcomes. Stores nothing. Use before propose_change_set. Address list items by id: /expenses/[id=rent]/amount/value.",
+          "What-if for plan edits you write: RFC 6902 ops applied in memory, with the changes and before/after outcomes; stores nothing. Then propose_change_set. Ready-made scenarios: preview_whatif; household items: preview_household_change.",
         input: {
           planId,
           ops: z
@@ -1495,7 +1524,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Explain one year",
         description:
-          "Where the money went in a single year: income, outflows, saving, withdrawals (by account), investment return and the net-worth change, as a short narrative plus top line items.",
+          "One year in detail: income, outflows, saving, withdrawals by account, return and net-worth change, as a narrative plus top items. Several years: explain_years.",
         input: {
           planId,
           year: z.number().int().describe("Calendar year, e.g. 2041."),
@@ -1520,7 +1549,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Explain a range of years",
         description:
-          'Narratives for several years (every Nth), compact. Good for "walk me through retirement".',
+          'Short narratives for every Nth year ("walk me through retirement"). One year in full: explain_year.',
         input: {
           planId,
           fromYear: z.number().int().optional(),
@@ -1546,7 +1575,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Explain a difference between two plans",
         description:
-          "Why do two plans end differently? What changed, a plain-language explanation and (attribute=true) how much of the outcome difference each individual edit explains. metric=successRate runs Monte Carlo.",
+          "Why two plans end differently: what changed, in plain words, and (attribute=true) how much of the gap each edit explains. metric=successRate runs Monte Carlo. More than two plans: compare_plans.",
         input: {
           basePlanId: planRef,
           otherPlanId: planRef,
@@ -1662,7 +1691,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Plan Roth conversions",
         description:
-          "US plans: propose a Roth conversion amount for each year and person. Each amount fills the room left under a ceiling after all the year's other income (wages, pensions, taxable Social Security, interest, dividends, gains, RMDs): the top of a federal bracket, optionally an IRMAA tier (from age 63), and the ACA premium tax credit limit in marketplace years. Each year says what bound it, the room left and the tax on the conversion. Compares with no conversions (and the plan's current conversions) on lifetime tax, after-tax wealth at the end and success, and says plainly when no conversions is better. Omit `targets` to let it choose the bracket per block of years. A job; changes nothing in the plan: to apply, pass `patch` to propose_change_set and show the user. Estimates, not advice.",
+          "US plans: a Roth conversion amount per year and person, each filling the room under a ceiling after the year's other income (wages, pensions, taxable Social Security, interest, dividends, gains, RMDs): a federal bracket top, optionally an IRMAA tier (from age 63) and the ACA premium-tax-credit limit in marketplace years. Each year says what bound it, the room left and its tax. Compared with no conversions (and the plan's current ones) on lifetime tax, after-tax end wealth and success; says plainly when none is better. Omit `targets` to let it choose the bracket per block of years. A job; changes nothing: to apply, pass `patch` to propose_change_set and show the user. Estimates, not advice.",
         input: {
           planId,
           targets: z
@@ -1716,7 +1745,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Optimise plan levers",
         description:
-          "Search the flow levers you list for the setting that best meets a goal while the deterministic projection never runs short. It only models what-ifs in the plan's projection: nothing is paid, moved or invested, and no account is touched. Goals: earliest-retirement (earliest retirement month), earliest-fi (earliest month the financial-independence milestone, or the milestone you name, is reached) or max-end-net-worth (today's money). Levers per flow: toggle (try the flow switched on and off), scale (multiply its amount or share by factors between min and max), redirect (model a debt paydown as a contribution to accountId with the same amount and dates instead, or a contribution as a paydown of targetId: 'overpay the mortgage or invest?'). Small spaces are searched exhaustively, larger ones one lever at a time (coordinate descent), up to maxEvaluations engine runs. A heuristic search over the given levers only, deterministic projections only (no Monte Carlo); not a global optimiser. Returns the best candidate with its RFC 6902 ops (for preview_changes or propose_change_set), the baseline, alternatives as a table and, for earliest-retirement, milestoneOps that also move the retirement milestone. A job; changes nothing in the plan. Estimates, not advice.",
+          "Which settings of the flows you list best meet a goal while the deterministic projection never runs short (one spending or savings figure: solve_*). It only models what-ifs in the plan's projection: nothing is paid, moved or invested, and no account is touched. Goals: earliest-retirement, earliest-fi (the FI milestone or one you name) or max-end-net-worth (today's money). Levers per flow: toggle (on and off), scale (amount or share times factors between min and max), redirect (a debt paydown modelled as a contribution to accountId, or a contribution as a paydown of targetId: 'overpay the mortgage or invest?'). Small spaces are searched exhaustively, larger ones one lever at a time, up to maxEvaluations runs; deterministic only (no Monte Carlo), not a global optimiser. Returns the best candidate's RFC 6902 ops (for preview_changes or propose_change_set), the baseline, alternatives and, for earliest-retirement, milestoneOps that also move the retirement milestone. A job; changes nothing in the plan. Estimates, not advice.",
         input: {
           planId,
           goal: z.enum(["earliest-retirement", "earliest-fi", "max-end-net-worth"]),
@@ -1854,7 +1883,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview a what-if template",
         description:
-          "Instantiate a template for a plan and show what it would do: the ops, readable changes and before/after outcome. Stores nothing. Follow with create_branch_from_template (or propose_change_set with the ops).",
+          "What-if from a template (list_whatif_templates): its ops, readable changes and before/after outcome; stores nothing. Then create_branch_from_template, or propose_change_set with the ops. Your own edits: preview_changes.",
         input: {
           planId,
           templateId: z.string().describe("From list_whatif_templates, e.g. market-crash."),
@@ -1998,7 +2027,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Propose change set",
         description:
-          "Propose edits to a plan WITHOUT applying them. Returns a readable diff and before/after outcomes. Nothing changes until apply_change_set. Ops are authored against the plan version you read (stale = conflict).",
+          "Propose edits to the plan itself WITHOUT applying them: a readable diff and before/after outcomes; nothing changes until apply_change_set. Ops are against the version you read (stale = conflict). A separate scenario instead: create_branch.",
         input: {
           planId,
           ops: opsShape,
@@ -2134,7 +2163,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Update account balances",
         description:
-          "Set current balances for many accounts, real-asset values, mortgage/loan balances and debts at once (all-or-nothing: an unknown id changes nothing). A mortgage is the loan of a real asset: pass realAssets[].loanBalance, or the asset id in debts. Also records a progress snapshot unless recordSnapshot=false. Does not touch any plan.",
+          "Today's balances for many items in one call, each in its own currency: accounts, real-asset values, mortgage/loan balances and debts (all or nothing: an unknown id changes nothing). A mortgage is its real asset's loan: realAssets[].loanBalance, or the asset id in debts. Records a progress snapshot unless recordSnapshot=false. Touches no plan. Past balances: preview_balance_history_import.",
         input: {
           householdId,
           accounts: z
@@ -2204,7 +2233,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Create plan branch",
         description:
-          "Create a branch of a plan (a what-if scenario that follows its parent). Optionally with initial ops. Branches are safe: the parent is untouched. Then simulate/compare the branch.",
+          "Store a what-if as a branch: a new plan that follows its parent (untouched), optionally with initial ops; then simulate or compare it. To change the plan itself: propose_change_set.",
         input: {
           planId,
           name: z.string().min(1).max(120),
@@ -2495,7 +2524,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview household change",
         description:
-          "Check and describe household edits without storing anything: add, update or remove accounts, real assets (a property with its mortgage), debts, people and dependents, convert an account, real asset or debt into another currency (convertCurrency), or change the household's name, location or locale. Returns each change in words, warnings to review (an update of an item's currency that leaves its other amounts unconverted), the household version to pass to apply_household_change and, when the household has a main plan, its outcome before and after. Removing something a plan still uses is refused with the plans and items that use it. The household currency cannot be changed here.",
+          "Dry run of household edits (plan edits: preview_changes): add, update or remove accounts, real assets (a property with its mortgage), debts, people and dependents; convertCurrency moves an account, asset or debt into another currency; or change the name, location or locale. Returns each change in words, warnings (e.g. a currency relabel that leaves amounts unconverted), the householdVersion for apply_household_change and the main plan's outcome before and after. Removing something a plan uses is refused, naming the users. The household currency cannot change here. Many balances: update_account_balances.",
         input: { householdId, operations: householdOps },
         hint: { readOnly: true },
       },
@@ -2542,7 +2571,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Apply household change",
         description:
-          "Store household edits: the same operations as preview_household_change, which checks and describes them without storing anything. All or nothing, in one write; fails with VERSION_CONFLICT if the household changed since householdVersion. Accounts, assets and debts that plans use cannot be removed (archive them instead). Balance changes also update today's automatic progress snapshot when those are on.",
+          "Store the household edits you previewed with preview_household_change (same operations). All or nothing; VERSION_CONFLICT if the household changed since householdVersion. Items plans use cannot be removed (archive them). Balance changes also update today's automatic progress snapshot when those are on.",
         input: {
           householdId,
           operations: householdOps,
@@ -2579,7 +2608,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "List FX rates",
         description:
-          "Exchange rates a household uses for foreign-currency accounts, assets and debts (foreign -> base currency, as of the finances date, with optional annual drift). Each foreign currency needs a pair in either direction.",
+          "The stored FX pairs with drift, as set_fx_rate writes them (1 `from` = rate `to`, as of the finances date); each foreign currency needs a pair in either direction. get_household includes them with converted totals.",
         input: { householdId },
         hint: { readOnly: true },
       },
@@ -2688,7 +2717,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Plan health history",
         description:
-          "The time series of check-ins for a plan (newest first): chance of success, financial-independence year, net worth versus what the plan projected, milestones and assumption findings. Check-ins run on a schedule (see get_checkin_schedule) or via run_checkin.",
+          "A plan's check-in history, newest first: chance of success, FI year, net worth versus plan, milestones and findings. Check-ins run on a schedule (get_checkin_schedule) or via run_checkin.",
         input: { planId, limit: z.number().int().min(1).max(200).default(20) },
         hint: { readOnly: true },
       },
@@ -2746,7 +2775,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "What changed since my last check-in",
         description:
-          "Compare the plan and household as they are now with the last check-in: material changes (success rate, milestones, new findings, net worth versus plan), the edits made since and by whom, and notifications. Read-only: the chance of success is the stored one, and nothing is saved. To take a new check-in, use run_checkin (needs write access).",
+          "What changed since the last check-in: material changes (success rate, milestones, findings, net worth versus plan), the edits since and by whom, and notifications. Read-only: the stored chance of success, nothing saved; run_checkin takes a new one. Why results moved, by cause: explain_result_change.",
         input: {
           planId,
           since: z
@@ -2767,9 +2796,9 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Why did my results change?",
         description:
-          "How far the headline results moved since a check-in (chance of success, financial-independence year, end-of-plan net worth in today's money), split into causes: Glideworth's side (engine, tax tables, market history), the passage of time, updated balances versus what the plan expected, household details, and plan edits (each edit named and sized). " +
-          "Causes are applied one at a time in the fixed order given in `order`; the parts add up to the total, with any remainder as `unexplained`. from defaults to the latest check-in, to to now. Older check-ins give the total only (available=false). " +
-          "Read-only: recomputes in memory (runs Monte Carlo, seconds) and saves nothing. Estimates, not advice.",
+          "Why the headline results moved since a check-in (chance of success, FI year, end net worth in today's money), split by cause: Glideworth's side (engine, tax tables, market history), time passing, balances versus what the plan expected, household details and plan edits (each named and sized). " +
+          "Causes apply one at a time in `order`; the parts add up to the total, any remainder `unexplained`. from defaults to the latest check-in, to to now; older check-ins give the total only (available=false). " +
+          "Read-only: recomputes in memory (Monte Carlo, seconds), saves nothing. Estimates, not advice.",
         input: {
           planId,
           from: z

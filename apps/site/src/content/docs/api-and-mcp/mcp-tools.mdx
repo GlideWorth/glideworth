@@ -22,7 +22,7 @@ names the candidates.
 | Tool | What it does |
 | --- | --- |
 | `list_households` | Households: id, people, currency, location. |
-| `get_household` | Accounts, real assets, debts and totals (`detail: full` gives the raw documents). |
+| `get_household` | Accounts, real assets, debts, totals with net worth and, for a multi-currency household, the FX rates and each foreign item in the household currency (`detail: full` gives the raw documents). |
 | `list_accounts` | Account id, name, type, owner and balance. |
 | `list_plans` | Plans: id, name, version, whether main, status, parent if a branch, in your display order. |
 | `get_plan` | Compact plan (milestones, income, expenses, flows with ids) or `detail: full`. Each flow shows its amount (`40000 real/yearly`, `50% of remaining surplus`, `max`), its dates with fixed dates resolved and the number of months, the account or debt it goes to by name and id, its priority and whether it is mandatory. |
@@ -30,7 +30,7 @@ names the candidates.
 | `diff_plans` | Readable differences between two plans. |
 | `list_progress_snapshots` | Recorded actuals over time. |
 | `list_change_sets`, `get_change_set` | Proposals and their previews. |
-| `list_fx_rates` | Exchange-rate pairs the household uses. |
+| `list_fx_rates` | Exchange-rate pairs the household uses, with drift. |
 
 ### Exports
 

@@ -36,7 +36,10 @@ without a rate is listed in `missingFxRates`) and the deterministic outcome (`su
 `depletionYear`, `endNetWorthReal`, `retirementYear`, milestone dates and a five-yearly table). `planId`
 defaults to the main plan and `householdId` to the only household.
 
-- Copy ids exactly as tools return them (`list_households`, `list_plans`, `list_accounts`, `get_plan`).
+- Copy ids exactly as tools return them (`list_households`, `list_plans`, `get_household`, `list_accounts`, `get_plan`).
+- For item-level finances call `get_household`: every account, property and debt, foreign ones also in the
+  household currency (`balanceInBase`, `valueInBase`, `loanInBase`), `totals` with `netWorth` and the `fxRates`.
+  You do not need `list_accounts` or `list_fx_rates` first.
 - `planId is required here` with "0 plans exist" means the household has no plan yet. Ask the user to create
   one in the web app (or import one there) before you analyse anything. With several households or main plans,
   call `list_households` or `list_plans` and pass the id.
@@ -58,7 +61,7 @@ Report money in today's money unless the user asks otherwise, and say so.
 
 | The user asks                                                                   | Call                                                                                                                                                  |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Summarise my finances and plan"                                                | `get_plan_summary`; `get_household` for account detail                                                                                                |
+| "Summarise my finances and plan"                                                | `get_plan_summary`; `get_household` for every account, property and debt                                                                              |
 | "What is my chance of success? Why does it fail?"                               | `run_monte_carlo` (read `headline` and `failureAnalysis`), then `explain_year` on the first failing year                                              |
 | "How much can I spend?"                                                         | `solve_max_spending` with a `targetSuccessRate` such as `0.9`                                                                                         |
 | "When can I retire?"                                                            | `solve_retirement_date`                                                                                                                               |
@@ -77,12 +80,12 @@ Report money in today's money unless the user asks otherwise, and say so.
 | "What changed since my last check-in?"                                          | `what_changed_since_checkin`, `get_plan_health_history`, `list_notifications`                                                                         |
 | "Why did my chance of success change?"                                          | `explain_result_change` (splits the movement by cause; read-only)                                                                                     |
 | "Give me the year-by-year table"                                                | `export_table`; report data with `export_report`                                                                                                      |
-| "Update my balances"                                                            | `list_accounts`, then `update_account_balances` (a write tool)                                                                                        |
+| "Update my balances"                                                            | `get_household` for ids, then `update_account_balances` with all of them at once (a write tool)                                                       |
 | "I opened an ISA / sold the car / my rate changed"                              | `preview_household_change`, then `apply_household_change` with its `householdVersion` (a write tool)                                                  |
 | "Overpay the mortgage or invest? Which savings changes let me retire earliest?" | `optimise_plan` with the flows as levers (`toggle`, `scale`, `redirect`), then `preview_changes` with `best.ops`                                      |
 | "Copy, rename, archive this plan; make it the main one"                         | `duplicate_plan`, `rename_plan`, `set_plan_archived`, `set_main_plan` (write tools)                                                                   |
 | "Import this CSV or spreadsheet"                                                | `preview_csv_import`, then `apply_csv_import`; balance history per account with `preview_balance_history_import`, then `apply_balance_history_import` |
-| "Which exchange rates does the plan use?"                                       | `list_fx_rates`; change one with `set_fx_rate` (a write tool)                                                                                         |
+| "Which exchange rates does the plan use?"                                       | `get_household` (`fxRates`, each foreign row in the household currency, `totals.netWorth`); `set_fx_rate` changes one (a write tool)                  |
 | "Share my results with my partner"                                              | `create_share_link` (a write tool): an expiring, read-only link                                                                                       |
 
 The deterministic projection itself is `simulate_plan`. Monte Carlo uses a fixed default seed, so repeated

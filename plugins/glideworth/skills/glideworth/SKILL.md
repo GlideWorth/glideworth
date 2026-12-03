@@ -130,8 +130,12 @@ with the main plan before and after; after the user agrees, `apply_household_cha
 and the `householdVersion` the preview returned. Household operations are not RFC 6902: each is
 `{"action": "add" | "update" | "remove", "kind": "account", ...}`, and `update` takes a merge patch of the
 fields to change, such as `{"behaviour": {"growth": {"kind": "fixed", "rate": 0.045}}}` for a fixed 4.5% a
-year on a savings account. Something a plan still uses cannot be removed: archive it (`update` with
-`{"archived": true}`) or change the plan first.
+year on a savings account. To move an account, property or debt into another currency, use
+`{"action": "convertCurrency", "kind": "account", "id": "<id>", "to": "AED"}`: it converts every amount held in
+the item's currency at the household's FX rates (`set_fx_rate` first). An `update` of `currency` alone relabels
+the item and leaves its amounts as they were; the result's `warnings` names them, and any plan settings to review.
+Something a plan still uses cannot be removed: archive it (`update` with `{"archived": true}`) or change the plan
+first.
 
 `optimise_plan` only searches the levers you give it, with the deterministic projection (no Monte Carlo):
 say so when you report its answer, and check the chance of success of the result with `run_monte_carlo` on a

@@ -582,7 +582,8 @@ export class HouseholdsService {
 
   /**
    * A list of household edits (add / update / remove accounts, real assets, debts, people, dependents;
-   * household name, location, locale), all or nothing. `dryRun` checks and describes them without storing
+   * convert an account, real asset or debt into another currency; household name, location, locale), all or
+   * nothing. `dryRun` checks and describes them without storing
    * anything; otherwise they are saved in one write through `replaceCurrent` (the same checks and daily
    * progress snapshot as the web app's save). A removal that plans still depend on is refused, naming them.
    */
@@ -610,6 +611,7 @@ export class HouseholdsService {
       household: out.record.household,
       finances: out.record.finances,
       changes: next.changes,
+      warnings: next.warnings,
       version: out.record.version,
       applied: true,
       snapshot: out.snapshot,

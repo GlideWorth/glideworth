@@ -63,6 +63,7 @@ async function schemaText(tool: string): Promise<string> {
 /** The example as it is written in the schema (compact JSON), so the test fails if the text drifts. */
 const shown = (text: string, example: unknown) => expect(text).toContain(JSON.stringify(example));
 
+const CONVERT_CURRENCY = { action: "convertCurrency", kind: "account", id: "acc-cash", to: "EUR" };
 const ONE_TIME_INCOME = {
   op: "add",
   path: "/income/-",
@@ -157,6 +158,7 @@ describe("household change examples in the tool schemas", () => {
       shown(text, [
         { action: "update", kind: "account", id: "acc-cash", changes: { balance: 30000 } },
       ]);
+      shown(text, CONVERT_CURRENCY);
       expect(text).toContain("Rates are fractions (0.045 = 4.5%)");
       expect(text).toContain("Not RFC 6902");
     },
@@ -212,6 +214,33 @@ describe("household change examples in the tool schemas", () => {
     });
     expect(back.isError).toBeUndefined();
     expect(back.changes[0]).toMatch(/behaviour\.growth\.kind: fixed -> inherit/);
+  });
+
+  it("the convertCurrency example previews and applies as written once the rate is set", async () => {
+    await connect();
+    const missing = await call("preview_household_change", {
+      householdId: "hh-sample",
+      operations: [CONVERT_CURRENCY],
+    });
+    expect(missing.error.message).toContain("Call set_fx_rate first for EUR and USD");
+    await call("set_fx_rate", { householdId: "hh-sample", from: "EUR", to: "USD", rate: 1.25 });
+    const balance = h.services.households
+      .get("hh-sample")
+      .finances.accounts.find((a) => a.id === "acc-cash")!.balance;
+    const preview = await call("preview_household_change", {
+      householdId: "hh-sample",
+      operations: [CONVERT_CURRENCY],
+    });
+    expect(preview.changes[0]).toContain("from USD to EUR at 0.8 EUR per USD");
+    const applied = await call("apply_household_change", {
+      householdId: "hh-sample",
+      operations: [CONVERT_CURRENCY],
+      householdVersion: preview.householdVersion,
+    });
+    expect(applied.applied).toBe(true);
+    expect(
+      h.services.households.get("hh-sample").finances.accounts.find((a) => a.id === "acc-cash"),
+    ).toMatchObject({ currency: "EUR", balance: Math.round(balance * 80) / 100 });
   });
 });
 
@@ -294,7 +323,7 @@ describe("validation errors name the field and the format it expects", () => {
     });
     expect(out.isError).toBe(true);
     expect(out.text).toContain(
-      'expected "action" to be add, update, remove or updateHousehold, e.g. {"action":"update","kind":"account","id":"acc-cash","changes":{"balance":30000}} at operations[0].action',
+      'expected "action" to be add, update, remove, convertCurrency or updateHousehold, e.g. {"action":"update","kind":"account","id":"acc-cash","changes":{"balance":30000}} at operations[0].action',
     );
   });
 

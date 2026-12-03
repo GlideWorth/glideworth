@@ -679,10 +679,12 @@ export function householdRoutes({ app, svc }: RouteCtx) {
       operationId: "applyHouseholdChanges",
       tags: ["Households"],
       summary:
-        "Add, update or remove accounts, real assets, debts, people and dependents, or change the household's name, location or locale, in one atomic write (dryRun previews)",
+        "Add, update or remove accounts, real assets, debts, people and dependents, convert an item into another currency, or change the household's name, location or locale, in one atomic write (dryRun previews)",
       description:
         "Operations apply in order, all or nothing. `update` takes a JSON merge patch of the item. With `dryRun: true` nothing is stored and the response describes each change. " +
-        "Removing an item a plan still uses is `409 IN_USE` naming the plans and items (archive it with `update` `{archived: true}` instead). The currency cannot be changed here. " +
+        "Removing an item a plan still uses is `409 IN_USE` naming the plans and items (archive it with `update` `{archived: true}` instead). " +
+        "`convertCurrency` (`kind` account, realAsset or debt, `id`, `to`, optional `rate` in `to` per 1 unit of the item's currency) sets the item's currency and converts every amount held in it (balance, cost basis, value, purchase price, loan, payments, costs, rent) at the household's FX rates, rounded to 2 decimals; a missing rate is `400 VALIDATION`. " +
+        "An `update` that changes an item's `currency` without setting its other amounts returns a `warnings` entry naming them. The household's own currency cannot be changed here. " +
         "Pass the household version you read in `If-Match`.",
       request: {
         params: IdParam,
@@ -701,6 +703,11 @@ export function householdRoutes({ app, svc }: RouteCtx) {
               .int()
               .describe("Household version after the write (the current one for a dry run)."),
             changes: z.array(z.string()).describe("Each change in words."),
+            warnings: z
+              .array(z.string())
+              .describe(
+                "What to review that the operations left unchanged: amounts left in an item's old currency, plan settings read in its currency.",
+              ),
             snapshot: ProgressSnapshot.nullable(),
           }),
           "Applied or previewed",
@@ -721,6 +728,7 @@ export function householdRoutes({ app, svc }: RouteCtx) {
           applied: out.applied,
           version: out.version,
           changes: out.changes,
+          warnings: out.warnings,
           snapshot: out.snapshot,
         },
         200,

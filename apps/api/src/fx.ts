@@ -63,3 +63,23 @@ export function householdTotals(
     missingFxRates: [...missing],
   };
 }
+
+/**
+ * Units of `to` per 1 unit of `from`: a stored pair between the two (either direction) or, failing that, through
+ * the base currency when both have a rate to it. Null when no such route exists; never a fallback of 1.
+ */
+export function fxRateBetween(
+  rates: readonly FxRate[] | undefined,
+  from: string,
+  to: string,
+  base: string,
+): number | null {
+  if (from === to) return 1;
+  const direct = rates?.find((r) => r.from === from && r.to === to);
+  if (direct) return direct.rate;
+  const inverse = rates?.find((r) => r.from === to && r.to === from);
+  if (inverse) return 1 / inverse.rate;
+  const a = fxRateTo(rates, from, base);
+  const b = fxRateTo(rates, to, base);
+  return a === null || b === null ? null : a / b;
+}

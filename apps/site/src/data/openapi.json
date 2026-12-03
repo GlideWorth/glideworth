@@ -11599,6 +11599,42 @@
           "action": {
            "type": "string",
            "enum": [
+            "convertCurrency"
+           ]
+          },
+          "kind": {
+           "type": "string",
+           "enum": [
+            "account",
+            "realAsset",
+            "debt"
+           ]
+          },
+          "id": {
+           "type": "string",
+           "minLength": 1
+          },
+          "to": {
+           "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "rate": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          }
+         },
+         "required": [
+          "action",
+          "kind",
+          "id",
+          "to"
+         ]
+        },
+        {
+         "type": "object",
+         "properties": {
+          "action": {
+           "type": "string",
+           "enum": [
             "updateHousehold"
            ]
           },
@@ -32621,8 +32657,8 @@
     "tags": [
      "Households"
     ],
-    "summary": "Add, update or remove accounts, real assets, debts, people and dependents, or change the household's name, location or locale, in one atomic write (dryRun previews)",
-    "description": "Operations apply in order, all or nothing. `update` takes a JSON merge patch of the item. With `dryRun: true` nothing is stored and the response describes each change. Removing an item a plan still uses is `409 IN_USE` naming the plans and items (archive it with `update` `{archived: true}` instead). The currency cannot be changed here. Pass the household version you read in `If-Match`.\n\nScope: `write` (role owner or editor).",
+    "summary": "Add, update or remove accounts, real assets, debts, people and dependents, convert an item into another currency, or change the household's name, location or locale, in one atomic write (dryRun previews)",
+    "description": "Operations apply in order, all or nothing. `update` takes a JSON merge patch of the item. With `dryRun: true` nothing is stored and the response describes each change. Removing an item a plan still uses is `409 IN_USE` naming the plans and items (archive it with `update` `{archived: true}` instead). `convertCurrency` (`kind` account, realAsset or debt, `id`, `to`, optional `rate` in `to` per 1 unit of the item's currency) sets the item's currency and converts every amount held in it (balance, cost basis, value, purchase price, loan, payments, costs, rent) at the household's FX rates, rounded to 2 decimals; a missing rate is `400 VALIDATION`. An `update` that changes an item's `currency` without setting its other amounts returns a `warnings` entry naming them. The household's own currency cannot be changed here. Pass the household version you read in `If-Match`.\n\nScope: `write` (role owner or editor).",
     "security": [
      {
       "bearer": []
@@ -32694,6 +32730,13 @@
            },
            "description": "Each change in words."
           },
+          "warnings": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "What to review that the operations left unchanged: amounts left in an item's old currency, plan settings read in its currency."
+          },
           "snapshot": {
            "allOf": [
             {
@@ -32712,6 +32755,7 @@
           "applied",
           "version",
           "changes",
+          "warnings",
           "snapshot"
          ]
         }

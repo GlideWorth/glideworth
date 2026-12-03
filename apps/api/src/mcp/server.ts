@@ -92,7 +92,7 @@ export const SERVER_INSTRUCTIONS = [
   'Amounts have a basis: "real" = today\'s money, "nominal" = future money. Tool outputs default to REAL (today\'s money) unless they say otherwise.',
   "START: get_plan_summary (one compact call: plan + outcome; planId defaults to the main plan, householdId to the only household). Use ids exactly as returned by list_* tools.",
   'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve_max_spending; "retire N years earlier" -> preview_whatif early-retirement, create_branch_from_template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
-  "MORE ANALYSIS: strategy_matrix, income_by_tax_rate. MULTI-CURRENCY: list_fx_rates / set_fx_rate. CHECK-INS: what_changed_since_checkin, explain_result_change (why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
+  "MORE ANALYSIS: strategy_matrix, income_by_tax_rate. MULTI-CURRENCY: list_fx_rates / set_fx_rate; to hold an item in another currency, a convertCurrency operation in preview_household_change converts all its amounts. CHECK-INS: what_changed_since_checkin, explain_result_change (why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
   "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year(s) / explain_difference, audit_plan, sensitivity, compare_plans, solve_* (max spending, earliest retirement, required savings / portfolio, safe withdrawal rate), optimise_plan (which flow levers best meet a goal), evaluate_guardrails / guyton_klinger, optimise_tax_strategy, plan_roth_conversions (US: a conversion amount per year with the reason).",
   "WHAT-IF: list_whatif_templates -> preview_whatif (nothing stored) -> create_branch_from_template; survivor_scenarios for couples.",
   "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_by_country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
@@ -2443,6 +2443,23 @@ export function createMcpServer(ctx: McpContext): McpServer {
                 ),
             }),
             z.object({ action: z.literal("remove"), kind: itemKind, id: z.string() }),
+            z
+              .object({
+                action: z.literal("convertCurrency"),
+                kind: z.enum(["account", "realAsset", "debt"]),
+                id: z.string(),
+                to: z.string().describe("ISO 4217 code, e.g. AED."),
+                rate: z
+                  .number()
+                  .positive()
+                  .optional()
+                  .describe(
+                    "Units of `to` per 1 unit of the item's current currency. Default: the household's FX rates (set_fx_rate).",
+                  ),
+              })
+              .describe(
+                'Hold an item in another currency: sets its currency and converts every amount in it (balance, cost basis, value, purchase price, loan, payments, costs, rent) at the FX rate, to 2 decimals. Use this, not an update of "currency", when the amounts were in the old currency: {"action":"convertCurrency","kind":"account","id":"acc-cash","to":"EUR"}.',
+              ),
             z.object({
               action: z.literal("updateHousehold"),
               changes: z
@@ -2459,7 +2476,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
                 })
                 .strict()
                 .describe(
-                  "Household name, location (tax residence) or locale. The currency cannot be changed here.",
+                  "Household name, location (tax residence) or locale. The household currency cannot be changed here.",
                 ),
             }),
           ],
@@ -2478,7 +2495,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview household change",
         description:
-          "Check and describe household edits without storing anything: add, update or remove accounts, real assets (a property with its mortgage), debts, people and dependents, or change the household's name, location or locale. Returns each change in words, the household version to pass to apply_household_change and, when the household has a main plan, its outcome before and after. Removing something a plan still uses is refused with the plans and items that use it. Currency cannot be changed here.",
+          "Check and describe household edits without storing anything: add, update or remove accounts, real assets (a property with its mortgage), debts, people and dependents, convert an account, real asset or debt into another currency (convertCurrency), or change the household's name, location or locale. Returns each change in words, warnings to review (an update of an item's currency that leaves its other amounts unconverted), the household version to pass to apply_household_change and, when the household has a main plan, its outcome before and after. Removing something a plan still uses is refused with the plans and items that use it. The household currency cannot be changed here.",
         input: { householdId, operations: householdOps },
         hint: { readOnly: true },
       },
@@ -2513,6 +2530,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           householdId,
           householdVersion: out.version,
           changes: out.changes,
+          ...(out.warnings.length ? { warnings: out.warnings } : {}),
           ...(mainPlan ? { mainPlan } : {}),
           next: "Show the user the changes, then call apply_household_change with the same operations and this householdVersion.",
         };
@@ -2547,6 +2565,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           householdId,
           householdVersion: out.version,
           changes: out.changes,
+          ...(out.warnings.length ? { warnings: out.warnings } : {}),
           snapshotId: out.snapshot?.id ?? null,
         };
       },

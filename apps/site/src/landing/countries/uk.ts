@@ -29,6 +29,8 @@ const now = pickYear(UK_TAX_YEARS, 2026);
 const example = richestTaxYear(createUkSampleDocument(), UK_SAMPLE_PLAN_ID);
 const access = UK_PENSION_ACCESS;
 const ukLimits = facts.simplificationCount("uk");
+/** Full new State Pension annual amount for FAQs. */
+const spYearly = Math.round(now.statePension.fullNewWeekly * 52);
 
 /**
  * The personal allowance taper: £1 of allowance is withdrawn for every £2 of adjusted net income above the
@@ -60,18 +62,18 @@ export const uk: LandingEntry = {
   lang: "en-GB",
   ogLocale: "en_GB",
   seo: {
-    title: "UK retirement planner: pensions, ISAs and tax",
+    title: "UK pension calculator: plan your retirement",
     description:
-      "A UK retirement planner for every pension, ISA and the State Pension: see when you can retire and what you can spend, with UK tax worked out for each tax year.",
-    ogTitle: "Know when you can retire, with every pension and ISA in one plan",
-    ogEyebrow: "UK retirement planner",
-    primaryKeyword: "uk retirement planner",
+      "Calculate UK pension income with State Pension, SIPP drawdown, ISA and workplace pension. Estimates UK tax year by year. Free 14-day trial.",
+    ogTitle: "Calculate your UK pension income: State Pension, SIPP and ISA",
+    ogEyebrow: "UK pension calculator",
+    primaryKeyword: "uk pension calculator",
   },
   money,
   hero: {
-    eyebrow: "UK retirement planner",
-    title: ["Know ", "when you can retire", ", with every pension and ISA in one plan."],
-    lede: `Your workplace pensions, SIPP, ISAs, any final salary pension and your State Pension, for you or the two of you, mapped out year by year in pounds with UK tax. Glideworth finds the earliest date you can stop working, the most you can spend, and whether your ISA bridges the years until your pension opens at ${access.age} (${access.laterAge} from April ${access.laterFromYear}). You type in your numbers; it never asks for a bank login.`,
+    eyebrow: "UK pension calculator",
+    title: ["Calculate your ", "UK pension income", ": State Pension, SIPP and ISA in one plan."],
+    lede: `Glideworth calculates your retirement income from every pension you have—State Pension (${gbpPence(now.statePension.fullNewWeekly)} a week in ${now.label}, about ${gbp(spYearly)} a year), SIPP and workplace pension drawdown, ISAs, and any final salary scheme—with UK income tax worked out for each year. It finds how long your money lasts, how much you can spend, and whether your ISA bridges the years until your pension opens at ${access.age}. See the <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a> for a quick answer, or build a full plan.`,
     priceNote:
       "Prices are in US dollars. The demo is a US household; the trial offers a UK sample.",
     figureCaption: `Your plan run through thousands of possible markets, and how often the money lasts. UK plans are tested against US market history by default (see why below). Drawn here from illustrative numbers.`,
@@ -247,6 +249,27 @@ export const uk: LandingEntry = {
         },
       ],
     },
+  },
+  faq: {
+    title: "UK pension calculator questions",
+    items: [
+      {
+        q: "How much pension will I get?",
+        a: `<p>It depends on your pots. The full new <a href="https://www.gov.uk/new-state-pension/what-youll-get">State Pension</a> is ${gbpPence(now.statePension.fullNewWeekly)} a week in ${now.label} (about ${gbp(spYearly)} a year); check your forecast at <a href="https://www.gov.uk/check-state-pension">gov.uk</a>. Your SIPP or workplace pension pays whatever you draw from the pot—use the <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a> to see how long a pot lasts at different income levels. For the full picture, build a plan with every pot and Glideworth shows the combined income, year by year.</p>`,
+      },
+      {
+        q: "Can I model drawdown versus an annuity?",
+        a: `<p>Glideworth models pension drawdown in detail—your pot shrinks each year as you take income, with income tax worked out. It does not quote annuity rates or tell you what income an annuity would pay from a given pot (annuity rates change daily and depend on your age and health). You can add an annuity you have already bought, or know you will buy, as a fixed income from the date it starts. To compare, <a href="https://www.moneyhelper.org.uk/en/pensions-and-retirement/taking-your-pension/compare-annuity-rates">MoneyHelper</a> lists comparison services.</p>`,
+      },
+      {
+        q: "Does the calculator include the State Pension and UK tax?",
+        a: `<p>Yes. Enter your State Pension forecast (or use the full amount, ${gbpPence(now.statePension.fullNewWeekly)} a week in ${now.label}), and Glideworth adds it from your State Pension age—use the <a href="/tools/uk-pension-age-calculator/">UK pension age calculator</a> to find that date. UK income tax is calculated each year: the ${gbp(now.income.personalAllowance)} personal allowance, frozen thresholds to April ${frozenUntil}, the Scottish rates if you live there, and National Insurance until State Pension age.</p>`,
+      },
+      {
+        q: "Is the UK pension calculator free?",
+        a: `<p>The <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>, <a href="/tools/uk-pension-age-calculator/">pension age calculator</a>, <a href="/tools/isa-vs-pension-calculator/">ISA vs pension calculator</a> and <a href="/tools/uk-fire-calculator/">UK FIRE calculator</a> are free, with no sign-up. The full planner—which lets you build a plan with every pot, run Monte Carlo simulations and save your work—has a free 14-day trial, then costs $12 a month or $96 a year. You can also <a href="/self-hosting/">self-host</a> for free.</p>`,
+      },
+    ],
   },
   priceNote: "Prices are in US dollars; there are no prices in pounds.",
 };

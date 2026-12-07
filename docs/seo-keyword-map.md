@@ -145,7 +145,7 @@ primary keyword. `—` means the URL has no secondary.
 | /legal/terms/                                         | glideworth terms of service                   | —                                                                           | Terms of service · Glideworth (29)                                | Terms of service                                                                        |
 | /open-source/                                         | open source retirement planner                | agpl retirement planner                                                     | Open source · Glideworth (24)                                     | Open source, with nothing held back                                                     |
 | /planning/                                            | retirement tax by country                     | country retirement tax estimates                                            | Planning by country · Glideworth (32)                             | Tax estimates for your country                                                          |
-| /planning/ae/                                         | uae retirement tax                            | uae end of service gratuity                                                 | Retirement planning in the United Arab Emirates · Glideworth (60) | Retirement planning in the United Arab Emirates                                         |
+| /planning/ae/                                         | uae retirement planning                       | pension in dubai; national insurance dubai                                  | Retirement planning in the United Arab Emirates · Glideworth (60) | Retirement planning in the United Arab Emirates                                         |
 | /planning/au/                                         | australia capital gains tax pension exemption | australia superannuation pension tax                                        | Retirement planning in Australia · Glideworth (45)                | Retirement planning in Australia                                                        |
 | /planning/ca/                                         | canada retirement tax                         | rrsp rrif retirement tax                                                    | Retirement planning in Canada · Glideworth (42)                   | Retirement planning in Canada                                                           |
 | /planning/de/                                         | germany retirement tax                        | riester rurup retirement tax                                                | Retirement planning in Germany · Glideworth (43)                  | Retirement planning in Germany                                                          |
@@ -185,7 +185,7 @@ primary keyword. `—` means the URL has no secondary.
 | /tools/uk-fire-calculator/                            | uk fire calculator                            | isa bridge to pension                                                       | UK FIRE calculator: the ISA-to-pension bridge · Glideworth (58)   | UK FIRE calculator: can your ISA bridge the gap to your pension?                        |
 | /tools/uk-pension-age-calculator/                     | uk pension age calculator                     | when can i take my pension                                                  | UK pension age calculator: when can I retire? · Glideworth (58)   | UK pension age calculator: when can you take your pensions?                             |
 | /tools/uk-pension-drawdown-calculator/                | pension drawdown calculator uk                | —                                                                           | Pension drawdown calculator UK: tax and income · Glideworth (59)  | UK pension drawdown calculator                                                          |
-| /uk/                                                  | uk retirement planner                         | retirement planning software uk                                             | UK retirement planner: pensions, ISAs and tax · Glideworth (58)   | Know when you can retire, with every pension and ISA in one plan.                       |
+| /uk/                                                  | uk pension calculator                         | pension calculator uk; pension growth calculator uk                         | UK pension calculator: plan your retirement · Glideworth (57)     | Calculate your UK pension income: State Pension, SIPP and ISA in one plan.              |
 
 ## Overlaps to watch
 
@@ -293,20 +293,24 @@ targets (**retirement spreadsheet alternative**, **firecalc alternative**) had n
 names (**firecalc** 4,400, **ficalc** 2,400, **cfiresim** 1,000) are navigational: people want the tool itself, so
 no page targets them.
 
-### UK retirement planner and UK retirement tax
+### UK pension calculator and UK retirement tax
 
-`/uk/` is the United Kingdom version of the home page. It owns **uk retirement planner**, with
-**retirement planning software uk** as its secondary. `/planning/uk/` keeps **uk retirement tax**: the
-tax rules in detail. Each links to the other with the other's keyword as the anchor ("UK retirement
-planner" on `/planning/uk/`, "UK retirement tax" on `/uk/`). `/uk/` does not target the UK calculator
-queries (**uk fire calculator**, **isa vs pension calculator** and the others); it links to those tools.
+`/uk/` is the United Kingdom version of the home page. It owns **uk pension calculator**, with
+**pension calculator uk** and **pension growth calculator uk** as secondaries. The page answers the "UK
+pension calculator" intent with an answer-first intro that explains what the planner calculates (State
+Pension, SIPP drawdown, ISA, UK tax), an FAQ with FAQPage schema, and links to the specific calculators.
+`/planning/uk/` keeps **uk retirement tax**: the tax rules in detail. Each links to the other with the
+other's keyword as the anchor ("UK pension calculator" on `/planning/uk/`, "UK retirement tax" on
+`/uk/`). `/uk/` links to the drawdown, age and FIRE calculators it does not compete with.
 
-The choice was checked with keyword data for the United Kingdom (OpenSEO, Google UK, English, read
-2026-11-27): **uk retirement planner** 390 searches a month, commercial intent (its close variant
-**retirement planning uk** shares the figure); **retirement planner uk** 70, keyword difficulty
-40; **retirement planning software uk** 30, difficulty 7. Larger UK queries were left alone:
-**pension calculator uk** (14,800) is a calculator query, **retirement planner** (6,600) is the root
-page's territory, and **when can i retire uk** (2,400, difficulty 19) is unowned (below).
+The choice was updated with Search Console data (29 Nov–5 Dec 2026, the /uk/ page): **pension calculator
+uk** 16 impressions at average position 7.8; **annuity calculator uk** 12 at 10.7; **capped drawdown
+calculator** 4 at 4.5; **pension growth calculator uk** 4 at 8.3; **calculate pension** 3 at 8.7. The
+page had 518 impressions but 0 clicks (average position 47.6), so it was retuned toward "UK pension
+calculator" with an answer-first intro and FAQ to earn clicks. **uk retirement planner** (390 searches,
+OpenSEO, Google UK, 2026-11-27) becomes a natural secondary. The specific calculator pages keep their
+targets: `/tools/uk-pension-drawdown-calculator/` owns **pension drawdown calculator uk** and
+`/tools/uk-pension-age-calculator/` owns **uk pension age calculator**.
 
 The same pattern applies to the next country versions (`/ca/`, `/au/`): a "<country> retirement planner"
 primary on the version, the tax keyword staying on `/planning/<slug>/`.
@@ -377,8 +381,9 @@ No indexable URL targets these. A nearby page is not the owner.
 - **capped drawdown calculator.** `/planning/uk/` owns **uk retirement tax**, and
   `/tools/uk-pension-drawdown-calculator/` owns **pension drawdown calculator uk**. Neither owns a capped drawdown
   calculator.
-- **when can i retire uk.** `/uk/` answers it in its H1 but owns **uk retirement planner**, and
-  `/tools/uk-pension-age-calculator/` owns **uk pension age calculator**. Pick one owner before targeting it.
+- **when can i retire uk.** `/uk/` answers it (the lede mentions retirement age) but owns **uk pension
+  calculator**, and `/tools/uk-pension-age-calculator/` owns **uk pension age calculator**. Pick one
+  owner before targeting it.
 - **boldin review** and **projectionlab review.** See the Boldin and ProjectionLab cost sections above.
 - **pralana vs boldin** (170) and **boldin vs maxifi** (90). Nothing compares those products yet. A new page
   would need sourced facts from Pralana's or MaxiFi's own pages.

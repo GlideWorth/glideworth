@@ -1,6 +1,6 @@
 ---
 title: Retirement planning in the United Arab Emirates
-description: "How Glideworth plans for life in the UAE: no personal income tax, end-of-service gratuity, DEWS and savings schemes, GPSSA for nationals, and gaps."
+description: "No state pension for most expats in Dubai or Abu Dhabi. Your retirement money is the gratuity, DEWS or the savings scheme, plus what you save yourself."
 ogTitle: Retirement planning in the UAE
 countryCode: AE
 countryName: United Arab Emirates
@@ -22,12 +22,18 @@ notModelled:
 ---
 
 import { facts } from '../../lib/facts';
+import FAQ from '../../components/FAQ.astro';
+
+**There is no state pension for expatriates in Dubai, Abu Dhabi or anywhere else in the UAE.** The federal pension system (GPSSA) is for UAE nationals only
+([UAE government portal: pensions and social security for UAE citizens](https://u.ae/en/information-and-services/jobs/Sector-of-employment/working-in-uae-government-sector/pensions-and-social-security-for-uae-citizens), read 7 December 2026).
+What you do receive is an end-of-service benefit: the **gratuity** (a lump sum when you leave a job), or **DEWS** in the Dubai International Financial Centre, or the federal **voluntary savings scheme** if your employer has joined it.
+Beyond that, your retirement plan in the UAE is the money you save yourself—and, if you are a UK expat, keeping up your National Insurance record for the UK State Pension.
 
 The UAE levies no personal income tax, so there is no tax table to read and Glideworth models none; the work is in
 the end-of-service benefits and savings schemes, which is where an expatriate's retirement money often sits. The UAE
 model has {facts.simplificationCount('ae')} written simplifications and the tax year is 2026 (calendar year). The
 currency is the dirham (AED), pegged to the US dollar at 3.6725 per dollar. The figures below were checked against the
-UAE government portal, the Federal Tax Authority, the DIFC and GPSSA on 19 November 2026.
+UAE government portal, the Federal Tax Authority, the DIFC and GPSSA (sources linked at the end of this page, read 7 December 2026).
 
 ## What is modelled
 
@@ -64,6 +70,8 @@ An employee with a final monthly basic wage of AED 10,000 leaves after 8 years o
 - Gratuity: 195 × AED 333.33 = **AED 65,000**.
 - Cap: 2 years of basic wage = 24 × AED 10,000 = AED 240,000, which is not reached.
 
+The [UAE gratuity calculator](/tools/uae-gratuity-calculator/) shows this calculation tier by tier and compares the gratuity with the savings scheme.
+
 ## Historical data for simulations
 
 No UAE market history is bundled. Because the dirham is pegged to the US dollar, UAE households are tested against
@@ -76,9 +84,29 @@ US history (S&P 500, 10-year Treasuries, T-bills and CPI-U, 1928 to 2025, in dol
 - Whether the two-year cap uses basic or total wage is not settled on the government portal. Glideworth uses basic wage.
 - The DEWS voluntary-savings cap and the GPSSA eligibility ages could not be confirmed, and are not modelled.
 
+## UK expats: National Insurance from the UAE
+
+The UK has no social security agreement with the UAE, so you cannot pay UK National Insurance while working in the UAE under agreement rules
+([HMRC: Social security abroad, NI38](https://www.gov.uk/government/publications/social-security-abroad-ni38/guidance-on-social-security-abroad-ni38), updated 7 July 2026, read 7 December 2026).
+Years in the UAE without contributions can leave gaps in your National Insurance record, and the UK State Pension depends on that record.
+
+The way to fill gaps is **voluntary contributions**. From 6 April 2026
+([HMRC: Voluntary National Insurance contributions abroad from 6 April 2026](https://www.gov.uk/government/publications/voluntary-national-insurance-contributions-for-periods-abroad-from-6-april-2026/voluntary-national-insurance-contributions-abroad-from-6-april-2026), published 16 March 2026, read 7 December 2026):
+
+- **Class 2 for periods abroad is closed** to most people (exceptions: workers treated as self-employed in the UK under an agreement, and volunteer development workers).
+- **Class 3 for periods abroad** requires 10 continuous years of UK residence or 10 qualifying years on your record (the old rule was 3 years). Existing Class 3 payers abroad can carry on without reapplying.
+- **Earlier years** can still be filled under the rules that applied in those years.
+
+The 2026–27 rates are **£18.40 a week for Class 3** (£956.80 a year) and £3.65 a week for Class 2
+([gov.uk: Voluntary National Insurance rates](https://www.gov.uk/voluntary-national-insurance-contributions/rates), read 7 December 2026).
+You can check your record and forecast on [gov.uk](https://www.gov.uk/check-state-pension).
+
+For more detail—including how the gratuity compares with DEWS over 8 years, and how QROPS transfers work—see
+[UAE retirement for expats: DEWS and gratuity](/blog/uae-retirement-for-expats-dews-and-gratuity/).
+
 ## Official sources
 
-- [UAE government portal: end-of-service benefits in the private sector](https://u.ae/en/information-and-services/jobs/Sector-of-employment/employment-in-the-private-sector/end-of-service-benefits-for-employees-in-the-private-sector)
+- [UAE government portal: end-of-service benefits in the private sector](https://u.ae/en/information-and-services/jobs/Sector-of-employment/employment-in-the-private-sector/end-of-service-benefits-for-employees-in-the-private-sector), page updated 15 October 2026, read 7 December 2026
 - [Federal Tax Authority: Corporate Tax and natural persons](https://tax.gov.ae/en/taxes/corporate.tax/corporate.tax.topics/basis.of.taxation.natural.person.aspx),
   [Cabinet Decision No. 49 of 2023](https://tax.gov.ae/DataFolder/Files/Legislation/05-06-2023/3/Cabinet%20Decision%20No.%2049%20of%202023%20-%20for%20publishing.pdf)
   and the [Ministry of Finance announcement](https://mof.gov.ae/en/news/ministry-of-finance-announces-issuance-of-uae-cabinet-decision-on-treatment-of-natural-persons-undertaking-a-business-or-business-activity/)
@@ -89,6 +117,34 @@ US history (S&P 500, 10-year Treasuries, T-bills and CPI-U, 1928 to 2025, in dol
 - [GPSSA: features of Federal Law No. 57 of 2023](https://www.gpssa.gov.ae/pages/en/media-center/news/gpssa-reviews-most-prominent-features-federal-law-no-57-2023) and the
   [UAE portal on pensions for citizens](https://u.ae/en/information-and-services/jobs/Sector-of-employment/working-in-uae-government-sector/pensions-and-social-security-for-uae-citizens)
 - [Central Bank of the UAE](https://www.centralbank.ae/) (the dollar peg)
+- [HMRC: Social security abroad, NI38](https://www.gov.uk/government/publications/social-security-abroad-ni38/guidance-on-social-security-abroad-ni38), updated 7 July 2026, read 7 December 2026
+- [HMRC: Voluntary National Insurance contributions abroad from 6 April 2026](https://www.gov.uk/government/publications/voluntary-national-insurance-contributions-for-periods-abroad-from-6-april-2026/voluntary-national-insurance-contributions-abroad-from-6-april-2026), published 16 March 2026, read 7 December 2026
+- [gov.uk: Voluntary National Insurance rates](https://www.gov.uk/voluntary-national-insurance-contributions/rates), 2026–27 rates, read 7 December 2026
+
+## Frequently asked questions
+
+<FAQ items={[
+  {
+    q: 'Is there a pension in Dubai for expats?',
+    a: '<p>No. There is no state pension for expatriates in Dubai, Abu Dhabi or the rest of the UAE. The federal pension system (GPSSA) is for UAE nationals. What expats receive is an end-of-service benefit: the <strong>gratuity</strong> (a lump sum calculated from years of service and basic wage), or <strong>DEWS</strong> in the DIFC, or the federal <strong>voluntary savings scheme</strong> if your employer has joined it.</p>'
+  },
+  {
+    q: 'Do I pay national insurance in Dubai?',
+    a: '<p>Not through your employer. The UAE has no social security agreement with the UK, so there is no automatic National Insurance deduction. UK expats can pay <strong>voluntary Class 3 contributions</strong> (£18.40 a week in 2026–27) to build their UK State Pension record, but from 6 April 2026 new applicants need 10 continuous years of UK residence or 10 qualifying years.</p>'
+  },
+  {
+    q: 'How is gratuity calculated in the UAE?',
+    a: '<p>Under Article 51 of the Labour Law: nothing below 1 year of continuous service; 21 days of basic wage for each of the first 5 years; 30 days for each year after; pro rata for part years; capped at 2 years of wage. Use the <a href="/tools/uae-gratuity-calculator/">UAE gratuity calculator</a> to see the tiers and the cap.</p>'
+  },
+  {
+    q: 'What is DEWS?',
+    a: '<p>DIFC Employee Workplace Savings. In the Dubai International Financial Centre, employers pay 5.83% of monthly basic wage into a savings account for the first 5 years of your service and 8.33% after, instead of a gratuity at the end. The federal voluntary savings scheme outside the DIFC uses the same rates. See <a href="/blog/uae-retirement-for-expats-dews-and-gratuity/">UAE retirement for expats: DEWS and gratuity</a> for a worked comparison.</p>'
+  },
+  {
+    q: 'How do I plan retirement in the UAE?',
+    a: '<p>Add your gratuity (or DEWS/savings scheme contributions) and your own savings to a plan. The UAE has no personal income tax, so your retirement income is not taxed there. If you have a UK pension or State Pension entitlement, add that too. Glideworth models the gratuity and savings-scheme rules, runs Monte Carlo and historical simulations, and can compare scenarios.</p>'
+  }
+]} />
 
 <Callout type="note" title="Estimates, not advice">
   Glideworth is planning software. Its tax figures help you compare choices under your own assumptions; they

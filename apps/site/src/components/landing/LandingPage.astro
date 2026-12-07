@@ -8,6 +8,7 @@
 import { PUBLIC_GTM_ID } from 'astro:env/server';
 import Button from '../Button.astro';
 import CTABand from '../CTABand.astro';
+import FAQ from '../FAQ.astro';
 import FeatureGrid, { type FeatureItem } from '../FeatureGrid.astro';
 import Figure from '../Figure.astro';
 import Section from '../Section.astro';
@@ -208,7 +209,12 @@ const accounts: FeatureItem[] = (local?.accounts.items ?? []).map((a) => ({
             ))}
           </dl>
         </Section>
-        <Section id="reading" tone="raised" title={local.reading.title} width="narrow">
+        {entry.faq && (
+          <Section id="faq" tone="raised" title={entry.faq.title} width="narrow">
+            <FAQ items={entry.faq.items} as="h3" />
+          </Section>
+        )}
+        <Section id="reading" tone={entry.faq ? undefined : "raised"} title={local.reading.title} width="narrow">
           <ul class="reading" role="list">
             {local.reading.links.map((l) => (
               <li>

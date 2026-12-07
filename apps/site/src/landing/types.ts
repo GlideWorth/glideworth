@@ -122,4 +122,10 @@ export interface LandingEntry {
   priceNote?: string;
   /** Added after the price sentence of the closing call to action. */
   closingPriceNote?: string;
+
+  /** FAQ with FAQPage JSON-LD; shown between "Good to know" and "Read more" when local is set. */
+  faq?: {
+    title: string;
+    items: { q: string; a: string }[];
+  };
 }

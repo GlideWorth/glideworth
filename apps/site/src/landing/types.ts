@@ -77,6 +77,10 @@ export interface LandingEntry {
     eyebrow: string;
     /** The H1 in three parts: the middle part is set in italics. */
     title: [before: string, emphasis: string, after: string];
+    /**
+     * The paragraph under the H1. Plain text, or simple trusted HTML (an `a` only). The template
+     * renders it as HTML so a link is a link.
+     */
     lede: string;
     /** Added after the price sentence under the buttons. */
     priceNote?: string;
@@ -127,5 +131,15 @@ export interface LandingEntry {
   faq?: {
     title: string;
     items: { q: string; a: string }[];
+  };
+
+  /**
+   * A section after the country notes, for a calculator query the page also serves. `body` is simple
+   * trusted HTML (`p`, `a`), the same as an FAQ answer.
+   */
+  calculatorSection?: {
+    id: string;
+    title: string;
+    body: string;
   };
 }

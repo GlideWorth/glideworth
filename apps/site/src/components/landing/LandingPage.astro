@@ -22,7 +22,7 @@ import PageLayout from '../../layouts/PageLayout.astro';
 import { facts } from '../../lib/facts';
 import { googleTagManagerId } from '../../lib/gtm';
 import { organization, softwareApplication, website } from '../../lib/jsonld';
-import { externalLinkProps } from '../../lib/links';
+import { externalLinkProps, withExternalRel } from '../../lib/links';
 import { hreflangAlternates, landingPath, versionLinks } from '../../landing/registry';
 import type { LandingEntry } from '../../landing/types';
 import { toolMeta } from '../../tools/registry';
@@ -69,9 +69,7 @@ const accounts: FeatureItem[] = (local?.accounts.items ?? []).map((a) => ({
         <div class="hero-copy">
           <span class="eyebrow">{entry.hero.eyebrow}</span>
           <h1 id="hero-title">{titleBefore}<em>{titleEm}</em>{titleAfter}</h1>
-          <p class="lede">
-            {entry.hero.lede}
-          </p>
+          <p class="lede" set:html={withExternalRel(entry.hero.lede)} />
           <div class="hero-actions">
             <Button href={trialCta.href} size="lg" arrow>{trialCta.label}</Button>
             {
@@ -209,6 +207,15 @@ const accounts: FeatureItem[] = (local?.accounts.items ?? []).map((a) => ({
             ))}
           </dl>
         </Section>
+        {entry.calculatorSection && (
+          <Section
+            id={entry.calculatorSection.id}
+            title={entry.calculatorSection.title}
+            width="narrow"
+          >
+            <div class="calm-copy" set:html={withExternalRel(entry.calculatorSection.body)} />
+          </Section>
+        )}
         {entry.faq && (
           <Section id="faq" tone="raised" title={entry.faq.title} width="narrow">
             <FAQ items={entry.faq.items} as="h3" />

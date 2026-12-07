@@ -102,8 +102,41 @@ export function breadcrumbList(crumbs: Crumb[]): JsonLdObject {
 
 export interface FaqItem {
   q: string;
-  /** Answer as simple HTML (p, a, strong, em, ul, li). */
+  /** Answer as simple HTML (p, a, strong, em, ul, li). The visible answer; JSON-LD uses the plain text. */
   a: string;
+}
+
+/**
+ * The text a reader sees: tags dropped, entities decoded, whitespace collapsed. FAQPage `text` uses
+ * this so the structured answer matches the page and does not carry markup.
+ */
+export function htmlToPlainText(html: string): string {
+  const named: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    nbsp: " ",
+  };
+  return html
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(p|div|li|ul|ol|h[1-6]|tr|blockquote)>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (entity, body: string) => {
+      if (body[0] === "#") {
+        const code =
+          body[1]?.toLowerCase() === "x"
+            ? Number.parseInt(body.slice(2), 16)
+            : Number.parseInt(body.slice(1), 10);
+        return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+          ? String.fromCodePoint(code)
+          : entity;
+      }
+      return named[body.toLowerCase()] ?? entity;
+    })
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function faqPage(items: FaqItem[]): JsonLdObject {
@@ -112,7 +145,7 @@ export function faqPage(items: FaqItem[]): JsonLdObject {
     mainEntity: items.map((item) => ({
       "@type": "Question",
       name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
+      acceptedAnswer: { "@type": "Answer", text: htmlToPlainText(item.a) },
     })),
   };
 }

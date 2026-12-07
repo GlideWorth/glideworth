@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatPrice, pricing, yearlyPriceProof } from "../config/pricing";
 import { site } from "../config/site";
+import { faqPage, htmlToPlainText } from "../lib/jsonld";
 import {
   COUNTRY_CLOSED,
   countryFromTimeZone,
@@ -176,6 +177,48 @@ describe("the registry", () => {
     expect(new Set(descriptions).size).toBe(descriptions.length);
   });
 
+  it("keeps /uk/ a retirement planner, with a real pension link and plain FAQ answers", () => {
+    const uk = LANDINGS.find((e) => e.code === "GB");
+    expect(uk).toBeDefined();
+    if (!uk) return;
+    expect(uk.seo.primaryKeyword).toBe("uk retirement planner");
+    expect(uk.seo.description.length).toBeGreaterThanOrEqual(150);
+    expect(uk.seo.description.length).toBeLessThanOrEqual(160);
+    expect(uk.hero.eyebrow).toBe("UK retirement planner");
+    expect(uk.hero.title.join("")).toBe("Know when you can retire, and how much you can spend.");
+    expect(uk.hero.lede).toContain(
+      '<a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>',
+    );
+    expect(uk.hero.lede).not.toContain("£");
+    expect(uk.calculatorSection?.title).toBe("UK pension calculator");
+    expect(uk.calculatorSection?.body).toContain("£");
+    expect(uk.faq?.items.length).toBeGreaterThan(0);
+
+    const answers = faqPage(uk.faq!.items).mainEntity as {
+      acceptedAnswer: { text: string };
+    }[];
+    expect(answers).toHaveLength(uk.faq!.items.length);
+    for (const [i, item] of uk.faq!.items.entries()) {
+      const text = answers[i]!.acceptedAnswer.text;
+      expect(text).toBe(htmlToPlainText(item.a));
+      expect(text).not.toMatch(/<[^>]+>/);
+      expect(text).not.toContain("$12");
+      expect(text).not.toContain("$96");
+    }
+    const price = answers.map((a) => a.acceptedAnswer.text).join(" ");
+    expect(price).toContain(`${formatPrice(pricing.monthly)} a month`);
+    expect(price).toContain(`${formatPrice(pricing.yearly)} a year`);
+    expect(price).toContain("no card");
+    expect(price).toContain("AGPL-3.0");
+
+    const template = readFileSync(
+      join(siteRoot, "src/components/landing/LandingPage.astro"),
+      "utf8",
+    );
+    expect(template).toContain('class="lede" set:html={withExternalRel(entry.hero.lede)}');
+    expect(template).toContain("set:html={withExternalRel(entry.calculatorSection.body)}");
+  });
+
   it("gives each version a primary keyword in the keyword map that no other URL owns", () => {
     const map = readFileSync(join(siteRoot, "../../docs/seo-keyword-map.md"), "utf8");
     const rows = map
@@ -227,6 +270,33 @@ describe.skipIf(!built)("the built country versions", () => {
       // The banner is sent hidden and empty to everyone; the script fills it in.
       expect(page).toMatch(/<aside[^>]*data-country-banner[^>]*hidden/);
     }
+  });
+
+  it("renders the UK hero link as an anchor and keeps FAQPage answers plain", () => {
+    const uk = LANDINGS.find((e) => e.code === "GB");
+    if (!uk?.faq) return;
+    const page = html(uk);
+    const ledeAt = page.indexOf('class="lede"');
+    const lede = page.slice(ledeAt, page.indexOf("</p>", ledeAt));
+    expect(lede).toContain('href="/tools/uk-pension-drawdown-calculator/"');
+    expect(lede).toContain(">pension drawdown calculator</a>");
+    expect(lede).not.toContain("&lt;");
+    expect(page).not.toContain("&lt;a");
+    expect(page).toContain('id="pension-calculator"');
+    expect(page).toContain(">UK pension calculator</h2>");
+
+    const texts: string[] = [];
+    for (const block of page.matchAll(
+      /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
+    )) {
+      const data = JSON.parse(block[1]!) as {
+        "@type"?: string;
+        mainEntity?: { acceptedAnswer: { text: string } }[];
+      };
+      if (data["@type"] !== "FAQPage" || !data.mainEntity) continue;
+      for (const q of data.mainEntity) texts.push(q.acceptedAnswer.text);
+    }
+    expect(texts).toEqual(uk.faq.items.map((item) => htmlToPlainText(item.a)));
   });
 
   it("leave US terms off the UK page", () => {

@@ -3,6 +3,8 @@
  *
  * Who it is for: people in the UK who want to know when they can stop working, often before State Pension
  * age, and who hold more than one pot (workplace pensions, a SIPP, ISAs, perhaps a final salary pension).
+ * The page is the UK hub for the planner. A lower section and the FAQ answer a pension-calculator
+ * search; the headline stays the broader question of when you can retire and how much you can spend.
  * The copy follows the questions they ask on UK forums, in their words: can I retire at 55, will my ISA
  * bridge me to my pension, which pot do I draw first, am I in the 60% trap, what about the two of us.
  *
@@ -13,7 +15,7 @@
  */
 import { defaultsForCountry, pickYear, UK_PENSION_ACCESS, UK_TAX_YEARS } from "@glideworth/core";
 import { createUkSampleDocument, UK_SAMPLE_PLAN_ID } from "@glideworth/core/samples";
-import { yearlyPriceProof } from "../../config/pricing";
+import { formatPrice, pricing, trialTerms, yearlyPriceProof } from "../../config/pricing";
 import { facts } from "../../lib/facts";
 import { formatMoney, richestTaxYear } from "../tax-example";
 import type { LandingEntry, Money } from "../types";
@@ -62,18 +64,18 @@ export const uk: LandingEntry = {
   lang: "en-GB",
   ogLocale: "en_GB",
   seo: {
-    title: "UK pension calculator: plan your retirement",
+    title: "UK retirement planner and pension calculator",
     description:
-      "Calculate UK pension income with State Pension, SIPP drawdown, ISA and workplace pension. Estimates UK tax year by year. Free 14-day trial.",
-    ogTitle: "Calculate your UK pension income: State Pension, SIPP and ISA",
-    ogEyebrow: "UK pension calculator",
-    primaryKeyword: "uk pension calculator",
+      "Know when you can retire and how much you can spend. Plan a UK ISA, SIPP and State Pension in one place, with tax each year and a free pension calculator.",
+    ogTitle: "Know when you can retire, and how much you can spend",
+    ogEyebrow: "UK retirement planner",
+    primaryKeyword: "uk retirement planner",
   },
   money,
   hero: {
-    eyebrow: "UK pension calculator",
-    title: ["Calculate your ", "UK pension income", ": State Pension, SIPP and ISA in one plan."],
-    lede: `Glideworth calculates your retirement income from every pension you have—State Pension (${gbpPence(now.statePension.fullNewWeekly)} a week in ${now.label}, about ${gbp(spYearly)} a year), SIPP and workplace pension drawdown, ISAs, and any final salary scheme—with UK income tax worked out for each year. It finds how long your money lasts, how much you can spend, and whether your ISA bridges the years until your pension opens at ${access.age}. See the <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a> for a quick answer, or build a full plan.`,
+    eyebrow: "UK retirement planner",
+    title: ["Know ", "when you can retire", ", and how much you can spend."],
+    lede: `Glideworth plans a UK retirement in one place: when you can stop working, how much you can spend, and how an ISA bridges the gap to a SIPP, a workplace pension and the State Pension. UK tax is worked out for every year, and a Monte Carlo run shows how often the money lasts. For a pension number on its own, try the <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>.`,
     priceNote:
       "Prices are in US dollars. The demo is a US household; the trial offers a UK sample.",
     figureCaption: `Your plan run through thousands of possible markets, and how often the money lasts. UK plans are tested against US market history by default (see why below). Drawn here from illustrative numbers.`,
@@ -250,6 +252,11 @@ export const uk: LandingEntry = {
       ],
     },
   },
+  calculatorSection: {
+    id: "pension-calculator",
+    title: "UK pension calculator",
+    body: `<p>For a pension number on its own, the <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a> shows how long a pot lasts and the UK tax on what you take. The full new <a href="https://www.gov.uk/new-state-pension/what-youll-get">State Pension</a> is ${gbpPence(now.statePension.fullNewWeekly)} a week in ${now.label} (about ${gbp(spYearly)} a year). A plan puts that next to a SIPP, a workplace pension and an ISA, with tax for each year.</p>`,
+  },
   faq: {
     title: "UK pension calculator questions",
     items: [
@@ -267,7 +274,7 @@ export const uk: LandingEntry = {
       },
       {
         q: "Is the UK pension calculator free?",
-        a: `<p>The <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>, <a href="/tools/uk-pension-age-calculator/">pension age calculator</a>, <a href="/tools/isa-vs-pension-calculator/">ISA vs pension calculator</a> and <a href="/tools/uk-fire-calculator/">UK FIRE calculator</a> are free, with no sign-up. The full planner—which lets you build a plan with every pot, run Monte Carlo simulations and save your work—has a free 14-day trial, then costs $12 a month or $96 a year. You can also <a href="/self-hosting/">self-host</a> for free.</p>`,
+        a: `<p>The <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>, <a href="/tools/uk-pension-age-calculator/">pension age calculator</a>, <a href="/tools/isa-vs-pension-calculator/">ISA vs pension calculator</a> and <a href="/tools/uk-fire-calculator/">UK FIRE calculator</a> are free, with no sign-up. The full planner has a ${trialTerms()}, then ${formatPrice(pricing.monthly)} a month or ${formatPrice(pricing.yearly)} a year. You can also <a href="/self-hosting/">self-host</a> it free under the AGPL-3.0 licence.</p>`,
       },
     ],
   },

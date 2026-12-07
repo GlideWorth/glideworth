@@ -22,7 +22,7 @@
     "preview": "tsx --conditions=@glideworth/source scripts/preview.ts"
   },
   "dependencies": {
-    "nodemailer": "10.6.0"
+    "nodemailer": "10.6.2"
   },
   "devDependencies": {
     "tsx": "4.23.15"

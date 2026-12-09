@@ -11,6 +11,16 @@
  *  - sampleMarketPath                                      path generator
  *  - HISTORICAL_SERIES                                     engine `historical` dep (deterministic sequences)
  */
+export {
+  adjustedYear,
+  type DatasetMeans,
+  datasetMeans,
+  historicalReturnsLabel,
+  historicalReturnsLabels,
+  samplingWeights,
+  usesAdjustedHistory,
+  weightedMeans,
+} from "./adjust.js";
 export * from "./data/index.js";
 export { cholesky } from "./math.js";
 export * from "./rng.js";

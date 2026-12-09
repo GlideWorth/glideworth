@@ -764,6 +764,7 @@ export const PartnerSummary = z.object({
     text: z.string(),
     level: z.enum(["high", "good", "uncertain", "low", "unknown"]),
     successRate: z.number().nullable(),
+    basis: z.string().optional(),
   }),
   survivor: z.object({ text: z.string(), applicable: z.boolean() }),
   risks: z.array(z.object({ id: z.string(), text: z.string(), source: z.string() })),
@@ -796,6 +797,8 @@ export const SharedPlan = z.object({
   summary: z.object({
     successRate: z.number().nullable(),
     monteCarloTrials: z.number().nullable().optional(),
+    /** Adjusted-history label to show with the chance of success, when it applies. */
+    successBasis: z.string().optional(),
     fundedThroughout: z.boolean(),
     firstShortfallYear: z.number().nullable(),
     retirementYear: z.number().nullable(),

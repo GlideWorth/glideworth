@@ -119,7 +119,7 @@ export class SharesService {
     actor: Actor,
     defer: boolean,
   ): Promise<
-    | { status: "included"; successRate: number; trials: number }
+    | { status: "included"; successRate: number; trials: number; basis: string | null }
     | { status: "pending"; jobId: string }
     | { status: "unavailable" }
   > {
@@ -127,13 +127,13 @@ export class SharesService {
       const job = this.sim.startMonteCarlo(planId, { keepTrials: false, randomSeed: false }, actor);
       if (job.status === "succeeded") {
         const mc = this.sim.jobs.result(job.id) as MonteCarloResult;
-        return { status: "included", successRate: mc.successRate, trials: mc.trials };
+        return included(mc);
       }
       if (defer) return { status: "pending", jobId: job.id };
       const done = await this.sim.jobs.waitFor(job.id, 120_000);
       if (done.status !== "succeeded") return { status: "unavailable" };
       const mc = this.sim.jobs.result(job.id) as MonteCarloResult;
-      return { status: "included", successRate: mc.successRate, trials: mc.trials };
+      return included(mc);
     } catch {
       // The link still works without a Monte Carlo figure.
       return { status: "unavailable" };
@@ -150,6 +150,7 @@ export class SharesService {
     generatedAt: string,
     successRate: number,
     trials: number,
+    basis: string | null,
   ): void {
     const r = this.db.select().from(shareLinks).where(eq(shareLinks.id, linkId)).get();
     if (!r || r.revokedAt) return;
@@ -160,7 +161,12 @@ export class SharesService {
       .set({
         snapshot: {
           ...snap,
-          summary: { ...(snap.summary ?? {}), successRate, monteCarloTrials: trials },
+          summary: {
+            ...(snap.summary ?? {}),
+            successRate,
+            monteCarloTrials: trials,
+            ...(basis ? { successBasis: basis } : {}),
+          },
         },
         snapshotAt: nowIso(),
       })
@@ -174,7 +180,13 @@ export class SharesService {
       .then((done) => {
         if (done.status !== "succeeded") return;
         const mc = this.sim.jobs.result(jobId) as MonteCarloResult;
-        this.writeSuccessRate(linkId, generatedAt, mc.successRate, mc.trials);
+        this.writeSuccessRate(
+          linkId,
+          generatedAt,
+          mc.successRate,
+          mc.trials,
+          mc.returnsAdjustment?.label ?? null,
+        );
       })
       .catch(() => {
         // The link stays without a figure; Refresh can try again.
@@ -198,12 +210,14 @@ export class SharesService {
     const { result } = this.sim.projection(planId, { trace: "off" });
     let successRate: number | null = null;
     let trials: number | null = null;
+    let successBasis: string | null = null;
     let monteCarlo: ShareMonteCarlo = { status: "skipped" };
     if (o.successRate) {
       const figure = await this.monteCarloFigure(planId, actor, defer);
       if (figure.status === "included") {
         successRate = figure.successRate;
         trials = figure.trials;
+        successBasis = figure.basis;
         monteCarlo = { status: "included" };
       } else {
         monteCarlo = figure;
@@ -216,6 +230,7 @@ export class SharesService {
         ...o,
         successRate,
         trials,
+        successBasis,
       }),
       monteCarlo,
     };
@@ -372,6 +387,16 @@ export class SharesService {
   }
 }
 
+/** The figure a share link shows from a finished run, with the adjusted-history label if any. */
+function included(mc: MonteCarloResult) {
+  return {
+    status: "included" as const,
+    successRate: mc.successRate,
+    trials: mc.trials,
+    basis: mc.returnsAdjustment?.label ?? null,
+  };
+}
+
 /** Pure: the public payload for a projection. Nothing about the household's people, accounts or other plans. */
 export function buildPublicView(
   result: ProjectionResult,
@@ -383,6 +408,8 @@ export function buildPublicView(
     label: string | null;
     successRate: number | null;
     trials: number | null;
+    /** The adjusted-history label to show next to the chance of success, when it applies. */
+    successBasis?: string | null;
     expiresAt: string;
   },
 ) {
@@ -424,6 +451,7 @@ export function buildPublicView(
     summary: {
       successRate: o.successRate,
       monteCarloTrials: o.trials,
+      ...(o.successBasis ? { successBasis: o.successBasis } : {}),
       fundedThroughout: result.summary.firstShortfallYear === null,
       firstShortfallYear: result.summary.firstShortfallYear,
       retirementYear: result.summary.retirementYear,

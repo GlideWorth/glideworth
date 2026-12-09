@@ -4,12 +4,13 @@
  */
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type JSX, lazy, Suspense } from "react";
-import { Page } from "../../components/layout/app-shell";
+import { DetailedOnlyNote, Page } from "../../components/layout/app-shell";
 import { NotFound } from "../../components/layout/route-states";
 import { Select } from "../../components/ui/select";
 import { useCloudSession, useMode } from "../../lib/auth";
 import { cn } from "../../lib/cn";
 import { isDemo } from "../../lib/demo";
+import { useViewMode } from "../../lib/view-mode";
 import { serverReachable, useWorkspace } from "../../lib/workspace";
 import { ShareLinksPanel } from "../share/share-links";
 import { AboutSection } from "./about-section";
@@ -21,7 +22,7 @@ import { KeysSection } from "./keys-section";
 import { AuditSection, ConnectedAppsSection, PeopleSection } from "./people-section";
 import { PlanningSection } from "./planning-section";
 import { ProfileSection } from "./profile-section";
-import { CLOUD_SECTION_IDS, sectionsForMode, settingsSection } from "./sections";
+import { CLOUD_SECTION_IDS, sectionsInView, settingsSection } from "./sections";
 import { SectionIntro, SettingsGroup } from "./settings-ui";
 import { WebhooksSection } from "./webhooks-section";
 
@@ -72,8 +73,12 @@ export function SettingsPage() {
   const params = useParams({ strict: false }) as { section?: string };
   const navigate = useNavigate();
   const mode = useMode();
-  const sections = sectionsForMode(mode);
-  const current = settingsSection(params.section, mode);
+  const view = useViewMode().mode;
+  // The menu lists the view's sections; a direct link opens any section of this mode.
+  const listed = sectionsInView(mode, view);
+  const current = params.section === undefined ? listed[0] : settingsSection(params.section, mode);
+  const hiddenHere = !!current && !listed.some((s) => s.id === current.id);
+  const sections = hiddenHere && current ? [...listed, current] : listed;
   const { data: ws, isPending } = useWorkspace();
   const noWorkspace = useCloudSession()?.workspace === null;
   // Unknown ids (and a hosted section on a self-host server) are not this page.
@@ -148,6 +153,7 @@ export function SettingsPage() {
           </div>
         </nav>
         <div className="flex min-w-0 flex-col gap-5">
+          {hiddenHere ? <DetailedOnlyNote what={`“${current.label}”`} /> : null}
           {isCloudSection ? (
             <Suspense fallback={<CloudSectionPending />}>
               <CloudSettings section={current.id} />

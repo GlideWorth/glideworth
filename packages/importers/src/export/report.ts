@@ -9,6 +9,7 @@ import {
   type Plan,
   fmtMoney,
   type ProjectionResult,
+  historicalReturnsLabel,
   SAMPLING_METHOD_LABEL,
   toBasis,
   totalsMeasure,
@@ -218,6 +219,12 @@ export function buildReportData(
     },
     { label: "Currency / locale", value: `${doc.household.currency} / ${doc.household.locale}` },
   ];
+  const adjusted = historicalReturnsLabel(plan.monteCarlo);
+  if (adjusted)
+    assumptions.splice(assumptions.length - 1, 0, {
+      label: "Chance-of-success returns",
+      value: adjusted,
+    });
   if (plan.withdrawalStrategy?.enabled)
     assumptions.push({ label: "Withdrawal strategy", value: plan.withdrawalStrategy.rule.kind });
 

@@ -445,8 +445,8 @@ describe("existing plans are unchanged", () => {
 });
 
 describe("schema 6 -> 7: blended drawdown entries", () => {
-  it("is the current version; a v6 document loads unchanged; a v7 one may use the new entries", () => {
-    expect(SCHEMA_VERSION).toBe(7);
+  it("a v6 document loads unchanged; a v7 one may use the new entries", () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(7);
     const v6 = { ...structuredClone(createUkSampleDocument()), schemaVersion: 6 };
     const migrated = migrateDocument(structuredClone(v6));
     expect(migrated).toEqual(migrateDocument({ ...structuredClone(v6), schemaVersion: 7 }));
@@ -463,6 +463,8 @@ describe("schema 6 -> 7: blended drawdown entries", () => {
       ceiling: { kind: "bracket", rate: 0.2 },
       accountIds: [],
     });
-    expect(() => migrateDocument({ ...v7, schemaVersion: 8 })).toThrow(/newer than supported/);
+    expect(() => migrateDocument({ ...v7, schemaVersion: SCHEMA_VERSION + 1 })).toThrow(
+      /newer than supported/,
+    );
   });
 });

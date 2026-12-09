@@ -110,6 +110,9 @@ export function PartnerSummaryView() {
           </Block>
           <Block title="How sure is it?">
             <p>{m(s.confidence.text)}</p>
+            {s.confidence.basis ? (
+              <p className="mt-1 text-[13px] text-ink-2">{s.confidence.basis}</p>
+            ) : null}
             {s.confidence.level === "unknown" && fromApi ? (
               <Button
                 className="summary-noprint mt-2"

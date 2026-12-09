@@ -37,6 +37,7 @@ import { isDemo } from "../../lib/demo";
 import { setCompactNumbers } from "../../lib/format";
 import { useRestoreFocus } from "../../lib/restore-focus";
 import { useSettings } from "../../lib/settings";
+import { useViewMode, VIEW_MODES } from "../../lib/view-mode";
 import { useAppearanceSync, useThemeSync } from "../../lib/theme";
 import { LG, MD, useMediaQuery } from "../../lib/use-media";
 import { useServerUnreachable, useWorkspace } from "../../lib/workspace";
@@ -51,7 +52,7 @@ import { Tooltip, TooltipProvider } from "../ui/tooltip";
 import { ApiProblemHost } from "./api-problems-host";
 import { AuthGate, Splash } from "./auth-gate";
 import { GlideworthMark, Wordmark } from "./logo";
-import { DATA_NAV, NAV, type NavItem, SETTINGS_NAV } from "./nav";
+import { DATA_NAV, footerItemFor, hiddenInSimple, type NavItem, navFor, SETTINGS_NAV } from "./nav";
 
 const DemoChanceHost = lazy(() =>
   import("../../features/demo/demo-chance-host").then((m) => ({ default: m.DemoChanceHost })),
@@ -116,9 +117,10 @@ function NavLink({
 }
 
 function NavGroups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { mode } = useViewMode();
   return (
     <>
-      {NAV.map((g) => (
+      {navFor(mode).map((g) => (
         <div key={g.group} className="flex flex-col gap-0.5" data-tour={`nav-${g.group}`}>
           {collapsed ? (
             <div className="mx-auto my-1 h-px w-5 bg-border" aria-hidden />
@@ -131,6 +133,87 @@ function NavGroups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?:
         </div>
       ))}
     </>
+  );
+}
+
+/** Import & export and Settings, as the current view lists them. */
+function FooterLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { mode } = useViewMode();
+  return (
+    <>
+      {[DATA_NAV, SETTINGS_NAV].map((i) => {
+        const item = footerItemFor(i, mode);
+        return item ? (
+          <NavLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+        ) : null;
+      })}
+    </>
+  );
+}
+
+/**
+ * Simple / Detailed, always visible in the sidebar (and the phone drawer). Only changes what is shown.
+ * The collapsed sidebar shows one button that switches to the other view.
+ */
+export function ViewModeToggle({ collapsed }: { collapsed: boolean }) {
+  const { mode, setMode } = useViewMode();
+  if (collapsed) {
+    const next = mode === "simple" ? "detailed" : "simple";
+    const label = `Switch to ${next === "simple" ? "Simple" : "Detailed"} view`;
+    return (
+      <Tooltip content={label} side="right">
+        <button
+          type="button"
+          onClick={() => setMode(next)}
+          aria-label={label}
+          className="flex h-8 items-center justify-center rounded-md text-[11px] font-semibold text-ink-3 hover:bg-surface-2 hover:text-ink pointer-coarse:h-11"
+        >
+          {mode === "simple" ? "S" : "D"}
+        </button>
+      </Tooltip>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
+      <span className="text-[11.5px] text-ink-3">View</span>
+      <Segmented
+        size="sm"
+        aria-label="How much to show"
+        value={mode}
+        onChange={setMode}
+        options={VIEW_MODES.map((v) => ({ value: v.value, label: v.label, title: v.hint }))}
+      />
+    </div>
+  );
+}
+
+/** A page Simple view does not list, opened from a direct link: say so and offer Detailed. */
+function DetailedOnlyNotice() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const { mode } = useViewMode();
+  if (mode !== "simple" || !hiddenInSimple(path)) return null;
+  return <DetailedOnlyNote what="This page" />;
+}
+
+/** "<what> is part of Detailed view" with a one-click switch (pages, settings sections, editor parts). */
+export function DetailedOnlyNote({ what }: { what: string }) {
+  const { setMode } = useViewMode();
+  return (
+    <div
+      role="note"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-2/60 px-4 py-2.5 text-[12.5px] text-ink-2"
+    >
+      <span className="min-w-0 flex-1">
+        {what} is part of Detailed view. You are in Simple view, so it is not in the menu.
+      </span>
+      <button
+        type="button"
+        onClick={() => setMode("detailed")}
+        className="font-medium text-accent underline underline-offset-2 pointer-coarse:min-h-11"
+      >
+        Switch to Detailed
+      </button>
+    </div>
   );
 }
 
@@ -163,9 +246,9 @@ function Sidebar() {
         <NavGroups collapsed={collapsed} />
       </nav>
       <div className="flex flex-col gap-0.5 border-t border-border px-2.5 py-2">
+        <ViewModeToggle collapsed={collapsed} />
         <div data-tour="nav-data" className="flex flex-col gap-0.5">
-          <NavLink item={DATA_NAV} collapsed={collapsed} />
-          <NavLink item={SETTINGS_NAV} collapsed={collapsed} />
+          <FooterLinks collapsed={collapsed} />
         </div>
         {wide ? (
           <button
@@ -230,8 +313,8 @@ function NavDrawer() {
             <NavGroups collapsed={false} onNavigate={close} />
           </nav>
           <div className="flex flex-col gap-0.5 border-t border-border px-2.5 py-2 pb-safe">
-            <NavLink item={DATA_NAV} collapsed={false} onNavigate={close} />
-            <NavLink item={SETTINGS_NAV} collapsed={false} onNavigate={close} />
+            <ViewModeToggle collapsed={false} />
+            <FooterLinks collapsed={false} onNavigate={close} />
           </div>
           <style>
             {
@@ -976,6 +1059,7 @@ export function Page({
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
+      <DetailedOnlyNotice />
       {children}
     </div>
   );

@@ -166,6 +166,7 @@ export function compactMonteCarlo(result: MonteCarloResult, o: McViewOptions = {
     trials: result.trials,
     seed: result.seed,
     ...(result.dataset ? { dataset: result.dataset } : {}),
+    ...(result.returnsAdjustment ? { returnsAdjustment: result.returnsAdjustment } : {}),
     ...(result.warnings?.length ? { warnings: result.warnings } : {}),
     successRate: result.successRate,
     outcomeCounts: result.outcomeCounts,
@@ -191,18 +192,23 @@ export function compactMonteCarlo(result: MonteCarloResult, o: McViewOptions = {
   };
 }
 
-/** One sentence an agent can quote: the chance of success and, when it can fail, when. */
+/**
+ * What an agent can quote: the chance of success and, when it can fail, when; then, for history
+ * adjusted to the plan's own returns, the label that must go with the figure.
+ */
 export function mcHeadline(r: MonteCarloResult): string {
   const pct = `${Math.round(r.successRate * 1000) / 10}%`;
   const failed = r.trials - Math.round(r.successRate * r.trials);
   const years = r.failureYearHistogram ?? [];
+  const basis = r.returnsAdjustment ? ` ${r.returnsAdjustment.label}` : "";
   if (!failed)
-    return `${pct} chance of success: none of the ${r.trials} trials ran short of money.`;
+    return `${pct} chance of success: none of the ${r.trials} trials ran short of money.${basis}`;
   const first = years[0];
   const peak = [...years].sort((a, b) => b.count - a.count)[0];
   return (
     `${pct} chance of success: ${failed} of ${r.trials} trials ran short` +
-    (first && peak ? ` (earliest in ${first.year}, most often in ${peak.year}).` : ".")
+    (first && peak ? ` (earliest in ${first.year}, most often in ${peak.year}).` : ".") +
+    basis
   );
 }
 

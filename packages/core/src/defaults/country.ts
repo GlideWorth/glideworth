@@ -50,6 +50,12 @@ export interface CountryDefaults {
     dataset: DatasetId;
     /** Shown next to the dataset choice (coverage, licence, why a foreign dataset is used). */
     note: string;
+    /**
+     * How a new plan's historical runs use that history (`MonteCarloSettings.historicalReturns`):
+     * US households replay US history as recorded; everyone else replays its ups and downs shifted
+     * to the plan's own assumed returns, because their markets did not match the US record.
+     */
+    historicalReturns: "as-recorded" | "plan-assumptions";
   };
   /** Typical inflation assumption for the country. */
   inflation: number;
@@ -115,6 +121,17 @@ const GB_DATASET_NOTE =
   "history, where shares returned less, so leave a margin. You can switch to UK 1983-2025 in the " +
   "chance-of-success settings.";
 
+/**
+ * Added to the note of every country except the US: new plans there replay history shifted to the
+ * plan's own returns (`historicalReturns: 'plan-assumptions'`, stochastic/adjust.ts). Why:
+ * docs/design/uk-dataset-replacement.md (the same UK plan scored 48% on US history, 24% on long UK
+ * history).
+ */
+const ADJUSTED_HISTORY_NOTE =
+  "US shares did better than most other markets over that century, so new plans here keep history's " +
+  "pattern of good and bad years but shift it so the average returns match the plan's own assumptions. " +
+  "You can switch back to history as recorded in the chance-of-success settings.";
+
 const DATASET_NOTES: Record<DatasetId, string> = {
   "uk-1983":
     "UK history 1983-2025: UK inflation (ONS), Bank Rate and 10-year gilts (Bank of England), with US shares converted to sterling because no openly licensed UK share history exists. Only 43 years, all after 1982 (no 1970s inflation, no wartime years), and US shares beat UK shares over the period, so it is markedly more optimistic than long UK history. A plan longer than 43 years cannot use 'every start year once'.",
@@ -132,6 +149,27 @@ export function defaultsForCountry(
   country: string,
   opts: { region?: string | undefined; birthMonth?: MonthDate | undefined; year?: number } = {},
 ): CountryDefaults {
+  const d = countryDefaultsWithoutHistory(country, opts);
+  return d.country === "US"
+    ? { ...d, monteCarlo: { ...d.monteCarlo, historicalReturns: "as-recorded" } }
+    : {
+        ...d,
+        monteCarlo: {
+          ...d.monteCarlo,
+          historicalReturns: "plan-assumptions",
+          note: `${d.monteCarlo.note} ${ADJUSTED_HISTORY_NOTE}`,
+        },
+      };
+}
+
+type CountryDefaultsWithoutHistory = Omit<CountryDefaults, "monteCarlo"> & {
+  monteCarlo: Omit<CountryDefaults["monteCarlo"], "historicalReturns">;
+};
+
+function countryDefaultsWithoutHistory(
+  country: string,
+  opts: { region?: string | undefined; birthMonth?: MonthDate | undefined; year?: number },
+): CountryDefaultsWithoutHistory {
   const c = country.toUpperCase();
   const year = opts.year ?? 2026;
   switch (c) {
@@ -577,7 +615,7 @@ const INTL: Record<string, IntlSpec> = {
 function intlDefaults(
   c: string,
   opts: { region?: string | undefined; birthMonth?: MonthDate | undefined },
-): CountryDefaults {
+): CountryDefaultsWithoutHistory {
   const spec = INTL[c]!;
   const stack = estimateStack({ country: c, ...(opts.region ? { region: opts.region } : {}) });
   const by = opts.birthMonth ? Number(opts.birthMonth.slice(0, 4)) : undefined;
@@ -654,7 +692,8 @@ const LOCALE_BY_COUNTRY: Record<string, string> = {
  * Plan settings derived from the household's country, ready to spread into a new `PlanInput`
  * (templates, onboarding, samples, importers): tax mode / filing status / flat fallbacks, the
  * tax-year alignment, inflation, share returns of about 5% a year above that inflation
- * (`defaultStockReturn`) and the Monte Carlo dataset.
+ * (`defaultStockReturn`) and the Monte Carlo dataset (and, outside the US, history adjusted to the
+ * plan's own returns).
  */
 export function planDefaultsForHousehold(household: {
   location: Pick<Household["location"], "country"> & { region?: string | undefined };
@@ -677,7 +716,13 @@ export function planDefaultsForHousehold(household: {
       dividendYield: { kind: "fixed", rate: DEFAULT_DIVIDEND_YIELD },
       yearAlignment: d.taxYear.yearAlignment,
     },
-    monteCarlo: { dataset: d.monteCarlo.dataset },
+    // US plans leave `historicalReturns` unset (history as recorded, exactly as before it existed).
+    monteCarlo: {
+      dataset: d.monteCarlo.dataset,
+      ...(d.monteCarlo.historicalReturns === "plan-assumptions"
+        ? { historicalReturns: "plan-assumptions" as const }
+        : {}),
+    },
   };
 }
 

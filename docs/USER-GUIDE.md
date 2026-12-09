@@ -63,6 +63,22 @@ the plan. Prefer today's money when you think about whether you can afford a lif
 2060 is not a pound today. Be careful when you type "£2,000 a month": the frequency matters as much as the
 number.
 
+**Simple and Detailed view.** Glideworth has two views. **Simple** shows the essentials: the dashboard, Plan in
+brief, your current finances ("What you have now"), your plans and the plan editor ("Your plan": milestones,
+income, spending, assumptions, what-if and plan details), Results, Chance of success, Ideas and checks (why the
+plan works, checks on your inputs and the goal-seek solvers) and the basic settings. **Detailed** shows every page
+and setting. You choose once on the welcome screen (Simple is preselected) and can switch at any time from the
+**View** toggle at the bottom of the sidebar (or the phone menu) or in Settings → Appearance. Switching only
+changes what is listed: your plans and numbers are never changed or hidden, and a link to a Detailed page still
+opens it, with a "Switch to Detailed" button. The choice is saved with your sign-in, so it follows you to other
+devices. If you used Glideworth before this choice existed, you stay in Detailed until you switch.
+
+The pages and settings only Detailed lists: Progress, Cash flow, Taxes, Compare, Report, Estate and legacy, Custom
+charts, Import & export; in the plan editor Flows, Accounts, Property & debts, Withdrawals, Taxes and Chance of
+success settings; in Ideas and checks the tax strategy, Roth conversion, strategy matrix, scenario, survivor,
+sensitivity and guardrail panels; and in Settings check-ins, share links, connected apps, the audit log, API keys,
+webhooks and AI & integrations.
+
 **Assumptions we made for you.** Guided setup asks only a few questions, so it fills in the rest itself. Straight
 after setup the dashboard shows a card that lists those choices in plain words, read from your plan: how long the
 plan runs (to age 92 unless you said otherwise), the State Pension or Social Security it includes (in the UK, the
@@ -108,7 +124,8 @@ same steps in the web app, or use the API/MCP calls shown.
    tax and National Insurance by band, the personal allowance and its taper, dividend and savings allowances,
    capital gains tax, ISA and pension allowances, and the State Pension.
 3. **Choose the market history** (Chance of success, Settings, or the Plan editor's Monte Carlo settings). The
-   default is US history since 1928, in real terms. **UK since 1983** uses UK inflation, gilts and Bank Rate with
+   default is US history since 1928, adjusted so its average returns match your plan's assumptions (see the
+   limits below). **UK since 1983** uses UK inflation, gilts and Bank Rate with
    US shares in sterling; it is short and more optimistic than long UK history. See the limits below.
 4. **Read the deterministic result** (Results). It shows net worth year by year, the milestone dates, and any
    year money runs short. For Sam the plan is funded to the end; the first questions to ask are where the
@@ -398,9 +415,16 @@ A household that holds nothing abroad sees none of this except the country field
   wartime years, and US shares beat UK shares over the period, so it is markedly more optimistic than long UK
   history. A plan longer than 43 years cannot use "every start year once" on it.
 - **Every country defaults to US history 1928-2025, including the UK.** For UK plans that is a deliberate choice:
-  US 1928-2025 is longer and includes the Depression and the 1970s, so it is less optimistic than the UK set,
-  though still more favourable than long-run UK history. Results are in real terms, so you are testing against
-  American history after inflation. The reasoning, with numbers, is in `docs/design/uk-dataset-replacement.md`.
+  US 1928-2025 is longer and includes the Depression and the 1970s, so it is less optimistic than the UK set.
+  The reasoning, with numbers, is in `docs/design/uk-dataset-replacement.md`.
+- **Outside the US, new plans adjust that history to your own assumptions.** US shares did better than most
+  other markets over the last century, so replaying it as it happened would score a plan elsewhere against
+  returns it does not assume. New plans for households outside the US keep the pattern of good and bad years
+  (the crashes, the recoveries, the inflation of the 1970s) but lower (or raise) every year's growth in the same proportion, so that
+  over the long run shares, bonds, cash and inflation grow at the plan's assumed yearly rates. The chance of success then says "Uses
+  the ups and downs of US market history 1928-2025, adjusted so average returns match this plan's assumptions".
+  US plans, and plans made before this change, use history as recorded. Switch with **Returns** in the
+  chance-of-success settings: "Adjusted to this plan's returns" or "As recorded (unadjusted)".
 - **Two older data sets were withdrawn.** UK 1871-2020 (Jordà-Schularick-Taylor, non-commercial licence) and US
   1871-2025 (Shiller, no explicit licence). Plans that used them now run on UK 1983-2025 and US 1928-2025
   respectively and show a notice saying so; results differ from before. Self-hosters can download the Shiller

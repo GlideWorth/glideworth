@@ -754,6 +754,10 @@ export function importProjectionLab(
       // (defaultsForCountry; for UK households US 1928-2025 in real terms, with the reason in its note).
       monteCarlo: {
         dataset: countryDefaults.monteCarlo.dataset,
+        // An imported plan is a new plan: outside the US it replays history adjusted to its own returns.
+        ...(countryDefaults.monteCarlo.historicalReturns === "plan-assumptions"
+          ? { historicalReturns: "plan-assumptions" }
+          : {}),
         ...mapMonteCarlo(
           ctx,
           plan.montecarlo,

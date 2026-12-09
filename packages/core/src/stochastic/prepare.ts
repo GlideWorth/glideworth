@@ -19,7 +19,9 @@ import {
   type MonteCarloSettingsInput,
   withReplacedDataset,
 } from "../schema/montecarlo.js";
-import { HISTORICAL_SERIES } from "./data/index.js";
+import type { RateSpec } from "../schema/time.js";
+import { samplingWeights, usesAdjustedHistory, weightedMeans } from "./adjust.js";
+import { datasetLength, getMarketDataset, HISTORICAL_SERIES } from "./data/index.js";
 import { hashString } from "./math.js";
 import { type SamplerContext, trialCountFor } from "./samplers.js";
 import {
@@ -92,6 +94,11 @@ export function prepareRun(
   };
 
   const sampler: SamplerContext = { base, baseCurrency: input.household.currency };
+  if (usesAdjustedHistory(settings)) {
+    const ds = getMarketDataset(settings.dataset);
+    sampler.targets = assumedRates(input, base);
+    sampler.historyMeans = weightedMeans(ds, samplingWeights(settings, datasetLength(ds), periods));
+  }
   if (options.startYears) sampler.startYears = options.startYears;
   const totalTrials = trialCountFor(settings, periods, sampler);
   const from = Math.max(0, Math.min(totalTrials, options.trialOffset ?? 0));
@@ -152,6 +159,31 @@ export function prepareRun(
     sequenceYears,
     fingerprint,
   };
+}
+
+/**
+ * The plan's assumed rate for each market series and period, for adjusted history: a fixed
+ * assumption is that rate in every period (so a temporary `rateOverrides` stress test does not move
+ * the long-run level); any other assumption (a schedule, a historical sequence) is the deterministic
+ * projection's rate for the period.
+ */
+function assumedRates(input: SimulationInput, base: readonly MarketPeriod[]): MarketPeriod[] {
+  const a = input.plan.assumptions;
+  const specs: [keyof MarketPeriod, RateSpec][] = [
+    ["stocks", a.stockReturn],
+    ["dividendYield", a.dividendYield],
+    ["bonds", a.bondReturn],
+    ["bondYield", a.bondYield],
+    ["cash", a.cashReturn],
+    ["inflation", a.inflation],
+    ["crypto", a.cryptoReturn],
+  ];
+  return base.map((b) => {
+    const out: MarketPeriod = { ...b };
+    for (const [field, spec] of specs)
+      if (spec.kind === "fixed") (out[field] as number) = spec.rate;
+    return out;
+  });
 }
 
 /**

@@ -1666,6 +1666,19 @@ export function MonteCarloSection() {
                 ]}
               />
             ) : null}
+            {mc.method !== "normal" ? (
+              <EnumField
+                label="Returns"
+                value={mc.historicalReturns ?? "as-recorded"}
+                onChange={(historicalReturns) =>
+                  set({ historicalReturns }, "Change historical returns")
+                }
+                options={[
+                  { value: "plan-assumptions", label: "Adjusted to this plan's returns" },
+                  { value: "as-recorded", label: "As recorded (unadjusted)" },
+                ]}
+              />
+            ) : null}
           </FieldGrid>
           <FormField label="Random seed" help={HELP.seed}>
             {() => (

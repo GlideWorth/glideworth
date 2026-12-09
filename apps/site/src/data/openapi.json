@@ -2713,7 +2713,7 @@
      "schemaVersion": {
       "type": "number",
       "enum": [
-       7
+       8
       ]
      },
      "exportedAt": {
@@ -10259,6 +10259,13 @@
       "enum": [
        "uk-1871",
        "us-1871"
+      ]
+     },
+     "historicalReturns": {
+      "type": "string",
+      "enum": [
+       "as-recorded",
+       "plan-assumptions"
       ]
      },
      "distributionShape": {
@@ -18954,6 +18961,13 @@
          "us-1871"
         ]
        },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
+        ]
+       },
        "distributionShape": {
         "type": "string",
         "enum": [
@@ -19604,6 +19618,13 @@
          "us-1871"
         ]
        },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
+        ]
+       },
        "distributionShape": {
         "type": "string",
         "enum": [
@@ -20040,6 +20061,13 @@
          "us-1871"
         ]
        },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
+        ]
+       },
        "distributionShape": {
         "type": "string",
         "enum": [
@@ -20467,6 +20495,13 @@
         "enum": [
          "uk-1871",
          "us-1871"
+        ]
+       },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
         ]
        },
        "distributionShape": {
@@ -20900,6 +20935,13 @@
         "enum": [
          "uk-1871",
          "us-1871"
+        ]
+       },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
         ]
        },
        "distributionShape": {
@@ -21337,6 +21379,13 @@
         "enum": [
          "uk-1871",
          "us-1871"
+        ]
+       },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
         ]
        },
        "distributionShape": {
@@ -21983,6 +22032,13 @@
          "us-1871"
         ]
        },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
+        ]
+       },
        "distributionShape": {
         "type": "string",
         "enum": [
@@ -22541,6 +22597,28 @@
       "required": [
        "success",
        "endNetWorthReal"
+      ]
+     },
+     "returnsAdjustment": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "plan-assumptions"
+        ]
+       },
+       "label": {
+        "type": "string"
+       },
+       "short": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "kind",
+       "label",
+       "short"
       ]
      },
      "warnings": {
@@ -23360,6 +23438,13 @@
          "us-1871"
         ]
        },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
+        ]
+       },
        "distributionShape": {
         "type": "string",
         "enum": [
@@ -23826,6 +23911,13 @@
         "enum": [
          "uk-1871",
          "us-1871"
+        ]
+       },
+       "historicalReturns": {
+        "type": "string",
+        "enum": [
+         "as-recorded",
+         "plan-assumptions"
         ]
        },
        "distributionShape": {
@@ -24392,6 +24484,10 @@
          "integer",
          "null"
         ]
+       },
+       "basis": {
+        "type": "string",
+        "description": "What the simulated markets were based on, when that needs saying next to the figure (history adjusted to the plan's own returns)."
        }
       },
       "required": [
@@ -25167,6 +25263,13 @@
       "enum": [
        "show",
        "dismissed"
+      ]
+     },
+     "viewMode": {
+      "type": "string",
+      "enum": [
+       "simple",
+       "detailed"
       ]
      }
     }

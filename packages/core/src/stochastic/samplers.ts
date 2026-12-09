@@ -7,6 +7,7 @@ import { ScenarioError, ValidationError } from "../errors.js";
 import { Assumptions } from "../schema/assumptions.js";
 import type { MonteCarloSettings } from "../schema/montecarlo.js";
 import type { RateSpec } from "../schema/time.js";
+import { adjustedYear, type DatasetMeans, usesAdjustedHistory } from "./adjust.js";
 import { datasetLength, getMarketDataset, type MarketDataset } from "./data/index.js";
 import { chiSquare, cholesky } from "./math.js";
 import type { Rng } from "./rng.js";
@@ -24,6 +25,14 @@ export interface SamplerContext {
   startYears?: readonly number[];
   /** The household's base currency (needed for `settings.fx`; FX shocks are skipped without it). */
   baseCurrency?: string;
+  /**
+   * The plan's assumed rates per period, for `historicalReturns: 'plan-assumptions'` (history shifted
+   * to these averages, stochastic/adjust.ts). Defaults to `base`. Unlike `base` they leave out
+   * temporary `rateOverrides` (a stress test is not the plan's long-run assumption).
+   */
+  targets?: readonly MarketPeriod[];
+  /** The history's averages to shift from (`samplingWeights` for the run); default: plain averages. */
+  historyMeans?: DatasetMeans;
 }
 
 let defaultBaseCache: MarketPeriod | null = null;
@@ -324,6 +333,22 @@ function sampleHistoricalPath(
   const crypto = settings.distributions.crypto;
   const drawer = makeDrawer(settings.distributionShape ?? "normal");
   const out: MarketPeriod[] = new Array(periods);
+  if (usesAdjustedHistory(settings)) {
+    // History shifted to the plan's own long-run returns (stochastic/adjust.ts). Draws the same
+    // random numbers as the as-recorded path, so the years chosen are the same.
+    for (let i = 0; i < periods; i++) {
+      const base = baseAt(ctx, i);
+      const target = ctx.targets?.[i] ?? ctx.targets?.[ctx.targets.length - 1] ?? base;
+      const k = idx[i]!;
+      const zc = rng.normal();
+      out[i] = {
+        ...adjustedYear(ds, k, target, base, v, ctx.historyMeans),
+        crypto: v.crypto ? drawer.draw(crypto, zc) : base.crypto,
+        sourceYear: ds.firstYear + k,
+      };
+    }
+    return { periods: out };
+  }
   for (let i = 0; i < periods; i++) {
     const base = baseAt(ctx, i);
     const k = idx[i]!;

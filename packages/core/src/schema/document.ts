@@ -11,7 +11,7 @@ import { Timestamp } from "./primitives.js";
 import { ProgressSnapshot, UserSettings } from "./progress-settings.js";
 
 /** Bump when a breaking schema change ships, and add a migration below. */
-export const SCHEMA_VERSION = 7 as const;
+export const SCHEMA_VERSION = 8 as const;
 
 /** The `app` marker every document is written with. */
 export const DOCUMENT_APP = "glideworth" as const;
@@ -108,6 +108,16 @@ export const MIGRATIONS: Migration[] = [
       "the drawdown order may contain 'proportional' (several accounts drawn together by balance) and 'fillToCeiling' (pre-tax accounts drawn up to a taxable-income ceiling) entries; no data change",
     // Additive change: nothing to rewrite. The version bump stops an older build from reading a
     // document whose drawdown order uses the new entries.
+    up: (raw) => raw,
+  },
+  {
+    from: 7,
+    describe:
+      "Monte Carlo settings may carry historicalReturns ('as-recorded' or 'plan-assumptions': history shifted to the plan's own returns, the default for new plans outside the US). Stored plans are not rewritten: without the field they keep replaying history as recorded, so their results do not move.",
+    // Additive change: nothing to rewrite. Saved plans cannot show whether their Monte Carlo method was
+    // chosen or just the default (every stored plan holds the parsed settings), so none is switched.
+    // The version bump stops an older build from silently dropping the field and running a plan on
+    // unadjusted history.
     up: (raw) => raw,
   },
 ];

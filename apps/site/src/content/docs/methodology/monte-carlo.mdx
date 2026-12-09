@@ -34,6 +34,23 @@ success section. The API and MCP take the method as `method`.
 Trials run from 1 to 10,000, default 1,000. A series switched off for variation uses the deterministic
 projection's rates. Datasets are described on [Historical data](/docs/methodology/historical-data/).
 
+## History adjusted to your assumptions
+
+The bundled history is the US market from 1928 to 2025, one of the best-performing markets of the last century.
+For a household outside the US, replaying it as it happened would test the plan against returns the plan does not
+assume. So new plans outside the US use it adjusted: the order and size of the good and bad years are kept (the
+crashes, the recoveries, the inflation of the 1970s and how shares, bonds and inflation moved together), but every
+year's growth after inflation is scaled by the same factor so that, over the long run, shares, bonds and cash grow at
+the plan's own assumed rates (the compound, or annualised, average), and inflation averages the plan's. Dividend and
+bond yields are scaled to the plan's yields. The averages are weighted by how often the chosen method uses each
+year, so the simulated compound average return equals the plan's for every method.
+
+Wherever the chance of success appears, an adjusted result says so: "Uses the ups and downs of US market history
+1928-2025, adjusted so average returns match this plan's assumptions." US plans, and plans made before the
+adjustment existed, use history as recorded. Change it with **Returns** in the Chance of success settings, or
+`historicalReturns` (`plan-assumptions` or `as-recorded`) in the API and MCP. The normal method ignores it: it
+already draws around its own means.
+
 ## Seeds and reproducibility
 
 The random number generator is seeded, and each trial derives its own seed from the run's seed and the trial number.

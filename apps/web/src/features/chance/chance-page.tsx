@@ -7,6 +7,8 @@ import {
   MonteCarloSettings,
   type ProjectionResult,
 } from "@glideworth/core";
+import { useViewMode } from "../../lib/view-mode";
+import { HelpTip } from "../../components/ui/help-tip";
 import { Dices, Loader2, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SuccessGauge } from "../../components/charts/mini";
@@ -55,6 +57,7 @@ import { FxRiskSettings } from "./fx-risk";
 import { McCancelled, poolSize, runChanceOfSuccess, runTrialDetail } from "./mc-pool";
 import { useMcStore } from "./mc-store";
 import { MethodAdvanced, SAMPLING_METHOD_OPTIONS } from "./method-advanced";
+import { ReturnsBasisNote } from "./returns-basis-note";
 
 type Status = "idle" | "running" | "done" | "error" | "cancelled";
 
@@ -66,6 +69,22 @@ const DATASET_NOTE: Record<MarketDatasetId, string> = {
   "us-1928": "Default. Calendar-year US stocks, 10-year Treasuries, T-bills and CPI.",
   "uk-1983":
     "UK inflation, gilts and Bank Rate, with US shares in sterling (no open UK share history).",
+};
+
+/** `MonteCarloSettings.historicalReturns` choices (core stochastic/adjust.ts). */
+export const HISTORICAL_RETURNS_OPTIONS = [
+  { value: "plan-assumptions", label: "Adjusted to this plan's returns" },
+  { value: "as-recorded", label: "As recorded (unadjusted)" },
+];
+
+export const HISTORICAL_RETURNS_HINT: Record<
+  NonNullable<MonteCarloSettings["historicalReturns"]>,
+  string
+> = {
+  "plan-assumptions":
+    "Keeps history's pattern of good and bad years, but shifts every year by the same amount so the average returns and inflation match this plan's assumptions. The default for new plans outside the US.",
+  "as-recorded":
+    "Replays each year exactly as it happened. US shares did better than most other markets over the last century, so outside the US this can look optimistic.",
 };
 
 function DatasetChooser({
@@ -93,6 +112,21 @@ function DatasetChooser({
           />
         )}
       </Field>
+      <Field label="Returns">
+        {(id) => (
+          <Select
+            id={id}
+            value={value.historicalReturns ?? "as-recorded"}
+            onValueChange={(r) =>
+              set({ historicalReturns: r as MonteCarloSettings["historicalReturns"] })
+            }
+            options={HISTORICAL_RETURNS_OPTIONS}
+          />
+        )}
+      </Field>
+      <div className="text-[11.5px] leading-relaxed text-ink-2">
+        {HISTORICAL_RETURNS_HINT[value.historicalReturns ?? "as-recorded"]}
+      </div>
       {ds ? (
         <div className="flex flex-col gap-1.5 rounded-md bg-surface-2 p-2.5 text-[11.5px] leading-relaxed text-ink-2">
           <div className="font-medium text-ink">{ds.label}</div>
@@ -568,6 +602,7 @@ export function TrialExplorer({
 
 export function ChanceView() {
   const { plan, input, result: det, isLoading, error: detError, basis, f, doc } = useAnalysis();
+  const simple = useViewMode().mode === "simple";
   const cloud = useMode() === "cloud";
   const theme = useResolvedTheme();
   const currencies = useMemo(
@@ -671,9 +706,21 @@ export function ChanceView() {
     <Page
       title="Chance of success"
       description={
-        plan
-          ? `How often “${plan.name}” survives across many market histories, in today's money.`
-          : undefined
+        plan ? (
+          simple ? (
+            <>
+              How often “{plan.name}” survives across many market histories, in today&rsquo;s money.{" "}
+              <HelpTip label="How is this worked out?">
+                Glideworth replays your plan many times (each replay is a &ldquo;trial&rdquo;), each
+                with a different run of good and bad years for markets and prices. This is called a
+                Monte Carlo simulation. The chance of success is the share of trials in which every
+                year&rsquo;s spending is paid for. It shows how sturdy the plan is, not a forecast.
+              </HelpTip>
+            </>
+          ) : (
+            `How often “${plan.name}” survives across many market histories, in today's money.`
+          )
+        ) : undefined
       }
       actions={
         <>
@@ -814,6 +861,7 @@ export function ChanceView() {
                         color: outcomeColor(theme, c.id, c.kind, i),
                       }))}
                     />
+                    <ReturnsBasisNote result={mc} className="mt-2 max-w-[220px] text-center" />
                   </div>
                   <div className="flex flex-col gap-1">
                     <div className="eyebrow mb-1">Outcomes · click to filter trials</div>

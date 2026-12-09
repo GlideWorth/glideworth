@@ -2,6 +2,7 @@
 import { formatMonth, parseMonth, totalsMeasure } from "../engine/index.js";
 import { ScenarioError, ValidationError } from "../errors.js";
 import type { MonteCarloSettings } from "../schema/montecarlo.js";
+import { historicalReturnsLabels } from "./adjust.js";
 import { datasetReplacedWarnings } from "./data/index.js";
 import { correlation, nearestRankSorted, percentileSorted, ranks } from "./math.js";
 import {
@@ -135,6 +136,7 @@ export function summarizeMonteCarlo(
     if (f >= 0) failCounts.set(f, (failCounts.get(f) ?? 0) + 1);
   }
   const replaced = datasetReplacedWarnings(settings);
+  const adjusted = historicalReturnsLabels(settings);
   const failureYearHistogram = [...failCounts.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([y, count]) => ({ year: shard.years[y]!, count }));
@@ -160,6 +162,7 @@ export function summarizeMonteCarlo(
     representativeTrials: representative(summaries),
     split: settings.splitAtMilestoneId ? splitStats(shard, settings.splitAtMilestoneId, ps) : null,
     deterministic: shard.deterministic,
+    ...(adjusted ? { returnsAdjustment: { kind: "plan-assumptions" as const, ...adjusted } } : {}),
     ...(replaced.length ? { warnings: replaced } : {}),
   };
 }

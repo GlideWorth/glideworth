@@ -1,4 +1,5 @@
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useViewMode, VIEW_MODES } from "../../lib/view-mode";
 import { useChartPrefs } from "../../components/charts/chart-prefs";
 import { Segmented } from "../../components/ui/segmented";
 import { Switch } from "../../components/ui/switch";
@@ -15,6 +16,7 @@ export function AppearanceSection() {
   const setPatterns = useChartPrefs((s) => s.setPatterns);
   const { settings } = useSettings();
   const save = useUpdateSettings();
+  const view = useViewMode();
   const setTheme = (theme: ThemePref) => {
     ui.setTheme(theme);
     save.mutate({ theme });
@@ -24,6 +26,23 @@ export function AppearanceSection() {
       <SectionIntro title="Appearance">
         How Glideworth looks and moves. Light and dark both meet WCAG AA contrast.
       </SectionIntro>
+      <SettingsGroup
+        title="How much to show"
+        description="Only changes which pages and settings are listed. Your plans and numbers stay exactly the same, and you can switch back at any time (also from the sidebar)."
+      >
+        <SettingRow
+          label="View"
+          hint="Simple: the essentials. Detailed: every page and setting."
+          where="server"
+        >
+          <Segmented
+            aria-label="How much to show"
+            value={view.mode}
+            onChange={view.setMode}
+            options={VIEW_MODES.map((v) => ({ value: v.value, label: v.label, title: v.hint }))}
+          />
+        </SettingRow>
+      </SettingsGroup>
       <SettingsGroup title="Theme">
         <div
           className="grid grid-cols-3 gap-2 px-5 py-4 sm:gap-3"

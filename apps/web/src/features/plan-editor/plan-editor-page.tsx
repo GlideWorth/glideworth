@@ -9,7 +9,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { AlertTriangle, ChartArea, Command, History, ListTree, RotateCcw } from "lucide-react";
 import { Tabs as T } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
-import { Page } from "../../components/layout/app-shell";
+import { DetailedOnlyNote, Page } from "../../components/layout/app-shell";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardHeader } from "../../components/ui/card";
@@ -23,6 +23,7 @@ import { cn } from "../../lib/cn";
 import { isDemo } from "../../lib/demo";
 import { formatMonth } from "../../lib/format";
 import { useMediaQuery } from "../../lib/use-media";
+import { useViewMode } from "../../lib/view-mode";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
 import { PlanDetailsFields } from "../plans/plans-page";
@@ -51,6 +52,7 @@ import {
   SECTION_OF_ITEM,
   SECTIONS,
   type SectionId,
+  SIMPLE_SECTIONS,
   useConsumeIntent,
 } from "./state/intent";
 import { timeContext } from "./state/resolve";
@@ -128,6 +130,19 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
   useLiveProjection(plan.id);
   const xl = useMediaQuery("(min-width: 1280px)");
   const [section, setSection] = useState<SectionId>("income");
+  const view = useViewMode().mode;
+  // Simple lists fewer sections with plainer labels; a hidden one opened by a link stays listed while open.
+  const nav =
+    view === "simple"
+      ? NAV.filter((s) => SIMPLE_SECTIONS.has(s.id) || s.id === section).map((s) => ({
+          id: s.id,
+          label: SIMPLE_SECTIONS.get(s.id) ?? s.label,
+        }))
+      : NAV;
+  const hiddenSection =
+    view === "simple" && !SIMPLE_SECTIONS.has(section)
+      ? NAV.find((s) => s.id === section)?.label
+      : undefined;
   const [open, setOpen] = useState<Open>(null);
   const [timelineCollapsed, setTimelineCollapsed] = useState(false);
   const addEvent = useAddEvent();
@@ -262,7 +277,7 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
               aria-label="Plan sections"
               className="-mx-1 flex gap-0.5 overflow-x-auto px-1 pb-1 lg:sticky lg:top-4 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
             >
-              {NAV.map((s) => (
+              {nav.map((s) => (
                 <T.Trigger
                   key={s.id}
                   value={s.id}
@@ -276,6 +291,7 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
               ))}
             </T.List>
             <div className="flex min-w-0 flex-col gap-5">
+              {hiddenSection ? <DetailedOnlyNote what={`“${hiddenSection}”`} /> : null}
               <T.Content value="milestones" className="flex flex-col gap-5 outline-none">
                 <MilestonesSection onOpen={(id) => setOpen({ kind: "milestone", id })} />
               </T.Content>

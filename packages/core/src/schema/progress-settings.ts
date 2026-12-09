@@ -125,6 +125,12 @@ export const UserPreferences = z
      * from Settings or the plan's assumptions), 'dismissed' once the person closes it.
      */
     assumptionsCard: z.enum(["show", "dismissed"]).optional(),
+    /**
+     * How much of the app to show: 'simple' (the essentials, plainer labels) or 'detailed' (every page
+     * and setting). Only changes what is shown, never plan data. Absent = not chosen yet; the app then
+     * shows 'detailed', so people who used Glideworth before the choice existed see no change.
+     */
+    viewMode: z.enum(["simple", "detailed"]).optional(),
   })
   .meta({ id: "UserPreferences" });
 export type UserPreferences = z.infer<typeof UserPreferences>;

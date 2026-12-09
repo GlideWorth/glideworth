@@ -214,6 +214,29 @@ history is shorter and likely to look more favourable.
   because `apps/api` was being changed by another engineer at the time. Regenerate it with
   `pnpm --filter @glideworth/site snapshot:openapi` once that work lands.
 
+## Adjusted history for plans outside the US (decided 2026-12-08)
+
+The table above shows the problem with the default: the same UK plan scored 48% on `us-1928` and 24% on long UK
+history (3,300/month). The owner decided: US households keep US history as recorded; for every other country, new
+plans keep the historical sequences but shift them so the long-run average real return matches the plan's own
+assumed returns (`MonteCarloSettings.historicalReturns: 'plan-assumptions'`, `stochastic/adjust.ts`), with a label
+wherever the chance of success is shown. This keeps what the history is good for (the sequence of crashes and
+recoveries, the 1970s inflation, how the series moved together) and takes the level from the plan, which the plan
+audit already holds to about 5% above inflation for shares. Shifting is per series and the same in every year:
+1 + the real total return of shares and of bonds, and 1 + the real return of cash, are multiplied by
+(1 + plan) / (history's compound average), so the compound (annualised) average real return equals the plan's;
+inflation moves by (plan - history average); dividend and bond yields are scaled to the plan's. The history
+averages are weighted by how often the sampling method visits each year (random restarts favour later years,
+blocks and windows the middle ones), so the simulated compound average equals the plan's for each method.
+
+Matching the compound rather than the simple average (added 2026-12-08): the plan's rate is a rate money
+compounds at, and with shares swinging about 19% a year a simple-average match compounds about 1.8 points a year
+lower. Measured on the UK sample at 3,300/month (random restarts, 1,000 trials), simple-average matching scored
+5.4%, well below long UK history's 24%, so the compound match was chosen.
+
+Stored plans could not be told apart (every saved plan holds parsed settings, so a default method looks the same as
+a chosen one), so only new plans get it; schema 8 adds the field without rewriting anything.
+
 ## Repository history
 
 The derived `uk-1871` file (`jst.generated.ts`) is not part of this repository's published history: the

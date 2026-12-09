@@ -36,11 +36,14 @@ export interface SettingsSection {
     | "Account"
     | "Workspace";
   keywords: string;
+  /** Listed in Simple view. Sections without it are Detailed-only (a direct link still opens them). */
+  simple?: true;
 }
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     id: "profile",
+    simple: true,
     label: "Profile & locale",
     description: "Currency, number and date formats, tax year.",
     icon: UserRound,
@@ -49,6 +52,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "appearance",
+    simple: true,
     label: "Appearance",
     description: "Theme, density, hide amounts, motion and chart preferences.",
     icon: Palette,
@@ -58,6 +62,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "planning",
+    simple: true,
     label: "Planning defaults",
     description:
       "New-plan assumptions, spending and tax definitions, simulation and success bands.",
@@ -84,6 +89,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "people",
+    simple: true,
     label: "People & access",
     description: "Invite a partner or adviser; roles, invites and passphrase resets.",
     icon: Users,
@@ -108,6 +114,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "data",
+    simple: true,
     label: "Data",
     description: "Export, import, restore and delete.",
     icon: Database,
@@ -140,6 +147,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     id: "about",
+    simple: true,
     label: "About",
     description: "Versions, tax data years and sources.",
     icon: Info,
@@ -155,6 +163,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 export const CLOUD_SECTIONS: SettingsSection[] = [
   {
     id: "account",
+    simple: true,
     label: "Account",
     description: "Your name, email address, sign-in alerts, your data and deleting your account.",
     icon: UserRound,
@@ -163,6 +172,7 @@ export const CLOUD_SECTIONS: SettingsSection[] = [
   },
   {
     id: "security",
+    simple: true,
     label: "Security",
     description: "Password, two-factor sign-in, recovery codes and signed-in browsers.",
     icon: ShieldCheck,
@@ -171,6 +181,7 @@ export const CLOUD_SECTIONS: SettingsSection[] = [
   },
   {
     id: "workspace",
+    simple: true,
     label: "Workspace",
     description: "Name, AI assistant changes, support access, export and deletion.",
     icon: Building2,
@@ -179,6 +190,7 @@ export const CLOUD_SECTIONS: SettingsSection[] = [
   },
   {
     id: "members",
+    simple: true,
     label: "Members",
     description: "Invite people, change roles, transfer ownership or leave.",
     icon: Users,
@@ -187,6 +199,7 @@ export const CLOUD_SECTIONS: SettingsSection[] = [
   },
   {
     id: "billing",
+    simple: true,
     label: "Billing",
     description: "Your plan, trial, subscription and invoices.",
     icon: CreditCard,
@@ -212,6 +225,13 @@ export const sectionsForMode = (mode: AppMode): SettingsSection[] =>
  * appearance and planning defaults. Keys, webhooks, people, sharing, check-ins and data need an account.
  */
 const DEMO_SECTION_IDS: readonly string[] = ["profile", "appearance", "planning"];
+
+/**
+ * The sections a mode lists in a view. Simple keeps the basics (formats, appearance, planning defaults,
+ * people, data, about, and on hosted the account, security, workspace, members and billing screens).
+ */
+export const sectionsInView = (mode: AppMode, view: "simple" | "detailed"): SettingsSection[] =>
+  view === "detailed" ? sectionsForMode(mode) : sectionsForMode(mode).filter((s) => s.simple);
 
 export const DEVELOPER_DOCS_ICON = Code2;
 

@@ -131,6 +131,18 @@ export const MonteCarloSettings = z
      */
     replacedDataset: z.enum(RETIRED_DATASET_IDS).optional(),
     /**
+     * How the historical methods use the dataset's returns.
+     *  - 'as-recorded' (also when absent, as in every plan saved before schema version 8): each year
+     *    exactly as it happened.
+     *  - 'plan-assumptions': the sequence of good and bad years is kept, but every year is shifted by
+     *    the same amount so that, over the whole dataset, the average real return of shares (price plus
+     *    dividends), bonds (price plus yield) and cash, and average inflation, equal this plan's own
+     *    assumptions. Dividend and bond yields are scaled to the plan's yields. The default for new
+     *    plans outside the US, whose own markets did not match the US record (stochastic/adjust.ts).
+     * The normal (parametric) method ignores it: it already draws around its own means.
+     */
+    historicalReturns: z.enum(["as-recorded", "plan-assumptions"]).optional(),
+    /**
      * Shape of the random draws for method 'normal'. 'lognormal' draws 1 + r from a log-normal with
      * the configured arithmetic mean and standard deviation (returns can never fall below -100%).
      */

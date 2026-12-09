@@ -59,6 +59,7 @@ import {
 import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
 import { PrivateText } from "../../components/ui/private-text";
+import { ReturnsBasisNote } from "../chance/returns-basis-note";
 
 const WIDGETS = [
   ["metrics", "Plan headline metrics"],
@@ -534,7 +535,10 @@ export function DashboardView() {
                   mc.example ? (
                     "Example data"
                   ) : (
-                    `${mc.result.trials.toLocaleString(f.locale)} trials`
+                    <>
+                      {`${mc.result.trials.toLocaleString(f.locale)} trials`}
+                      <ReturnsBasisNote result={mc.result} compact />
+                    </>
                   )
                 ) : (
                   <Link to="/chance" className="underline">

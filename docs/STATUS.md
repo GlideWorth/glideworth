@@ -120,6 +120,16 @@ Old plans naming them are read as `uk-1983` / `us-1928` and show a `DATASET_REPL
 and the euro area have no history of their own, so they test against US history. Datasets are not updated
 automatically. Crypto has no history and is sampled from a distribution.
 
+**Adjusted history outside the US** (`MonteCarloSettings.historicalReturns`, schema 8). New plans for households
+outside the US replay US history's sequence of good and bad years, with each year's growth after inflation scaled
+by the same factor every year, so the compound (annualised) average real return of shares, bonds and cash, and
+average inflation, equal the plan's own assumptions (`stochastic/adjust.ts`); the averages are weighted by how often
+the chosen method uses each year, so the simulated average matches the plan for every method. Results carry `returnsAdjustment` with a label, shown wherever the
+chance of success is. US plans, and every plan saved before schema 8, replay history as recorded; a plan can switch
+in its Monte Carlo settings. Saved plans cannot show whether their method was chosen or just the default, so none
+was switched automatically. What the shift keeps from US history: the size and order of its swings, its crashes
+and inflation shocks, and how shares, bonds and inflation moved together; not the level of its returns.
+
 ### Tax-year coverage
 
 Later years carry the last known rates forward and index thresholds with inflation (or per the threshold policy);

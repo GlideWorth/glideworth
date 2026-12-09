@@ -182,6 +182,14 @@ export const MonteCarloResult = z
     split: SplitStatistics.nullable().optional(),
     /** The deterministic projection of the same plan (plan assumptions), for reference. */
     deterministic: z.object({ success: z.boolean(), endNetWorthReal: z.number() }).optional(),
+    /**
+     * Present when the run replayed history shifted to the plan's own assumed returns
+     * (`historicalReturns: 'plan-assumptions'`). `label` is the plain-language sentence to show next
+     * to the chance of success wherever it appears; `short` fits under the figure in a small tile.
+     */
+    returnsAdjustment: z
+      .object({ kind: z.literal("plan-assumptions"), label: z.string(), short: z.string() })
+      .optional(),
     /** Notices about the run itself, e.g. DATASET_REPLACED when the settings named a retired dataset. */
     warnings: z.array(SimWarning).optional(),
   })

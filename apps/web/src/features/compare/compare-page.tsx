@@ -43,6 +43,7 @@ import {
 } from "./compare-model";
 import { type SessionScenario, useScenarioStore } from "./scenario-store";
 import { PrivateText } from "../../components/ui/private-text";
+import { ReturnsBasisNote } from "../chance/returns-basis-note";
 
 interface Candidate {
   id: string;
@@ -409,7 +410,16 @@ export function CompareView() {
                       return (
                         <TD key={c.id} numeric className="px-2 sm:px-3">
                           {e && e.planVersion === c.plan.version ? (
-                            `${f.percent(e.result.successRate, 0)}${e.example ? " (example)" : ""}`
+                            <>
+                              {`${f.percent(e.result.successRate, 0)}${e.example ? " (example)" : ""}`}
+                              {e.example ? null : (
+                                <ReturnsBasisNote
+                                  result={e.result}
+                                  compact
+                                  className="text-[11px] font-normal text-ink-3"
+                                />
+                              )}
+                            </>
                           ) : (
                             <span className="text-ink-3">not run</span>
                           )}

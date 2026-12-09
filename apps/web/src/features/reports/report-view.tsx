@@ -23,6 +23,7 @@ import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
 import { byKindSeries, kindLabel, taxRegime } from "../taxes/tax-model";
 import { PrivateText } from "../../components/ui/private-text";
+import { ReturnsBasisNote } from "../chance/returns-basis-note";
 
 const PRINT_CSS = `
 @media print {
@@ -260,6 +261,7 @@ export function ReportView() {
                 </div>
               ))}
             </div>
+            {mc && !mc.example ? <ReturnsBasisNote result={mc.result} className="mt-2" /> : null}
           </Section>
 
           <Section title="Net worth projection">

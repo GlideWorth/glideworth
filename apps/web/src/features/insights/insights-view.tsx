@@ -10,6 +10,7 @@ import {
   currentYearSpending,
   scalableFlowIds,
 } from "@glideworth/core";
+import { useViewMode } from "../../lib/view-mode";
 import {
   AlertTriangle,
   CircleAlert,
@@ -1197,10 +1198,16 @@ function ScenarioGallery({
 
 export function InsightsView() {
   const { plan, input, result, isLoading, error, index, doc } = useAnalysis();
+  const { mode, setMode } = useViewMode();
+  const simple = mode === "simple";
   return (
     <Page
-      title="Insights"
-      description="Explain the plan, solve for the numbers you need, and stress-test it before life does."
+      title={simple ? "Ideas and checks" : "Insights"}
+      description={
+        simple
+          ? "Why the plan works or falls short, checks on what you entered, and the numbers you would need to change."
+          : "Explain the plan, solve for the numbers you need, and stress-test it before life does."
+      }
     >
       {isLoading ? <ChartLoading /> : null}
       {error ? <ErrorState error={error} title="The plan could not be simulated" /> : null}
@@ -1211,18 +1218,34 @@ export function InsightsView() {
             <AuditPanel input={input} result={result} />
           </div>
           <GoalSeekPanel input={input} result={result} plan={plan} asOf={input.finances.asOf} />
-          <TaxStrategyPanel input={input} plan={plan} />
-          {input.household.location.country === "US" ? (
-            <RothConversionPanel input={input} plan={plan} />
-          ) : null}
-          <StrategyMatrixPanel input={input} plan={plan} />
-          <ScenarioGallery input={input} result={result} plan={plan} />
-          <TemplateGallery input={input} result={result} />
-          <SurvivorPanel input={input} result={result} />
-          <div className="grid gap-5 xl:grid-cols-2">
-            <SensitivityPanel input={input} result={result} />
-            <GuardrailsPanel input={input} plan={plan} />
-          </div>
+          {simple ? (
+            <p className="text-[12.5px] text-ink-3">
+              Tax strategy, Roth conversions, strategy comparisons, scenarios, survivor, sensitivity
+              and guardrail analyses are in Detailed view.{" "}
+              <button
+                type="button"
+                onClick={() => setMode("detailed")}
+                className="font-medium text-accent underline underline-offset-2"
+              >
+                Switch to Detailed
+              </button>
+            </p>
+          ) : (
+            <>
+              <TaxStrategyPanel input={input} plan={plan} />
+              {input.household.location.country === "US" ? (
+                <RothConversionPanel input={input} plan={plan} />
+              ) : null}
+              <StrategyMatrixPanel input={input} plan={plan} />
+              <ScenarioGallery input={input} result={result} plan={plan} />
+              <TemplateGallery input={input} result={result} />
+              <SurvivorPanel input={input} result={result} />
+              <div className="grid gap-5 xl:grid-cols-2">
+                <SensitivityPanel input={input} result={result} />
+                <GuardrailsPanel input={input} plan={plan} />
+              </div>
+            </>
+          )}
         </>
       ) : null}
     </Page>

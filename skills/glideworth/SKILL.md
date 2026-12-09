@@ -170,6 +170,10 @@ the item and leaves its amounts as they were; the result's `warnings` names them
 Something a plan still uses cannot be removed: archive it (`update` with `{"archived": true}`) or change the plan
 first.
 
+When a `run_monte_carlo` result has `returnsAdjustment`, the run used US market history shifted to the plan's own
+assumed returns (the default for new plans outside the US). Its `headline` already ends with the label; if you
+quote the chance of success without the headline, quote `returnsAdjustment.label` with it.
+
 `optimise_plan` only searches the levers you give it, with the deterministic projection (no Monte Carlo):
 say so when you report its answer, and check the chance of success of the result with `run_monte_carlo` on a
 branch before the user acts on it.

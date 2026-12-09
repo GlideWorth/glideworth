@@ -17,6 +17,8 @@ import { confirmAction } from "../../components/ui/confirm-dialog";
 import { toast } from "../../components/ui/toaster";
 import { isExplainedProblem } from "../../lib/api-problems";
 import { useMode } from "../../lib/auth";
+import { usePreferences } from "../../lib/preferences";
+import { useViewMode, VIEW_MODES, type ViewMode } from "../../lib/view-mode";
 import { useWorkspace } from "../../lib/workspace";
 import { usePrefs } from "../../stores/prefs";
 import { clearHandoff, readHandoff } from "../cloud/handoff";
@@ -54,8 +56,19 @@ export function WelcomePage() {
   const [handoff, setHandoff] = useState(() => (cloud ? readHandoff() : null));
   const hasData = ws?.source === "api";
   const offline = ws && ws.source === "sample" && !ws.firstRun;
+  // Simple / Detailed: asked once, here. Simple is preselected for someone new; anyone who already has
+  // data (or chose before) starts from what they have, so opening this page never switches them.
+  const stored = usePreferences().prefs.viewMode;
+  const { setMode } = useViewMode();
+  const [picked, setView] = useState<ViewMode | null>(null);
+  const view: ViewMode = picked ?? stored ?? (hasData ? "detailed" : "simple");
+  /** Save the choice when the person picks a way to start (so the preselected Simple counts too). */
+  const commitView = () => {
+    if (view !== stored) setMode(view);
+  };
 
   const loadSample = async (s: (typeof SAMPLES)[number]) => {
+    commitView();
     if (
       hasData &&
       !(await confirmAction({
@@ -128,6 +141,8 @@ export function WelcomePage() {
           ) : null}
         </section>
 
+        <ViewChoice value={view} onChange={setView} />
+
         {handoff ? (
           <HandoffOffer
             handoff={handoff}
@@ -144,7 +159,7 @@ export function WelcomePage() {
             body="A two-minute guided setup: where you live, who is in the plan, a few balances, income, spending and when you would like to retire."
             footer={
               <Button variant="primary" className="w-full" asChild>
-                <Link to="/welcome/setup">
+                <Link to="/welcome/setup" onClick={commitView}>
                   Begin setup <ArrowRight />
                 </Link>
               </Button>
@@ -186,12 +201,12 @@ export function WelcomePage() {
             footer={
               <div className="flex flex-col gap-2">
                 <Button className="w-full" asChild>
-                  <Link to="/import" search={{ tab: "projectionlab" }}>
+                  <Link to="/import" search={{ tab: "projectionlab" }} onClick={commitView}>
                     Import from ProjectionLab
                   </Link>
                 </Button>
                 <Button variant="ghost" className="w-full" asChild>
-                  <Link to="/import" search={{ tab: "csv" }}>
+                  <Link to="/import" search={{ tab: "csv" }} onClick={commitView}>
                     Import CSV files
                   </Link>
                 </Button>
@@ -220,6 +235,47 @@ export function WelcomePage() {
         </footer>
       </div>
     </div>
+  );
+}
+
+/** "How much do you want to see?": one clear choice, one sentence each. */
+function ViewChoice({ value, onChange }: { value: ViewMode; onChange: (v: ViewMode) => void }) {
+  return (
+    <fieldset className="mb-6 max-w-[640px]">
+      <legend className="text-[13px] font-semibold text-ink">
+        How much of the app do you want to see?
+      </legend>
+      <p className="mt-0.5 text-[12.5px] text-ink-3">
+        You can change this at any time in the sidebar or in Settings. It never changes your plan.
+      </p>
+      <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+        {VIEW_MODES.map((m) => (
+          <label
+            key={m.value}
+            className={`flex cursor-pointer items-start gap-2.5 rounded-lg border bg-surface px-3.5 py-2.5 text-[13px] transition-colors ${
+              value === m.value
+                ? "border-accent/60 bg-accent-soft/40"
+                : "border-border hover:border-border-strong"
+            }`}
+          >
+            <input
+              type="radio"
+              name="view-mode"
+              value={m.value}
+              checked={value === m.value}
+              onChange={() => onChange(m.value)}
+              className="mt-0.5 accent-[var(--accent)]"
+            />
+            <span>
+              <span className="font-semibold text-ink">{m.label}</span>
+              <span className="block text-ink-2">
+                {m.value === "simple" ? "The essentials." : "Every page and setting."}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

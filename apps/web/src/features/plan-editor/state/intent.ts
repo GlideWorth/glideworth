@@ -30,6 +30,19 @@ export const SECTIONS = [
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]["id"];
 
+/**
+ * The plan-editor sections Simple view lists, with plainer labels where the usual one is jargon.
+ * Detailed lists every section. A hidden section still opens when something links to it.
+ */
+export const SIMPLE_SECTIONS: ReadonlyMap<SectionId, string> = new Map<SectionId, string>([
+  ["milestones", "Milestones"],
+  ["income", "Income"],
+  ["expenses", "Spending"],
+  ["assumptions", "Assumptions"],
+  ["whatif", "What-if"],
+  ["details", "Plan details"],
+]);
+
 export type Intent =
   | { kind: "section"; section: SectionId }
   | { kind: "add-income"; type: IncomeType }

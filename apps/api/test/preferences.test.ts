@@ -51,6 +51,19 @@ describe("my preferences", () => {
     expect((await owner.req("/api/v1/settings")).json).toEqual(before);
   });
 
+  it("keeps the Simple / Detailed view per person, next to other preferences", async () => {
+    h = setup();
+    const owner = browser(h.app);
+    await owner.req(`${A}/setup`, { method: "POST", body: { passphrase: "owner pass one two" } });
+    await owner.req(P, { method: "PATCH", body: { assumptionsCard: "show" } });
+    const r = await owner.req(P, { method: "PATCH", body: { viewMode: "simple" } });
+    expect(r.json).toEqual({ assumptionsCard: "show", viewMode: "simple" });
+    expect(
+      (await owner.req(P, { method: "PATCH", body: { viewMode: "sideways" } })).status,
+    ).toBeGreaterThanOrEqual(400);
+    expect((await owner.req(P)).json.viewMode).toBe("simple");
+  });
+
   it("rejects values outside the schema", async () => {
     h = setup();
     const owner = browser(h.app);

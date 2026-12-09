@@ -165,6 +165,9 @@ function SharedBody({
           sub={hidden ? "Amounts hidden by the owner" : basisLabel}
         />
       </div>
+      {sum.successBasis && sum.successRate !== null ? (
+        <p className="-mt-2 text-[12.5px] text-ink-3">Chance of success: {sum.successBasis}</p>
+      ) : null}
 
       {!hidden ? (
         <Card>

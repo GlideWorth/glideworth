@@ -726,6 +726,12 @@ export function simulationRoutes({ app, svc }: RouteCtx) {
         level: z.enum(["high", "good", "uncertain", "low", "unknown"]),
         successRate: z.number().nullable(),
         trials: z.number().int().nullable(),
+        basis: z
+          .string()
+          .optional()
+          .describe(
+            "What the simulated markets were based on, when that needs saying next to the figure (history adjusted to the plan's own returns).",
+          ),
       }),
       survivor: z.object({
         text: z.string(),

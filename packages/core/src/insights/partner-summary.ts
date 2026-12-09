@@ -20,6 +20,8 @@ export const PARTNER_SUMMARY_SURVIVOR_AGES = [70, 80, 90] as const;
 export interface PartnerSummaryMonteCarlo {
   successRate: number;
   trials: number;
+  /** Set when the run replayed history shifted to the plan's own returns (`MonteCarloResult`). */
+  returnsAdjustment?: { label: string } | undefined;
   sequenceRisk?: {
     years: number;
     anchor: "retirement" | "planStart";
@@ -88,6 +90,12 @@ export interface PartnerSummary {
     level: ConfidenceLevel;
     successRate: number | null;
     trials: number | null;
+    /**
+     * What the simulated markets were based on, when that needs saying next to the figure: the
+     * adjusted-history label (`MonteCarloResult.returnsAdjustment`). Kept out of `text`, whose every
+     * number is an engine figure; show it with the confidence sentence.
+     */
+    basis?: string;
   };
   survivor: {
     text: string;
@@ -279,11 +287,13 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
     const level = levelOf(mc.successRate);
     const pct = fig("successRate", "percent", mc.successRate, "monteCarlo.successRate");
     const n = fig("trials", "count", mc.trials, "monteCarlo.trials");
+    const basis = mc.returnsAdjustment?.label;
     confidence = {
       text: `The plan is ${LEVEL_TEXT[level]}: it pays for everything in ${pct} of ${n} simulated futures with different markets and inflation.`,
       level,
       successRate: mc.successRate,
       trials: mc.trials,
+      ...(basis ? { basis } : {}),
     };
   }
 

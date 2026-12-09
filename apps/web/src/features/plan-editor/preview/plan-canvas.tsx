@@ -1,0 +1,681 @@
+/**
+ * The plan editor's pinned chart: what you have over time, on the same time axis as the timeline
+ * below it. After an edit it keeps the projection from before as a dashed line and says what moved,
+ * with an Undo. Hovering, or focusing the chart and using the arrow keys, picks a year; the timeline
+ * draws the same line.
+ */
+import type { Plan, ProjectionResult, ValueBasis } from "@glideworth/core";
+import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Undo2, X } from "lucide-react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { create } from "zustand";
+import { Chart } from "../../../components/charts/echarts";
+import { axisStyle, baseOption, type ChartTokens } from "../../../components/charts/tokens";
+import { Button } from "../../../components/ui/button";
+import { Segmented } from "../../../components/ui/segmented";
+import { cn } from "../../../lib/cn";
+import { formatMoney } from "../../../lib/format";
+import { usePreferences, useUpdatePreferences } from "../../../lib/preferences";
+import { useMediaQuery } from "../../../lib/use-media";
+import { useFormat } from "../../../lib/workspace";
+import { useUi } from "../../../stores/ui";
+import { undo } from "../state/doc-store";
+import { formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
+import {
+  chanceChip,
+  describeEdit,
+  type LastChange,
+  type OutcomeChip,
+  outcomeChips,
+  sameProjection,
+} from "./change-note";
+import { useChangeChance } from "./use-change-chance";
+import { dismissChange, usePreview } from "./use-live-projection";
+import {
+  AXIS_RIGHT,
+  CARD_PAD,
+  nearestPoint,
+  type PeriodPoint,
+  periodPoints,
+  pointsInRange,
+  type TimeRange,
+  type TimeScale,
+  yearTicks,
+} from "./time-axis";
+
+// ---------------------------------------------------------------------------------------------
+// Remembered per person
+// ---------------------------------------------------------------------------------------------
+
+export function usePlanCanvasPrefs(): {
+  collapsed: boolean;
+  setCollapsed: (v: boolean) => void;
+  range: TimeRange;
+  setRange: (r: TimeRange) => void;
+} {
+  const { prefs } = usePreferences();
+  const update = useUpdatePreferences();
+  return {
+    collapsed: prefs.planChart === "collapsed",
+    setCollapsed: (v) => update.mutate({ planChart: v ? "collapsed" : "shown" }),
+    range: prefs.planTimeRange ?? "next-15",
+    setRange: (r) => update.mutate({ planTimeRange: r }),
+  };
+}
+
+export const RANGE_OPTIONS: { value: TimeRange; label: string }[] = [
+  { value: "next-15", label: "Next 15 years" },
+  { value: "whole", label: "Whole plan" },
+];
+
+// ---------------------------------------------------------------------------------------------
+// The year being looked at (shared with the timeline)
+// ---------------------------------------------------------------------------------------------
+
+export const useTimeCursor = create<{ month: number | null }>(() => ({ month: null }));
+
+// ---------------------------------------------------------------------------------------------
+// The card
+// ---------------------------------------------------------------------------------------------
+
+export function PlanCanvas({
+  plan,
+  tctx,
+  scale,
+}: {
+  plan: Plan;
+  tctx: TimeContext;
+  scale: TimeScale;
+}) {
+  const { running, invalid, error, result, change } = usePreview();
+  const prefs = usePlanCanvasPrefs();
+  const basis = useUi((s) => s.basis);
+  const phone = !useMediaQuery("(min-width: 640px)");
+  const height = phone ? 120 : 150;
+  return (
+    <section
+      aria-label="Your money over time"
+      className="rounded-[var(--radius-card)] border border-border bg-surface shadow-card"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2">
+        <button
+          type="button"
+          onClick={() => prefs.setCollapsed(!prefs.collapsed)}
+          aria-expanded={!prefs.collapsed}
+          className="flex items-center gap-1.5 text-[13.5px] font-semibold pointer-coarse:min-h-11"
+        >
+          {prefs.collapsed ? (
+            <ChevronRight className="size-4 text-ink-3" />
+          ) : (
+            <ChevronDown className="size-4 text-ink-3" />
+          )}
+          What you have over time
+          <span className="text-[12px] font-normal text-ink-3">
+            · {basis === "real" ? "today's money" : "future money"}
+          </span>
+        </button>
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1 text-[11.5px] text-ink-3" aria-live="polite">
+            {invalid ? (
+              <span className="text-warning">Paused: fix highlighted fields</span>
+            ) : running ? (
+              <>
+                <Loader2 className="size-3 animate-spin" /> Updating
+              </>
+            ) : null}
+          </span>
+          <Segmented
+            size="sm"
+            aria-label="Time shown"
+            value={prefs.range}
+            onChange={prefs.setRange}
+            options={RANGE_OPTIONS}
+          />
+        </div>
+      </header>
+      {error ? (
+        <div
+          role="alert"
+          className="mx-3 mb-2 flex items-start gap-2 rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-[12px] text-negative"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+      <ChangeNote tctx={tctx} change={change} basis={basis} />
+      {prefs.collapsed ? null : (
+        <div className="pb-2" style={{ paddingInline: CARD_PAD }}>
+          <CanvasChart
+            plan={plan}
+            tctx={tctx}
+            scale={scale}
+            result={result}
+            change={change}
+            basis={basis}
+            height={height}
+          />
+          <Legend change={!!change && !sameProjection(change.before.result, change.after.result)} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Legend({ change }: { change: boolean }) {
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-3">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-0.5 w-3.5 rounded bg-accent" /> Your plan now
+      </span>
+      {change ? (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0 w-3.5 border-t border-dashed border-ink-3" /> Before your change
+        </span>
+      ) : null}
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2 rotate-45 rounded-[1px] bg-ochre" /> Milestone
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-1.5 rounded-full bg-negative" /> Shortfall
+      </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The note
+// ---------------------------------------------------------------------------------------------
+
+function ChangeNote({
+  tctx,
+  change,
+  basis,
+}: {
+  tctx: TimeContext;
+  change: LastChange | null;
+  basis: ValueBasis;
+}) {
+  const f = useFormat();
+  const chance = useChangeChance(change);
+  const what = useMemo(
+    () =>
+      change
+        ? describeEdit(change.before.plan, change.after.plan, {
+            moneyIn: f.moneyIn,
+            currency: f.currency,
+            resolve: (r) => resolveRef(r, tctx),
+            month: (m) => formatMonthIndex(m, f.locale),
+          })
+        : null,
+    [change, f, tctx],
+  );
+  const chips = useMemo(() => {
+    if (!change) return [];
+    const out: OutcomeChip[] = outcomeChips(change.before.result, change.after.result, basis, (v) =>
+      f.money(v, true),
+    );
+    const c = chanceChip(chance.before, chance.after, (v) => f.percent(v, 0));
+    if (c) out.push(c);
+    return out;
+  }, [change, basis, f, chance.before, chance.after]);
+  return (
+    // Always mounted, so screen readers announce a new note politely.
+    <div aria-live="polite" aria-atomic="true">
+      {change && what ? (
+        <div
+          key={change.id}
+          className="mx-3 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border bg-surface-2/50 px-3 py-2 text-[12.5px]"
+        >
+          <div className="min-w-0">
+            <span className="text-ink-3">{what.subject ? "You changed " : ""}</span>
+            <b className="font-semibold text-ink">
+              {what.subject ?? "Your last change"}
+              {what.from && what.to ? (
+                <span className="num">
+                  : {what.from} → {what.to}
+                </span>
+              ) : null}
+            </b>
+          </div>
+          <ul className="flex flex-wrap gap-1.5" aria-label="What changed">
+            {chips.map((c) => (
+              <Chip key={c.id} chip={c} />
+            ))}
+            {chance.pending ? (
+              <li className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[12px] text-ink-3">
+                <Loader2 className="size-3 animate-spin" /> Checking chance it lasts…
+              </li>
+            ) : null}
+            {!chips.length && !chance.pending ? (
+              <li className="text-[12px] text-ink-3">
+                The headline numbers stayed the same; the line moved a little.
+              </li>
+            ) : null}
+          </ul>
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                for (let i = 0; i < change.steps; i++) undo();
+              }}
+            >
+              <Undo2 /> Undo
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Dismiss this note"
+              onClick={dismissChange}
+            >
+              <X />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Chip({ chip }: { chip: OutcomeChip }) {
+  return (
+    <li className="num inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[12px] whitespace-nowrap text-ink-2 ring-1 ring-border">
+      {chip.label}: {chip.from} → <b className="font-semibold text-ink">{chip.to}</b>
+    </li>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The chart
+// ---------------------------------------------------------------------------------------------
+
+interface Mark {
+  id: string;
+  name: string;
+  month: number;
+  value: number;
+  label: boolean;
+}
+
+/** Net worth at a month, read off the line between the two nearest year-end points. */
+export function valueAt(points: PeriodPoint[], month: number): number | null {
+  if (!points.length) return null;
+  if (month <= points[0]!.month) return points[0]!.value;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    if (month <= b.month)
+      return a.value + ((b.value - a.value) * (month - a.month)) / (b.month - a.month);
+  }
+  return points[points.length - 1]!.value;
+}
+
+function CanvasChart({
+  plan,
+  tctx,
+  scale,
+  result,
+  change,
+  basis,
+  height,
+}: {
+  plan: Plan;
+  tctx: TimeContext;
+  scale: TimeScale;
+  result: ProjectionResult | null;
+  change: LastChange | null;
+  basis: ValueBasis;
+  height: number;
+}) {
+  const f = useFormat();
+  const points = useMemo(() => periodPoints(result, basis), [result, basis]);
+  const showBefore = !!change && !sameProjection(change.before.result, change.after.result);
+  const beforePoints = useMemo(
+    () => (showBefore && change ? periodPoints(change.before.result, basis) : []),
+    [showBefore, change, basis],
+  );
+  const marks = useMemo<Mark[]>(
+    () =>
+      plan.milestones
+        .filter((m) => m.enabled)
+        .flatMap((m) => {
+          const at = tctx.milestoneMonth[m.id];
+          if (at == null || at < scale.start || at > scale.end) return [];
+          const v = valueAt(points, at);
+          return v === null
+            ? []
+            : [{ id: m.id, name: m.name, month: at, value: v, label: m.kind === "retirement" }];
+        }),
+    [plan.milestones, tctx, scale.start, scale.end, points],
+  );
+  const build = useCallback(
+    (t: ChartTokens) =>
+      buildOption(t, {
+        scale,
+        points: pointsInRange(points, scale),
+        before: pointsInRange(beforePoints, scale),
+        shortfall: result
+          ? points.filter((p) => result.periods[p.index]!.totals.shortfall > 0.5)
+          : [],
+        marks,
+        locale: f.locale,
+        currency: f.currency,
+      }),
+    [scale, points, beforePoints, result, marks, f.locale, f.currency],
+  );
+  if (!result)
+    return <div style={{ height }} className="animate-pulse rounded-lg bg-surface-2/60" />;
+  return (
+    <div className="relative" style={{ height }}>
+      <Chart
+        build={build}
+        height={height}
+        ariaLabel={`What you have over time, ${basis === "real" ? "in today's money" : "in future money"}${showBefore ? ", with the line from before your last change" : ""}`}
+      />
+      <Cursor
+        scale={scale}
+        tctx={tctx}
+        points={points}
+        before={showBefore ? beforePoints : null}
+        marks={marks}
+        height={height}
+      />
+    </div>
+  );
+}
+
+const PLOT_TOP = 10;
+const PLOT_BOTTOM = 22;
+
+function buildOption(
+  t: ChartTokens,
+  o: {
+    scale: TimeScale;
+    points: PeriodPoint[];
+    before: PeriodPoint[];
+    shortfall: PeriodPoint[];
+    marks: Mark[];
+    locale: string;
+    currency: string;
+  },
+) {
+  const ax = axisStyle(t);
+  const ticks = yearTicks(o.scale).map((y) => y * 12);
+  const xy = (p: { month: number; value: number }) => [p.month, p.value];
+  return {
+    ...baseOption(t),
+    animationDuration: 260,
+    grid: {
+      left: o.scale.gutter,
+      right: AXIS_RIGHT,
+      top: PLOT_TOP,
+      bottom: PLOT_BOTTOM,
+      containLabel: false,
+    },
+    legend: { show: false },
+    tooltip: { show: false },
+    xAxis: {
+      type: "value",
+      min: o.scale.start,
+      max: o.scale.end,
+      ...ax,
+      splitLine: { show: false },
+      axisTick: { show: true, customValues: ticks, lineStyle: { color: t.border } },
+      axisLabel: {
+        ...ax.axisLabel,
+        customValues: ticks,
+        formatter: (v: number) => String(Math.round(v / 12)),
+      },
+    },
+    yAxis: {
+      type: "value",
+      ...ax,
+      splitNumber: 3,
+      axisLabel: {
+        ...ax.axisLabel,
+        formatter: (v: number) =>
+          formatMoney(v, { locale: o.locale, currency: o.currency, compact: true }),
+      },
+    },
+    series: [
+      {
+        name: "Before your change",
+        type: "line",
+        symbol: "none",
+        silent: true,
+        smooth: 0.2,
+        clip: true,
+        lineStyle: { width: 1.5, color: t.ink3, type: "dashed" },
+        itemStyle: { color: t.ink3 },
+        data: o.before.map(xy),
+        z: 1,
+      },
+      {
+        name: "Your plan now",
+        type: "line",
+        symbol: "none",
+        silent: true,
+        smooth: 0.2,
+        clip: true,
+        lineStyle: { width: 2, color: t.accent },
+        itemStyle: { color: t.accent },
+        areaStyle: {
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: `${t.accent}33` },
+              { offset: 1, color: `${t.accent}00` },
+            ],
+          },
+        },
+        data: o.points.map(xy),
+        z: 2,
+      },
+      {
+        name: "Shortfall",
+        type: "scatter",
+        silent: true,
+        symbolSize: 6,
+        clip: true,
+        itemStyle: { color: t.negative },
+        data: o.shortfall.map(xy),
+        z: 3,
+      },
+      {
+        name: "Milestones",
+        type: "scatter",
+        silent: true,
+        symbol: "diamond",
+        symbolSize: 10,
+        clip: false,
+        itemStyle: { color: t.ochre, borderColor: t.surface, borderWidth: 1.5 },
+        label: {
+          show: false,
+          position: "top",
+          distance: 6,
+          color: t.ink,
+          fontSize: 11,
+          formatter: "{b}",
+        },
+        data: o.marks.map((m) => ({
+          name: m.name,
+          value: [m.month, m.value],
+          // Near the right edge the name sits to the left of the marker so it is not cut off.
+          label: {
+            show: m.label,
+            ...(o.scale.x(m.month) > o.scale.width - 70 ? { position: "left" } : {}),
+          },
+        })),
+        z: 4,
+      },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The year cursor: mouse, touch and keyboard
+// ---------------------------------------------------------------------------------------------
+
+function Cursor({
+  scale,
+  tctx,
+  points,
+  before,
+  marks,
+  height,
+}: {
+  scale: TimeScale;
+  tctx: TimeContext;
+  points: PeriodPoint[];
+  before: PeriodPoint[] | null;
+  marks: Mark[];
+  height: number;
+}) {
+  const f = useFormat();
+  const month = useTimeCursor((s) => s.month);
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = useMemo(
+    () => points.filter((p) => p.month >= scale.start && p.month <= scale.end),
+    [points, scale.start, scale.end],
+  );
+  const point = month === null ? null : nearestPoint(visible, month);
+  useEffect(() => () => useTimeCursor.setState({ month: null }), []);
+
+  const setFromPointer = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const p = nearestPoint(visible, scale.monthAt(e.clientX - r.left));
+    useTimeCursor.setState({ month: p?.month ?? null });
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!visible.length) return;
+    const i = point ? visible.indexOf(point) : 0;
+    const to = {
+      ArrowRight: i + 1,
+      ArrowUp: i + 1,
+      ArrowLeft: i - 1,
+      ArrowDown: i - 1,
+      PageUp: i + 5,
+      PageDown: i - 5,
+      Home: 0,
+      End: visible.length - 1,
+    }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    useTimeCursor.setState({
+      month: visible[Math.max(0, Math.min(visible.length - 1, to))]!.month,
+    });
+  };
+
+  const text = point ? describePoint(point, tctx, before, marks, (v) => f.money(v, true)) : null;
+  const x = point ? scale.x(point.month) : 0;
+  const flip = x > scale.width - 170;
+  return (
+    <>
+      <div
+        ref={ref}
+        role="slider"
+        tabIndex={0}
+        aria-label="Year on the chart and timeline"
+        aria-valuemin={visible[0]?.year}
+        aria-valuemax={visible[visible.length - 1]?.year}
+        aria-valuenow={point?.year ?? visible[0]?.year}
+        aria-valuetext={text?.spoken ?? "Use the arrow keys to move through the years"}
+        className="absolute rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        style={{
+          left: scale.gutter,
+          top: 0,
+          width: scale.width,
+          height: height - PLOT_BOTTOM + 6,
+          touchAction: "pan-y",
+        }}
+        onPointerMove={setFromPointer}
+        onPointerDown={setFromPointer}
+        onPointerLeave={() => {
+          if (document.activeElement !== ref.current) useTimeCursor.setState({ month: null });
+        }}
+        onFocus={() => {
+          if (month === null && visible[0]) useTimeCursor.setState({ month: visible[0].month });
+        }}
+        onBlur={() => useTimeCursor.setState({ month: null })}
+        onKeyDown={onKey}
+      />
+      {point && text ? (
+        <>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute w-px bg-ink/45"
+            style={{
+              left: scale.gutter + x,
+              top: PLOT_TOP - 4,
+              height: height - PLOT_TOP - PLOT_BOTTOM + 4,
+            }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute z-10 rounded-md border border-border bg-surface px-2 py-1 text-[11.5px] leading-snug shadow-pop"
+            style={{
+              top: 2,
+              left: flip ? undefined : scale.gutter + x + 8,
+              right: flip ? scale.width - x + 8 + AXIS_RIGHT : undefined,
+            }}
+          >
+            {text.lines}
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function describePoint(
+  p: PeriodPoint,
+  tctx: TimeContext,
+  before: PeriodPoint[] | null,
+  marks: Mark[],
+  money: (v: number) => string,
+): { lines: ReactNode; spoken: string } {
+  const ages = tctx.people
+    .filter((x) => p.ages[x.id] !== undefined)
+    .map((x) => {
+      const age = Math.floor(p.ages[x.id]!);
+      return tctx.people.length > 1 ? `${x.name} ${age}` : `age ${age}`;
+    })
+    .join(", ");
+  const was = before?.find((b) => b.year === p.year);
+  const here = marks.filter((m) => m.month > p.month - 12 && m.month <= p.month).map((m) => m.name);
+  const head = `End of ${p.year}${ages ? ` · ${ages}` : ""}`;
+  const spoken = [
+    head,
+    money(p.value),
+    was ? `${money(was.value)} before your change` : null,
+    here.length ? here.join(", ") : null,
+  ]
+    .filter(Boolean)
+    .join(". ");
+  return {
+    spoken,
+    lines: (
+      <>
+        <div className="num font-semibold whitespace-nowrap text-ink">{head}</div>
+        <div className="num whitespace-nowrap text-ink-2">{money(p.value)}</div>
+        {was ? (
+          <div className="num whitespace-nowrap text-ink-3">Before: {money(was.value)}</div>
+        ) : null}
+        {here.length ? (
+          <div className={cn("whitespace-nowrap text-ochre")}>{here.join(", ")}</div>
+        ) : null}
+      </>
+    ),
+  };
+}

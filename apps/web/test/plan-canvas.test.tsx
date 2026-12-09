@@ -1,0 +1,279 @@
+/**
+ * The plan editor's chart and timeline: one time axis, the "what did my last edit do?" note, and the
+ * remembered time range.
+ */
+import {
+  buildSimulationInput,
+  type Plan,
+  type ProjectionResult,
+  type SimulationInput,
+  simulate,
+} from "@glideworth/core";
+import { createSampleDocument } from "@glideworth/core/samples";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Timeline } from "../src/features/plan-editor/components/timeline";
+import {
+  chanceChip,
+  describeEdit,
+  emptyTracker,
+  outcomeChips,
+  type Shown,
+  stepsBetween,
+  trackShown,
+} from "../src/features/plan-editor/preview/change-note";
+import { useTimeCursor, valueAt } from "../src/features/plan-editor/preview/plan-canvas";
+import {
+  gutterFor,
+  nearestPoint,
+  periodPoints,
+  timeScale,
+  visibleRange,
+  yearTicks,
+} from "../src/features/plan-editor/preview/time-axis";
+import type { HistoryEntry } from "../src/features/plan-editor/state/doc-store";
+import { timeContext } from "../src/features/plan-editor/state/resolve";
+
+const mutate = vi.fn();
+let stored: Record<string, unknown> = {};
+vi.mock("../src/lib/preferences", () => ({
+  usePreferences: () => ({ prefs: stored, isLoading: false }),
+  useUpdatePreferences: () => ({ mutate }),
+}));
+
+afterEach(() => {
+  cleanup();
+  mutate.mockReset();
+  stored = {};
+  useTimeCursor.setState({ month: null });
+});
+
+const doc = createSampleDocument();
+const plan = doc.plans.find((p) => p.isMain)!;
+
+function run(p: Plan): { result: ProjectionResult; input: SimulationInput } {
+  const d = { ...doc, plans: doc.plans.map((x) => (x.id === p.id ? p : x)) };
+  const input = buildSimulationInput(d, p.id);
+  return { input, result: simulate({ ...input, options: { ...input.options, strict: false } }) };
+}
+
+const withSpending = (p: Plan, value: number): Plan => ({
+  ...p,
+  expenses: p.expenses.map((e, i) => (i === 0 ? { ...e, amount: { ...e.amount, value } } : e)),
+});
+
+describe("one time axis for the chart and the timeline", () => {
+  it("shows the next 15 years by default and the whole plan on request", () => {
+    expect(visibleRange(24300, 24300 + 720, "next-15")).toEqual({ start: 24300, end: 24480 });
+    expect(visibleRange(24300, 24300 + 720, "whole")).toEqual({ start: 24300, end: 25020 });
+    // A plan shorter than 15 years shows all of it.
+    expect(visibleRange(24300, 24300 + 60, "next-15")).toEqual({ start: 24300, end: 24360 });
+  });
+
+  it("maps months to pixels and back across the plot", () => {
+    const s = timeScale({ start: 24300, end: 24480 }, 1000);
+    expect(s.gutter).toBe(gutterFor(1000));
+    expect(s.x(24300)).toBe(0);
+    expect(s.x(24480)).toBeCloseTo(s.width);
+    expect(s.monthAt(s.x(24390))).toBeCloseTo(24390);
+    // Clamped: items before or after the range stop at the edges.
+    expect(s.x(20000)).toBe(0);
+    expect(s.x(30000)).toBeCloseTo(s.width);
+  });
+
+  it("uses a narrower gutter on phones and keeps year labels apart", () => {
+    expect(gutterFor(375)).toBeLessThan(gutterFor(1000));
+    const phone = timeScale(visibleRange(24300, 25020, "whole"), 375);
+    const ticks = yearTicks(phone);
+    for (let i = 1; i < ticks.length; i++)
+      expect(phone.x(ticks[i]! * 12) - phone.x(ticks[i - 1]! * 12)).toBeGreaterThanOrEqual(44);
+  });
+
+  it("places each year's balance at the end of that year", () => {
+    const { result } = run(plan);
+    const pts = periodPoints(result, "real");
+    const full = pts.find((p) => result.periods[p.index]!.months === 12)!;
+    expect(full.month).toBe((full.year + 1) * 12);
+    expect(nearestPoint(pts, full.month + 2)).toBe(full);
+    expect(valueAt(pts, full.month)).toBeCloseTo(full.value);
+  });
+
+  it("draws the chart's year line through the timeline at the same x", () => {
+    const { result } = run(plan);
+    const tctx = timeContext(doc, plan, result);
+    const scale = timeScale(visibleRange(tctx.start, tctx.end, "next-15"), 1000);
+    const month = tctx.start + 60;
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(Timeline, {
+          plan,
+          tctx,
+          scale,
+          onOpen: () => {},
+          collapsed: false,
+          onToggle: () => {},
+        }),
+      ) as ReactNode as never,
+    );
+    act(() => useTimeCursor.setState({ month }));
+    const line = document.querySelector<HTMLElement>("[data-testid=timeline-cursor]")!;
+    expect(parseFloat(line.style.left)).toBeCloseTo(scale.gutter + scale.x(month));
+  });
+});
+
+describe("naming the last edit", () => {
+  const fmt = {
+    moneyIn: (v: number, c: string) => `${c} ${v.toLocaleString("en-US")}`,
+    currency: "USD",
+  };
+
+  it("names the item and its old and new amount", () => {
+    const after = withSpending(plan, 4500);
+    const d = describeEdit(plan, after, fmt);
+    expect(d.subject).toBe(plan.expenses[0]!.name);
+    expect(d.from).toMatch(/5,200/);
+    expect(d.to).toMatch(/4,500/);
+  });
+
+  it("names added and removed items", () => {
+    const removed = { ...plan, expenses: plan.expenses.slice(1) };
+    expect(describeEdit(plan, removed, fmt).subject).toBe(`Removed ${plan.expenses[0]!.name}`);
+    expect(describeEdit(removed, plan, fmt).subject).toBe(`Added ${plan.expenses[0]!.name}`);
+  });
+
+  it("names a moved end date", () => {
+    const e = plan.income[0]!;
+    const after = {
+      ...plan,
+      income: plan.income.map((x, i) =>
+        i === 0
+          ? {
+              ...x,
+              range: {
+                ...x.range,
+                end: { kind: "date" as const, date: "2033-01", offsetMonths: 0 },
+              },
+            }
+          : x,
+      ),
+    };
+    const d = describeEdit(plan, after, {
+      ...fmt,
+      resolve: (r) => (r.kind === "date" ? Number(r.date.slice(0, 4)) * 12 : 2041 * 12),
+      month: (m) => String(Math.floor(m / 12)),
+    });
+    expect(d.subject).toBe(e.name);
+    expect(d.from).toBe("ends 2041");
+    expect(d.to).toBe("2033");
+  });
+
+  it("falls back to 'your last change' when several things moved", () => {
+    const after = { ...withSpending(plan, 1), income: plan.income.slice(1) };
+    expect(describeEdit(plan, after, fmt).subject).toBeNull();
+  });
+});
+
+describe("what moved", () => {
+  const money = (v: number) => `$${Math.round(v / 1000)}K`;
+
+  it("shows only the outcomes whose displayed value changed", () => {
+    const a = run(plan).result;
+    expect(outcomeChips(a, a, "real", money)).toEqual([]);
+    const b = run(withSpending(plan, 3000)).result;
+    const chips = outcomeChips(a, b, "real", money);
+    expect(chips.map((c) => c.id)).toContain("left-at-end");
+    for (const c of chips) expect(c.from).not.toBe(c.to);
+  });
+
+  it("shows chance of success only when both sides are known and it moved", () => {
+    const pct = (v: number) => `${Math.round(v * 100)}%`;
+    expect(chanceChip(0.88, undefined, pct)).toBeNull();
+    expect(chanceChip(0.881, 0.879, pct)).toBeNull();
+    expect(chanceChip(0.88, 0.93, pct)).toMatchObject({ from: "88%", to: "93%" });
+  });
+});
+
+describe("following edits for the note", () => {
+  const entry = (before: unknown, extra: Partial<HistoryEntry> = {}): HistoryEntry => ({
+    entity: `plan:${plan.id}`,
+    before,
+    after: {},
+    label: "Edit amount",
+    t: 0,
+    ...extra,
+  });
+  const base = run(plan);
+  const shown = (p: Plan, past: HistoryEntry[], future: HistoryEntry[] = []): Shown => {
+    const r = p === plan ? base : run(p);
+    return { ...r, plan: p, past, future };
+  };
+
+  it("starts a note when an edit moves the projection, keeping the projection from before", () => {
+    const t0 = trackShown(emptyTracker(), shown(plan, []));
+    expect(t0.change).toBeNull();
+    const e1 = entry(plan);
+    const t1 = trackShown(t0, shown(withSpending(plan, 4500), [e1]));
+    expect(t1.change?.before.result).toBe(base.result);
+    expect(t1.change?.steps).toBe(1);
+  });
+
+  it("keeps the same 'before' while one field is still being typed into", () => {
+    const e1 = entry(plan);
+    let t = trackShown(emptyTracker(), shown(plan, []));
+    t = trackShown(t, shown(withSpending(plan, 45), [e1]));
+    const id = t.change!.id;
+    // Coalesced: the top history entry is replaced, its `before` kept.
+    t = trackShown(t, shown(withSpending(plan, 4500), [{ ...e1, t: 1 }]));
+    expect(t.change?.id).toBe(id);
+    expect(t.change?.before.result).toBe(base.result);
+  });
+
+  it("clears the note on undo and when the projection goes back to where it was", () => {
+    const e1 = entry(plan);
+    let t = trackShown(emptyTracker(), shown(plan, []));
+    t = trackShown(t, shown(withSpending(plan, 4500), [e1]));
+    expect(trackShown(t, shown(plan, [], [e1])).change).toBeNull();
+    // Typed back to the original value in the same step.
+    expect(trackShown(t, shown(plan, [{ ...e1, t: 2 }])).change).toBeNull();
+  });
+
+  it("does not note an edit that leaves the projection unchanged", () => {
+    const renamed = { ...plan, name: "Renamed" };
+    let t = trackShown(emptyTracker(), shown(plan, []));
+    t = trackShown(t, { ...base, plan: renamed, past: [entry(plan)], future: [] });
+    expect(t.change).toBeNull();
+  });
+
+  it("counts a grouped edit as one undo step", () => {
+    const a = entry(1, { group: 7 });
+    const b = entry(2, { group: 7 });
+    const c = entry(3);
+    expect(stepsBetween([], [a, b, c])).toBe(2);
+    expect(stepsBetween([c], [a])).toBeNull();
+  });
+});
+
+describe("the remembered time range and chart", () => {
+  it("defaults to the next 15 years, shown, and saves changes as preferences", async () => {
+    const { usePlanCanvasPrefs } = await import("../src/features/plan-editor/preview/plan-canvas");
+    const { result } = renderHook(() => usePlanCanvasPrefs());
+    expect(result.current.range).toBe("next-15");
+    expect(result.current.collapsed).toBe(false);
+    result.current.setRange("whole");
+    expect(mutate).toHaveBeenCalledWith({ planTimeRange: "whole" });
+    result.current.setCollapsed(true);
+    expect(mutate).toHaveBeenCalledWith({ planChart: "collapsed" });
+  });
+
+  it("reads what the person chose before", async () => {
+    stored = { planTimeRange: "whole", planChart: "collapsed" };
+    const { usePlanCanvasPrefs } = await import("../src/features/plan-editor/preview/plan-canvas");
+    const { result } = renderHook(() => usePlanCanvasPrefs());
+    expect(result.current.range).toBe("whole");
+    expect(result.current.collapsed).toBe(true);
+  });
+});

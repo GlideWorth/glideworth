@@ -1,6 +1,7 @@
 /**
- * The plan editor: a timeline across the top, the plan's sections beside it, and a live
- * projection that re-simulates (in a Web Worker) on every edit. Edits autosave with optimistic
+ * The plan editor: a pinned chart of what you have over time, the timeline on the same time axis
+ * under it, and the plan's sections below. The projection re-simulates (in a Web Worker) on every
+ * edit, and the chart shows what the last edit changed. Edits autosave with optimistic
  * concurrency, undo/redo with Cmd/Ctrl+Z, and Cmd/Ctrl+K jumps anywhere.
  */
 import { Plan, type Plan as PlanT } from "@glideworth/core";
@@ -8,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { AlertTriangle, ChartArea, Command, History, ListTree, RotateCcw } from "lucide-react";
 import { Tabs as T } from "radix-ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DetailedOnlyNote, Page } from "../../components/layout/app-shell";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -22,7 +23,6 @@ import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { isDemo } from "../../lib/demo";
 import { formatMonth } from "../../lib/format";
-import { useMediaQuery } from "../../lib/use-media";
 import { useViewMode } from "../../lib/view-mode";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
@@ -32,7 +32,9 @@ import { type EditorScope, ScopeProvider } from "./components/form";
 import { openPalette } from "./components/palette-store";
 import { PlanIdContext } from "./components/plan-context";
 import { Timeline, type TimelineTarget } from "./components/timeline";
-import { PreviewChart, PreviewMetrics, PreviewPanel } from "./preview/preview-panel";
+import { PlanCanvas, usePlanCanvasPrefs } from "./preview/plan-canvas";
+import { EngineNotes } from "./preview/preview-panel";
+import { timeScale, visibleRange } from "./preview/time-axis";
 import { useLiveProjection, usePreview } from "./preview/use-live-projection";
 import { AccountsSection } from "./sections/accounts";
 import { AssetsSection } from "./sections/assets";
@@ -128,7 +130,25 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
   const doc = useEditorStore((s) => s.draft)!;
   const result = usePreview((s) => s.result);
   useLiveProjection(plan.id);
-  const xl = useMediaQuery("(min-width: 1280px)");
+  const canvasPrefs = usePlanCanvasPrefs();
+  const measure = useRef<HTMLDivElement>(null);
+  const [outerWidth, setOuterWidth] = useState(900);
+  const [pinnedHeight, setPinnedHeight] = useState(0);
+  useEffect(() => {
+    const el = measure.current;
+    if (!el) return;
+    const read = () => {
+      const cs = getComputedStyle(el);
+      setOuterWidth(
+        el.clientWidth - parseFloat(cs.paddingLeft || "0") - parseFloat(cs.paddingRight || "0"),
+      );
+      setPinnedHeight(el.offsetHeight);
+    };
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    read();
+    return () => ro.disconnect();
+  }, []);
   const [section, setSection] = useState<SectionId>("income");
   const view = useViewMode().mode;
   // Simple lists fewer sections with plainer labels; a hidden one opened by a link stays listed while open.
@@ -149,6 +169,10 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
   const addMilestone = useAddMilestone();
   const addFlow = useAddFlow();
   const tctx = useMemo(() => timeContext(doc, plan, result), [doc, plan, result]);
+  const scale = useMemo(
+    () => timeScale(visibleRange(tctx.start, tctx.end, canvasPrefs.range), outerWidth),
+    [tctx.start, tctx.end, canvasPrefs.range, outerWidth],
+  );
   const scope = useMemo<EditorScope>(
     () => ({
       people: doc.household.people,
@@ -256,17 +280,25 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
       >
         <ConflictBanner entity={planKey(plan.id)} what="This plan" />
         <ValidationSummary plan={plan} onOpen={setOpen} onSection={setSection} />
-        <div id="plan-timeline" className="scroll-mt-4">
+        {/* Pinned while the sections below scroll; the page background hides what passes under it. */}
+        <div
+          ref={measure}
+          className="sticky top-0 z-20 -mx-4 bg-bg px-4 pt-2 pb-1 sm:-mx-6 sm:px-6"
+        >
+          <PlanCanvas plan={plan} tctx={tctx} scale={scale} />
+        </div>
+        <div id="plan-timeline" className="-mt-3 scroll-mt-64">
           <Timeline
             plan={plan}
             tctx={tctx}
+            scale={scale}
             onOpen={onTimeline}
             collapsed={timelineCollapsed}
             onToggle={() => setTimelineCollapsed((v) => !v)}
           />
         </div>
-        <CompactPreview plan={plan} />
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <EngineNotes plan={plan} />
+        <div className="grid items-start gap-5">
           <T.Root
             value={section}
             onValueChange={(v) => setSection(v as SectionId)}
@@ -275,7 +307,8 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
           >
             <T.List
               aria-label="Plan sections"
-              className="-mx-1 flex gap-0.5 overflow-x-auto px-1 pb-1 lg:sticky lg:top-4 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+              className="-mx-1 flex gap-0.5 overflow-x-auto px-1 pb-1 lg:sticky lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+              style={{ top: pinnedHeight + 12 }}
             >
               {nav.map((s) => (
                 <T.Trigger
@@ -331,13 +364,6 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
             </div>
           </T.Root>
           {/* Mounted only where it is visible: a hidden chart has no size to draw into. */}
-          {xl ? (
-            <aside aria-label="Plan preview" className="sticky top-4 hidden xl:block">
-              <Card className="p-4">
-                <PreviewPanel plan={plan} />
-              </Card>
-            </aside>
-          ) : null}
         </div>
       </Page>
       <EventSheet
@@ -371,31 +397,6 @@ function SectionCount({ plan, id }: { plan: PlanT; id: SectionId }) {
             ? plan.flows.length
             : null;
   return n ? <span className="num text-[11px] font-normal text-ink-3">{n}</span> : null;
-}
-
-/** Below xl the preview sits above the sections, compact, with the chart on demand. */
-function CompactPreview({ plan }: { plan: PlanT }) {
-  const [chart, setChart] = useState(false);
-  const { running, error, invalid } = usePreview();
-  return (
-    <Card className="p-3 xl:hidden">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="eyebrow">
-          Live projection {running ? "· simulating…" : invalid ? "· paused" : ""}
-        </span>
-        <Button size="sm" variant="ghost" aria-expanded={chart} onClick={() => setChart((v) => !v)}>
-          {chart ? "Hide chart" : "Show chart"}
-        </Button>
-      </div>
-      {error ? <p className="mb-2 text-[12px] text-negative">{error}</p> : null}
-      {chart ? (
-        <div className="mb-2">
-          <PreviewChart plan={plan} height={180} />
-        </div>
-      ) : null}
-      <PreviewMetrics plan={plan} compact />
-    </Card>
-  );
 }
 
 const PATH_SECTION: Record<string, SectionId> = {

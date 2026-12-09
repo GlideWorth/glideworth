@@ -1,14 +1,15 @@
 /**
  * Live projection for the plan being edited. Re-simulates the DRAFT in the Web Worker, debounced,
- * on every edit, and simulates the last SAVED version once per save to show deltas.
- * Runs non-strict so features still being built by other workstreams surface as warnings, not
- * failures.
+ * on every edit, and keeps the projection from before the last edit (change-note.ts) so the chart
+ * can show what the edit did. Runs non-strict so features still being built by other workstreams
+ * surface as warnings, not failures.
  */
 
 import {
   type GlideworthDocument,
   Plan,
   type ProjectionResult,
+  type SimulationInput,
   SimulationOptions,
   type ValueBasis,
 } from "@glideworth/core";
@@ -17,11 +18,13 @@ import { create } from "zustand";
 import { total } from "../../../lib/money";
 import { runSimulation, SimulationError } from "../../../workers/sim-client";
 import { useEditorStore } from "../state/doc-store";
+import { type ChangeTracker, emptyTracker, type LastChange, trackShown } from "./change-note";
 
 export interface PreviewState {
   planId: string | null;
   result: ProjectionResult | null;
-  baseline: ProjectionResult | null;
+  /** The last edit and the projection from before it, until the next edit or a dismissal. */
+  change: LastChange | null;
   running: boolean;
   ms: number | null;
   error: string | null;
@@ -31,7 +34,7 @@ export interface PreviewState {
 export const usePreview = create<PreviewState>(() => ({
   planId: null,
   result: null,
-  baseline: null,
+  change: null,
   running: false,
   ms: null,
   error: null,
@@ -40,7 +43,15 @@ export const usePreview = create<PreviewState>(() => ({
 
 const DEBOUNCE_MS = 280;
 
-function inputFor(doc: GlideworthDocument, plan: Plan) {
+let tracker: ChangeTracker = emptyTracker();
+
+/** Hide the change note and the "before" line (the edit itself stays). */
+export function dismissChange() {
+  tracker = { ...tracker, change: null };
+  usePreview.setState({ change: null });
+}
+
+function inputFor(doc: GlideworthDocument, plan: Plan): SimulationInput {
   return {
     household: doc.household,
     finances: doc.finances,
@@ -63,20 +74,19 @@ export function useLiveProjection(planId: string | undefined) {
   const plan = useEditorStore((s) => s.draft?.plans.find((p) => p.id === planId));
   const household = useEditorStore((s) => s.draft?.household);
   const finances = useEditorStore((s) => s.draft?.finances);
-  const basePlan = useEditorStore((s) => s.base?.plans.find((p) => p.id === planId));
-  const baseHousehold = useEditorStore((s) => s.base?.household);
-  const baseFinances = useEditorStore((s) => s.base?.finances);
   const seq = useRef(0);
 
   useEffect(() => {
-    if (usePreview.getState().planId !== planId)
+    if (usePreview.getState().planId !== planId) {
+      tracker = emptyTracker();
       usePreview.setState({
         planId: planId ?? null,
         result: null,
-        baseline: null,
+        change: null,
         error: null,
         ms: null,
       });
+    }
   }, [planId]);
 
   useEffect(() => {
@@ -88,11 +98,22 @@ export function useLiveProjection(planId: string | undefined) {
       return;
     }
     usePreview.setState({ running: true, invalid: false });
+    // The undo history that goes with this draft, so the change note can tell edits from undo.
+    const { past, future } = useEditorStore.getState();
     const t = setTimeout(() => {
       const doc = { household, finances } as GlideworthDocument;
-      runSimulation(inputFor(doc, parsed.data))
+      const input = inputFor(doc, parsed.data);
+      runSimulation(input)
         .then(({ result, ms }) => {
-          if (id === seq.current) usePreview.setState({ result, ms, error: null, running: false });
+          if (id !== seq.current) return;
+          tracker = trackShown(tracker, { result, plan: parsed.data, input, past, future });
+          usePreview.setState({
+            result,
+            ms,
+            error: null,
+            running: false,
+            change: tracker.change,
+          });
         })
         .catch((e) => {
           if (id === seq.current) usePreview.setState({ error: describeError(e), running: false });
@@ -100,22 +121,6 @@ export function useLiveProjection(planId: string | undefined) {
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [plan, household, finances]);
-
-  useEffect(() => {
-    if (!basePlan || !baseHousehold || !baseFinances) return;
-    let live = true;
-    runSimulation(
-      inputFor(
-        { household: baseHousehold, finances: baseFinances } as GlideworthDocument,
-        basePlan,
-      ),
-    )
-      .then(({ result }) => live && usePreview.setState({ baseline: result }))
-      .catch(() => live && usePreview.setState({ baseline: null }));
-    return () => {
-      live = false;
-    };
-  }, [basePlan, baseHousehold, baseFinances]);
 }
 
 export interface KeyMetrics {

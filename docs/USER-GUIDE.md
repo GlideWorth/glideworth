@@ -89,6 +89,21 @@ Close the card when you have checked it; it stays closed on every device you sig
 your sign-in, not in the browser). Bring it back from Settings → Planning defaults or from the plan editor's
 Assumptions section.
 
+**The plan editor's chart and timeline.** At the top of the plan editor ("Your plan" in Simple view) a chart
+shows what you have over time, and the timeline of your milestones, income, spending and saving sits right under
+it on the same time axis: a bar that ends in 2035 lines up with 2035 on the chart. The chart stays pinned at the
+top while you scroll through the sections below, so you can watch it as you edit. Point at the chart (or click it
+and use the arrow keys) to pick a year: a line runs through the chart and the timeline and shows that year's ages
+and what you have at the end of it. Milestones are marked on the chart line as well as in the timeline. **Next 15
+years / Whole plan** sets how much time both show, and the arrow next to the chart's title folds it away; both
+choices are saved with your sign-in.
+
+After an edit that changes the projection, the chart keeps the line from before your change as a dashed line and a
+short note above it says what you changed (for example "Living expenses: $5,200/mo → $4,500/mo") and what moved:
+when you can stop working, what is left at the end of the plan and the chance it lasts, each as before → after.
+Only outcomes that changed are listed. The chance of success is worked out a moment after you stop editing, so it
+appears last. **Undo** in the note takes the change back; the cross closes the note. The next edit replaces it.
+
 **Hiding amounts.** To share your screen with a partner or an adviser, stream, or post a screenshot without
 showing what you have, press **⇧H** (or the eye in the top bar, or **Hide amounts** in Settings → Appearance).
 Every amount then shows as the currency symbol and five dots ("£•••••"), whatever its size, so not even the

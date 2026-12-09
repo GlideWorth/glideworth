@@ -1,11 +1,12 @@
 /**
  * The plan timeline: years along the top, each person's age beneath, then milestones, income,
  * spending and saving as bars. Every item is a button that opens its editor. Bars are packed into
- * lanes so nothing overlaps; the retired period is shaded; "now" is marked.
+ * lanes so nothing overlaps; the retired period is shaded; "now" is marked. It shares its time scale
+ * (gutter and month-to-pixel mapping) with the chart above it, and draws the chart's year cursor.
  */
 import type { Plan } from "@glideworth/core";
 import { ChevronDown, ChevronRight, Flag, UserRound } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { AppearanceDot, appearanceColor } from "../../../components/ui/appearance-picker";
 import { cn } from "../../../lib/cn";
 import { useFormat } from "../../../lib/workspace";
@@ -13,6 +14,8 @@ import { timelineYearAge } from "../state/finance-math";
 import { amountUnit } from "../state/labels";
 import { formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
 import { annual, eventFigureRejected } from "../sections/events";
+import { useTimeCursor } from "../preview/plan-canvas";
+import { AXIS_RIGHT, CARD_PAD, type TimeScale, yearTicks } from "../preview/time-axis";
 
 export type TimelineTarget = { kind: "income" | "expense" | "milestone" | "flow"; id: string };
 
@@ -28,7 +31,6 @@ interface Bar {
   label: string;
 }
 
-const LABEL_W = 108;
 const ROW_H = 22;
 
 function pack(bars: Bar[]): Bar[][] {
@@ -41,36 +43,40 @@ function pack(bars: Bar[]): Bar[][] {
   return lanes;
 }
 
+/** What an empty row says: nothing at all, or nothing in the years shown. */
+/** Centre a label on its tick, but keep it inside the plot at either end. */
+export function edgeShift(px: number, width: number): string {
+  return px < 16 ? "0" : px > width - 16 ? "-100%" : "-50%";
+}
+
+function emptyText(count: number, none: string): string {
+  return count ? "Nothing in these years" : none;
+}
+
 export function Timeline({
   plan,
   tctx,
+  scale,
   onOpen,
   collapsed,
   onToggle,
 }: {
   plan: Plan;
   tctx: TimeContext;
+  scale: TimeScale;
   onOpen: (t: TimelineTarget) => void;
   collapsed: boolean;
   onToggle: () => void;
 }) {
   const f = useFormat();
-  const wrap = useRef<HTMLDivElement>(null);
-  const [avail, setAvail] = useState(800);
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setAvail(el.clientWidth - LABEL_W - 16));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const start = tctx.start;
-  const end = Math.max(tctx.end, start + 12);
-  const years = (end - start) / 12;
-  const px = Math.max(16, avail / years);
-  const width = Math.ceil(years * px);
-  const x = (m: number) => ((Math.min(Math.max(m, start), end) - start) / 12) * px;
+  const cursor = useTimeCursor((s) => s.month);
+  const LABEL_W = scale.gutter;
+  const planEnd = Math.max(tctx.end, tctx.start + 12);
+  const start = scale.start;
+  const end = scale.end;
+  const width = scale.width;
+  const x = scale.x;
+  const inView = (b: { start: number; end: number }) => b.start < end && b.end > start;
 
   const amountLabel = (
     e: Plan["income"][number] | Plan["expenses"][number],
@@ -98,7 +104,7 @@ export function Timeline({
           id: e.id,
           name: e.name,
           start: s,
-          end: en === null ? end : en,
+          end: en === null ? planEnd : en,
           open: en === null,
           once,
           enabled: e.enabled,
@@ -108,27 +114,29 @@ export function Timeline({
       ];
     });
 
-  const income = pack(toBars(plan.income, 0, "income"));
-  const expenses = pack(toBars(plan.expenses, 3, "expense"));
+  const income = pack(toBars(plan.income, 0, "income").filter(inView));
+  const expenses = pack(toBars(plan.expenses, 3, "expense").filter(inView));
   const flows = pack(
-    plan.flows.flatMap((fl, i) => {
-      const s = resolveRef(fl.range.start, tctx);
-      if (s === null) return [];
-      const en = resolveRef(fl.range.end, tctx);
-      return [
-        {
-          id: fl.id,
-          name: fl.name,
-          start: s,
-          end: en ?? end,
-          open: en === null,
-          once: false,
-          enabled: fl.enabled,
-          color: `var(--chart-${(i % 4) + 2})`,
-          label: `#${i + 1}`,
-        },
-      ];
-    }),
+    plan.flows
+      .flatMap((fl, i) => {
+        const s = resolveRef(fl.range.start, tctx);
+        if (s === null) return [];
+        const en = resolveRef(fl.range.end, tctx);
+        return [
+          {
+            id: fl.id,
+            name: fl.name,
+            start: s,
+            end: en ?? planEnd,
+            open: en === null,
+            once: false,
+            enabled: fl.enabled,
+            color: `var(--chart-${(i % 4) + 2})`,
+            label: `#${i + 1}`,
+          },
+        ];
+      })
+      .filter(inView),
   );
   const milestones = plan.milestones
     .filter((m) => m.enabled)
@@ -150,34 +158,32 @@ export function Timeline({
   const retire = plan.milestones.find((m) => m.kind === "retirement" && m.enabled);
   const retireAt = retire ? tctx.milestoneMonth[retire.id] : null;
 
-  const firstTickYear = Math.ceil(start / 12 / 5) * 5;
-  const gridOffset = x(firstTickYear * 12) % (px * 5);
-  const grid: CSSProperties = {
-    width,
-    backgroundImage: "linear-gradient(to right, var(--chart-grid) 1px, transparent 1px)",
-    backgroundSize: `${px * 5}px 100%`,
-    backgroundPosition: `${gridOffset}px 0`,
-  };
-  const ticks: number[] = [];
-  for (let y = firstTickYear; y * 12 <= end; y += 5) ticks.push(y);
+  const ticks = yearTicks(scale);
+  const grid = { width };
 
   const rowLabel = (content: ReactNode, h: number) => (
     <div
-      className="sticky left-0 z-10 flex shrink-0 items-start bg-surface pt-1 pr-2 text-[11.5px] font-medium text-ink-2"
+      className="relative z-10 flex shrink-0 items-start bg-surface pt-1 pr-2 text-[11.5px] font-medium text-ink-2"
       style={{ width: LABEL_W, height: h }}
     >
       {content}
     </div>
   );
 
-  const lane = (title: string, lanes: Bar[][], kind: TimelineTarget["kind"], empty: string) => {
+  const lane = (
+    title: string,
+    lanes: Bar[][],
+    kind: TimelineTarget["kind"],
+    empty: string,
+    total: number,
+  ) => {
     const h = Math.max(1, lanes.length) * (ROW_H + 4) + 6;
     return (
       <div className="flex border-t border-border/70">
         {rowLabel(
           <span>
             {title}
-            <span className="ml-1 font-normal text-ink-3">{lanes.flat().length || ""}</span>
+            <span className="ml-1 font-normal text-ink-3">{total || ""}</span>
           </span>,
           h,
         )}
@@ -255,7 +261,8 @@ export function Timeline({
           )}
           Timeline
           <span className="num ml-1 text-[12px] font-normal text-ink-3">
-            {Math.floor(start / 12)}–{Math.floor((end - 1) / 12)} · {Math.round(years)} years
+            {Math.floor(start / 12)}–{Math.floor((end - 1) / 12)} · {Math.round((end - start) / 12)}{" "}
+            years
           </span>
         </button>
         {!collapsed ? (
@@ -271,12 +278,17 @@ export function Timeline({
         ) : null}
       </header>
       {collapsed ? null : (
-        <div
-          ref={wrap}
-          className="relative overflow-x-auto overscroll-x-contain pb-2"
-          style={{ scrollbarWidth: "thin" }}
-        >
-          <div className="relative" style={{ width: width + LABEL_W }}>
+        <div className="relative pb-2" style={{ paddingInline: CARD_PAD }}>
+          <div className="relative" style={{ width: width + LABEL_W + AXIS_RIGHT }}>
+            {/* year grid lines span all rows */}
+            {ticks.map((y) => (
+              <div
+                key={y}
+                aria-hidden
+                className="pointer-events-none absolute top-0 bottom-0 w-px bg-[var(--chart-grid)]"
+                style={{ left: LABEL_W + x(y * 12) }}
+              />
+            ))}
             {/* retired shading + today line span all rows */}
             {retireAt != null && retireAt < end ? (
               <div
@@ -285,11 +297,21 @@ export function Timeline({
                 style={{ left: LABEL_W + x(retireAt), width: width - x(retireAt) }}
               />
             ) : null}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute top-0 bottom-0 z-[5] w-px bg-ochre"
-              style={{ left: LABEL_W + x(start) + 1 }}
-            />
+            {tctx.start >= start ? (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute top-0 bottom-0 z-[5] w-px bg-ochre"
+                style={{ left: LABEL_W + x(tctx.start) + 1 }}
+              />
+            ) : null}
+            {cursor !== null && cursor >= start && cursor <= end ? (
+              <div
+                aria-hidden
+                data-testid="timeline-cursor"
+                className="pointer-events-none absolute top-0 bottom-0 z-[6] w-px bg-ink/45"
+                style={{ left: LABEL_W + x(cursor) }}
+              />
+            ) : null}
 
             {/* axis */}
             <div className="flex">
@@ -298,8 +320,11 @@ export function Timeline({
                 {ticks.map((y) => (
                   <span
                     key={y}
-                    className="num absolute top-1 -translate-x-1/2 text-[11px] text-ink-3"
-                    style={{ left: x(y * 12) }}
+                    className="num absolute top-1 text-[11px] text-ink-3"
+                    style={{
+                      left: x(y * 12),
+                      transform: `translateX(${edgeShift(x(y * 12), width)})`,
+                    }}
                   >
                     {y}
                   </span>
@@ -341,8 +366,11 @@ export function Timeline({
                         <span
                           key={y}
                           title={`Age reached in ${y}`}
-                          className="num absolute top-1 -translate-x-1/2 rounded bg-surface px-1 text-[10.5px] text-ink-2"
-                          style={{ left: x(y * 12) }}
+                          className="num absolute top-1 rounded bg-surface px-1 text-[10.5px] text-ink-2"
+                          style={{
+                            left: x(y * 12),
+                            transform: `translateX(${edgeShift(x(y * 12), width)})`,
+                          }}
                         >
                           {age}
                         </span>
@@ -399,9 +427,27 @@ export function Timeline({
               </div>
             </div>
 
-            {lane("Income", income, "income", "No income yet")}
-            {lane("Spending", expenses, "expense", "No expenses yet")}
-            {lane("Saving", flows, "flow", "No flows yet")}
+            {lane(
+              "Income",
+              income,
+              "income",
+              emptyText(plan.income.length, "No income yet"),
+              plan.income.length,
+            )}
+            {lane(
+              "Spending",
+              expenses,
+              "expense",
+              emptyText(plan.expenses.length, "No expenses yet"),
+              plan.expenses.length,
+            )}
+            {lane(
+              "Saving",
+              flows,
+              "flow",
+              emptyText(plan.flows.length, "No flows yet"),
+              plan.flows.length,
+            )}
           </div>
         </div>
       )}

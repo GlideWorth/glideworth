@@ -131,6 +131,15 @@ export const UserPreferences = z
      * shows 'detailed', so people who used Glideworth before the choice existed see no change.
      */
     viewMode: z.enum(["simple", "detailed"]).optional(),
+    /**
+     * The plan editor's pinned projection chart: 'shown' or 'collapsed' to its header. Absent = shown.
+     */
+    planChart: z.enum(["shown", "collapsed"]).optional(),
+    /**
+     * How much time the plan editor's chart and timeline show: 'next-15' (the next 15 years) or
+     * 'whole' (the whole plan). Absent = the next 15 years.
+     */
+    planTimeRange: z.enum(["next-15", "whole"]).optional(),
   })
   .meta({ id: "UserPreferences" });
 export type UserPreferences = z.infer<typeof UserPreferences>;

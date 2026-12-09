@@ -64,6 +64,22 @@ describe("my preferences", () => {
     expect((await owner.req(P)).json.viewMode).toBe("simple");
   });
 
+  it("remembers the plan editor's chart and time range per person", async () => {
+    h = setup();
+    const owner = browser(h.app);
+    await owner.req(`${A}/setup`, { method: "POST", body: { passphrase: "owner pass one two" } });
+    const r = await owner.req(P, {
+      method: "PATCH",
+      body: { planChart: "collapsed", planTimeRange: "whole" },
+    });
+    expect(r.json).toEqual({ planChart: "collapsed", planTimeRange: "whole" });
+    expect(
+      (await owner.req(P, { method: "PATCH", body: { planTimeRange: "forever" } })).status,
+    ).toBeGreaterThanOrEqual(400);
+    await owner.req(P, { method: "PATCH", body: { planChart: null } });
+    expect((await owner.req(P)).json).toEqual({ planTimeRange: "whole" });
+  });
+
   it("rejects values outside the schema", async () => {
     h = setup();
     const owner = browser(h.app);

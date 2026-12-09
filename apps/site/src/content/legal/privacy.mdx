@@ -1,7 +1,7 @@
 ---
 title: Privacy policy
 description: What personal data the Glideworth hosted service collects, why, where it is stored, who processes it, how long it is kept, and your rights wherever you live.
-lastUpdated: 2026-11-27
+lastUpdated: 2026-12-08
 draft: false
 order: 1
 ---
@@ -42,6 +42,9 @@ or the United Kingdom. Write to the address above, or complain to your local dat
   plans. That is what lets scheduled check-ins and AI assistants you connect work.
 - Glideworth runs no AI on your data. If you connect your own AI assistant, that assistant's provider receives
   what its tools return (see section 9).
+- When an AI assistant uses the hosted MCP server, we send PostHog a usage record of each call: which tool, how
+  long it took, whether it failed, and which assistant app made it. Never what the assistant asked or what it was
+  told, and not linked to your account (section 9).
 - If you ask a free calculator to email you its result, we send that one email and keep your address only as
   long as section 7 says. We add you to our reminder and updates list only if you tick the box and then confirm
   by the link in that email, and every list email lets you unsubscribe in one click.
@@ -60,6 +63,7 @@ or the United Kingdom. Write to the address above, or complain to your local dat
 | Technical logs and server error reports | IP address, time, route and status code of each request, error names and codes. Server errors are also reported to PostHog (section 5) with the error's name, code, code location, route and your workspace's account id, without your IP address. Never financial values or error messages (see section 3.1) | Your browser and our servers |
 | Product analytics | Pages you open and leave (without query strings or fragments), actions such as "plan created" or "checkout started", what you click (its text, with element attributes masked) and where on the page, clicks that do nothing, page load and network timings, browser and device details, IP address, and browser errors, linked to your account id, email address and name once you sign in, together with your workspace's plan status and your role in it. When someone uses a calculator's email form, our servers record that it was used, which calculator, whether the reminder box was ticked, and a later confirmation or unsubscribe, under a random identifier and never with the email address. When your workspace's subscription changes (a trial starts, it becomes paid or renews, a payment fails, it is cancelled), our servers record that change, as statuses only and never amounts, against the workspace owner's account id | Your browser, and our servers from our payment provider's notifications, through PostHog (section 5) |
 | Website visits | On the marketing website, the free calculators included: pages you view and leave, clicks and where they land, scroll depth, page load timings, the referring site and campaign tags, browser and device details, and IP address. Page addresses and the referring address are cut before any query string or fragment. Calculator inputs and results are not included: a calculator keeps your inputs in its page address, which loses them, and on calculator pages the text of what you click is left out too. From the calculators' "Email me this result" form, only that it came into view and was sent, with the calculator's name. No cookies or browser storage: PostHog tells visits apart with a daily hash of your IP address and browser details, computed on its servers. Not linked to an account. To suggest the right country version of this site, your browser estimates your country from its own language and time zone settings. The estimate stays in your browser; it is not stored and is not sent to us or anyone else. | Your browser, through PostHog (section 5) |
+| AI assistant usage (MCP) | When an AI assistant uses the hosted MCP server, a record of each request: the name of the tool called (with its description), the names of the arguments it was given but not their values, how long it took, whether it failed, the assistant app's name and version as it reports them, the browser-style identification string (user agent) and, for Anthropic's apps, the client header it sends, the MCP protocol version, and which release of our server answered. Also a record when an assistant connects and when it asks for the list of tools, with the names of the tools listed. Never the values passed to a tool, its answer, the error message, the assistant's stated reason for the call, or the AI model's name. Under an identifier for that connection or conversation, never your account id, email address or workspace. Sent from our server, so PostHog does not see your IP address, and PostHog's location lookup is off | Our servers, through PostHog (section 5) |
 | Session recordings | A recording of what the hosted app shows and how you use it (pages, clicks, scrolling, network timings), including the planning figures on screen. Everything you type into form fields is masked before it leaves your browser, and page addresses lose their query strings, fragments and share-link tokens. Not recorded on shared-plan pages | Your browser, through PostHog (section 5) |
 | Email events | That we sent you a message, which kind, and whether it was delivered or bounced. We do not store the body | Our email provider |
 | Sign-up checks | Your IP address and browser signals, checked by a bot-protection service when you sign up, reset a password, or fail several sign-ins | Your browser |
@@ -97,7 +101,7 @@ reason for each use and the legal basis for it under those laws.
 | Limit how many calculator emails can be asked for, so the form cannot be used to flood someone's inbox | Calculator result emails (IP address, in memory only) | Legitimate interests (Article 6(1)(f)): preventing abuse of the form |
 | Run the service: backups, monitoring, error reports, fixing faults | Logs, planning (in encrypted backups only) | Contract |
 | Answer your support requests, including through a support grant you create | Account, what you tell us, planning (only if you create a grant) | Contract |
-| Understand which pages and features are used, find where people get stuck, and fix errors in the app | Product analytics, session recordings | Legitimate interests (Article 6(1)(f)). Our interest is improving the service. You can object (section 11) |
+| Understand which pages and features are used, find where people get stuck, and fix errors in the app | Product analytics, session recordings, AI assistant usage (MCP) | Legitimate interests (Article 6(1)(f)). Our interest is improving the service. You can object (section 11) |
 | Keep tax and accounting records, and respond to legal requests we are bound by | Billing, tombstone record | Legal obligation (Article 6(1)(c)) |
 | Keep the service secure and stop abuse: sign-in throttling and alerts, bot checks, audit trail of security events, sign-up limits, one trial per person | Account, logs, sign-up checks, anti-abuse record | Legitimate interests (Article 6(1)(f)), only for security and abuse prevention. Our interest is protecting the service and its users. You can object (section 11) |
 
@@ -177,6 +181,7 @@ for a description of the safeguards at the contact address above.
 | The inside-workspace audit log (data changes) | While the workspace exists, covering the latest 400 days |
 | Web server access logs (include IP address) | Up to 30 days |
 | Application logs | Up to 30 days. They contain no financial values and no IP address |
+| AI assistant usage records (MCP) sent to PostHog | Kept by PostHog for the event retention period of our PostHog plan, then deleted. They contain no financial values and no IP address |
 | Session recordings sent to PostHog | Kept by PostHog for the recording retention period of our PostHog plan, then deleted |
 | Error reports sent to PostHog (browser and server errors) | Kept by PostHog for the retention period of our PostHog plan, then deleted. Server error reports contain no financial values and no IP address |
 | Email delivery records (no message body) | 90 days |
@@ -220,6 +225,12 @@ scopes you set. Writes through MCP are **off by default** for new workspaces; yo
   provider's own privacy terms apply to what it receives. If that matters, use a local model.
 - We cannot see or control what your assistant does with the data. You can revoke a key or connection at any
   time in the app.
+- **What we record about the calls.** On the hosted service, each request your assistant makes to the MCP server
+  sends a usage record to PostHog (section 5): the tool's name, the names (not the values) of the arguments, how
+  long it took, whether it failed, the assistant app's name and version, its user agent string, and our server's
+  release. It never contains what the assistant sent or what the tool answered, nor any error message, and it is
+  not linked to your account, email address or workspace. We use it to see which tools are used and which fail
+  (section 4). A self-hosted copy sends none of this.
 
 ## 10. Cookies and similar technologies
 

@@ -1,0 +1,163 @@
+---
+import { irsSingleLifeExpectancy } from '@glideworth/core';
+import ToolPage from '../../components/tools/ToolPage.astro';
+import { externalLinkProps } from '../../lib/links';
+import {
+  beneficiaryLe,
+  diedAfterRbd,
+  divisorFor,
+  lastYear,
+  ownerLe,
+  ownerStartYear,
+  readInputs,
+  READ_ON,
+  schedule,
+  SOURCES,
+  TEN_YEARS,
+  WAIVED_THROUGH,
+} from '../../tools/engine/inherited-rmd';
+import { money } from '../../tools/format';
+import { SPECS } from '../../tools/specs';
+import { defaults } from '../../tools/state';
+
+const m = (x: number) => money(x, 'USD');
+
+// Worked examples: the calculator's defaults and its own code, run when the page is built.
+const ex = defaults(SPECS['inherited-rmd']);
+const i = readInputs(ex);
+const rows = schedule(i);
+const now = rows[0]!;
+const benAge1 = i.died + 1 - i.born;
+const ownerAge = i.died - i.ownerBorn;
+
+// The same inheritance if the owner had died before starting RMDs (born 1960, start age 75).
+const young = readInputs({ ...ex, ownerBorn: 1960 });
+// An eligible beneficiary, five years younger than the owner.
+const elig = readInputs({ ...ex, type: 'eligible', born: 1950 });
+const eligNow = schedule(elig)[0]!;
+
+const faq = [
+  {
+    q: 'Do I have to take an RMD from an inherited IRA every year?',
+    a: `<p>Under the 10-year rule, only if the person you inherited from had already reached their required beginning date, the 1 April after the year they reached their own RMD age. If they had, an RMD is due in each of years one to nine and the rest by the end of year ten. If they had not, there are no yearly RMDs: you can take the money whenever you like, as long as it is all out by 31 December of the tenth year after the year of death.</p>`,
+  },
+  {
+    q: 'What happened to the RMDs for 2021 to 2024?',
+    a: `<p>The IRS waived the excise tax on missed 10-year-rule RMDs for ${WAIVED_THROUGH} and earlier while it finished its regulations. From ${WAIVED_THROUGH + 1} they are due. The waiver did not move the end date: the account still has to be empty by the end of the tenth year after the death.</p>`,
+  },
+  {
+    q: 'What is an eligible designated beneficiary?',
+    a: '<p>A surviving spouse, the owner’s minor child, someone disabled or chronically ill, or someone not more than 10 years younger than the owner. They can take RMDs over their life expectancy instead of emptying the account in ten years. This calculator covers the last three; spouses and minor children have rules of their own.</p>',
+  },
+  {
+    q: 'How is the divisor worked out?',
+    a: `<p>From the IRS Single Life Table: your factor at the age you reach in the year after the death, reduced by one for each year after that. If the owner had started RMDs and their own remaining life expectancy is longer, that is used instead. In the example on this page the factor for age ${benAge1} is ${irsSingleLifeExpectancy(benAge1).toFixed(1)}.</p>`,
+  },
+  {
+    q: 'Is an inherited IRA distribution taxed?',
+    a: '<p>Yes, from a traditional IRA it is ordinary income in the year you take it, with no 10% additional tax at any age. Spreading withdrawals over the ten years, rather than leaving it all to year ten, can keep you in a lower bracket. Qualified distributions from an inherited Roth IRA are tax-free.</p>',
+  },
+];
+---
+
+<ToolPage
+  id="inherited-rmd"
+  heading="Inherited IRA RMD calculator"
+  lede="The required minimum distribution from an IRA you inherited from someone who died in 2020 or later: this year’s amount under the 10-year rule or your life expectancy, the IRS divisor behind it, and the schedule until the account is empty. It runs in your browser; nothing you type is sent anywhere."
+  faq={faq}
+  adds=""
+  planner={false}
+  related={[
+    { href: '/tools/rmd-calculator/', label: 'RMD calculator: your own IRA or 401(k)' },
+    { href: '/tools/retirement-tax-calculator/', label: 'Retirement tax calculator: the tax on a year of income' },
+    { href: '/planning/us/', label: 'Retirement planning in the United States' },
+  ]}
+>
+  <h2>How the calculator works</h2>
+  <ol>
+    <li>
+      <strong>Which rule.</strong> Most beneficiaries follow the 10-year rule: the account must be empty by
+      31 December of the tenth year after the year of death. An eligible designated beneficiary can instead take RMDs
+      over their life expectancy.
+    </li>
+    <li>
+      <strong>Whether the owner had started.</strong> From the owner’s year of birth, the calculator finds the age their
+      own RMDs began and their required beginning date, 1 April of the following year. Under the 10-year rule, yearly
+      RMDs are due only if the owner died on or after it.
+    </li>
+    <li>
+      <strong>The divisor.</strong> Your factor from the IRS Single Life Table at the age you reach in the year after the
+      death, less one for each later year. If the owner had started RMDs, their remaining life expectancy (their factor in
+      the year of death, less one a year) is used when it is longer.
+    </li>
+    <li>
+      <strong>The RMD</strong> is the balance on 31 December of the year before, divided by the divisor. Later years are
+      projected at the growth you enter.
+    </li>
+  </ol>
+
+  <h2>Worked example</h2>
+  <p>
+    These numbers come from the calculator’s own code when this page is built. A parent born in {i.ownerBorn} died in
+    {' '}{i.died}, at {ownerAge}. Their RMDs started at the age set for their birth year, so their required beginning date was 1
+    April {ownerStartYear(i.ownerBorn) + 1}: they died {diedAfterRbd(i) ? 'after' : 'before'} it. Their child, born in
+    {' '}{i.born}, inherits the IRA and follows the 10-year rule.
+  </p>
+  <ul>
+    <li>
+      The child is {benAge1} in {i.died + 1}; the Single Life Table gives {irsSingleLifeExpectancy(benAge1).toFixed(1)}. In
+      {' '}{i.year} that is {beneficiaryLe(i, i.year).toFixed(1)} after taking off one a year.
+    </li>
+    <li>
+      The parent’s factor at {ownerAge} is {irsSingleLifeExpectancy(ownerAge).toFixed(1)}, {ownerLe(i, i.year).toFixed(1)}
+      {' '}by {i.year}. The longer of the two, {divisorFor(i, i.year).toFixed(1)}, is the divisor.
+    </li>
+    <li>
+      With {m(i.balance)} in the account on 31 December {i.year - 1}, the {i.year} RMD is {m(i.balance)} ÷
+      {' '}{divisorFor(i, i.year).toFixed(1)} = {m(now.rmd)}.
+    </li>
+    <li>Whatever is left must be out by 31 December {lastYear(i)}.</li>
+  </ul>
+  <p>
+    Had the parent been born in 1960, they would have died before reaching their RMD age, so there would be no RMD in
+    {' '}{young.year}: only the deadline of 31 December {lastYear(young)}.
+  </p>
+  <p>
+    If the parent’s sister, born in {elig.born} and so not more than {TEN_YEARS} years younger, inherited instead, she is an eligible designated
+    beneficiary. Her factor at {elig.died + 1 - elig.born} is {irsSingleLifeExpectancy(elig.died + 1 - elig.born).toFixed(1)},
+    {' '}{ownerLe(elig, elig.year) > beneficiaryLe(elig, elig.year) ? 'but the parent’s remaining life expectancy is longer' : 'longer than the parent’s remaining life expectancy'}, so her {elig.year} RMD on the same balance is
+    {' '}{m(eligNow.rmd)}, divisor {eligNow.divisor?.toFixed(1)}, with no ten-year deadline.
+  </p>
+
+  <h2>What this leaves out</h2>
+  <ul>
+    <li>
+      <strong>A spouse beneficiary.</strong> A surviving spouse can treat the IRA as their own (then use the
+      <a href="/tools/rmd-calculator/">RMD calculator</a>) or keep it as an inherited IRA, with rules of their own.
+    </li>
+    <li><strong>A minor child of the owner</strong>, whose life-expectancy payments switch to the 10-year rule at the age of majority.</li>
+    <li><strong>An estate, trust or charity</strong> as beneficiary, and several beneficiaries on one account.</li>
+    <li><strong>Deaths before 2020</strong>, under the older stretch rules.</li>
+    <li><strong>An eligible beneficiary choosing the 10-year rule</strong>, where the plan allows it.</li>
+    <li><strong>Inherited Roth IRAs</strong>, which have no RMDs in years one to nine, and tax on the distributions.</li>
+  </ul>
+
+  <h2>Sources</h2>
+  <ul>
+    <li>
+      The 10-year rule and eligible designated beneficiaries: <a href={SOURCES.usc401} {...externalLinkProps(SOURCES.usc401)}>26 U.S.C. 401(a)(9)(E)(ii) and (H)</a>.
+    </li>
+    <li>
+      Yearly RMDs within the 10 years, and the divisors: Treas. Reg. §1.401(a)(9)-5(d) and (e), in the
+      <a href={SOURCES.td10001} {...externalLinkProps(SOURCES.td10001)}>final regulations (T.D. 10001, 89 FR 58886)</a>;
+      the required beginning date: 26 U.S.C. 401(a)(9)(C).
+    </li>
+    <li>
+      The waiver for {WAIVED_THROUGH} and earlier: <a href={SOURCES.notice202435} {...externalLinkProps(SOURCES.notice202435)}>IRS Notice 2024-35</a>.
+    </li>
+    <li>
+      Worked examples: <a href={SOURCES.pub590b} {...externalLinkProps(SOURCES.pub590b)}>IRS Publication 590-B</a>. All
+      read {READ_ON}. The Single Life Table and the RMD start ages are the engine’s own, cited in its code.
+    </li>
+  </ul>
+</ToolPage>

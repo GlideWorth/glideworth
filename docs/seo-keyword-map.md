@@ -27,7 +27,7 @@ The number in parentheses is the length of that rendered string. The H1 is the v
 collection page the H1 is the frontmatter title, without ` · Glideworth`. Where the H1 and the SEO title
 differ, both are the current source, not a target to rewrite in this file.
 
-138 indexable URLs.
+139 indexable URLs.
 
 ## Rules
 
@@ -176,6 +176,7 @@ primary keyword. `—` means the URL has no secondary.
 | /tools/retirement-tax-calculator/                     | retirement tax calculator                     | —                                                                                                     | Retirement tax calculator: US federal estimate · Glideworth (59)  | Retirement tax calculator                                                     |
 | /tools/retirement-withdrawal-calculator/              | retirement withdrawal calculator              | safe withdrawal rate calculator; 4% rule; guardrails retirement calculator; guyton klinger calculator | Retirement withdrawal calculator and guardrails · Glideworth (60) | Retirement withdrawal calculator: the 4% rule, four strategies and guardrails |
 | /tools/rmd-calculator/                                | rmd calculator                                | required minimum distribution calculator                                                              | RMD calculator: required minimum distributions · Glideworth (59)  | RMD calculator                                                                |
+| /tools/inherited-ira-rmd-calculator/                  | inherited ira rmd calculator                  | inherited ira calculator; 10 year rule inherited ira                                                  | Inherited IRA RMD calculator: 10-year rule · Glideworth (55)      | Inherited IRA RMD calculator                                                  |
 | /tools/roth-conversion-calculator/                    | roth conversion calculator                    | roth conversion software; roth conversion planner                                                     | Roth conversion calculator: fill a tax bracket · Glideworth (59)  | Roth conversion calculator                                                    |
 | /tools/401k-withdrawal-calculator/                    | 401k withdrawal calculator                    | 401k early withdrawal calculator; 401k penalty calculator                                             | 401(k) withdrawal calculator: tax and penalty · Glideworth (58)   | 401(k) withdrawal calculator                                                  |
 | /tools/rule-of-55/                                    | rule of 55                                    | rule of 55 calculator; 401(k) withdrawal at 55                                                        | Rule of 55: 401(k) withdrawals before 59½ · Glideworth (54)       | Rule of 55: take money from your 401(k) before 59½                            |

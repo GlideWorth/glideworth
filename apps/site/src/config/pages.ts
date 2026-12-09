@@ -154,6 +154,13 @@ export const pages = {
     ogTitle: "RMD calculator",
     ogEyebrow: "Free calculator",
   },
+  "/tools/inherited-ira-rmd-calculator/": {
+    title: "Inherited IRA RMD calculator: 10-year rule",
+    description:
+      "Free inherited IRA RMD calculator: this year’s required distribution under the 10-year rule or your life expectancy, with the IRS table and the schedule to the end.",
+    ogTitle: "Inherited IRA RMD calculator",
+    ogEyebrow: "Free calculator",
+  },
   "/tools/72t-calculator/": {
     title: "72t SEPP calculator: all three IRS methods",
     description:

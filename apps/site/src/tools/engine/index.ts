@@ -15,6 +15,7 @@ import { runHowLong } from "./how-long";
 import { runIrmaa } from "./irmaa";
 import { runMonteCarloTool } from "./monte-carlo";
 import { runRmd } from "./rmd";
+import { runInheritedRmd } from "./inherited-rmd";
 import { runRuleOf55 } from "./rule-of-55";
 import { runK401Withdrawal } from "./k401-withdrawal";
 import { runSepp } from "./sepp";
@@ -38,6 +39,7 @@ const RUNNERS: Record<ToolId, (v: Values, opts: RunOptions) => Promise<ViewModel
   withdrawal: runWithdrawal,
   "monte-carlo": runMonteCarloTool,
   rmd: runRmd,
+  "inherited-rmd": runInheritedRmd,
   "sepp-72t": runSepp,
   "rule-of-55": runRuleOf55,
   "k401-withdrawal": runK401Withdrawal,

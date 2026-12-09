@@ -471,6 +471,78 @@ export const rmdSpec: ToolSpec = {
   },
 };
 
+export const inheritedRmdSpec: ToolSpec = {
+  id: "inherited-rmd",
+  path: "/tools/inherited-ira-rmd-calculator/",
+  mode: "instant",
+  fields: [
+    year(
+      "died",
+      "Year the owner died",
+      2023,
+      "The 10-year rule covers deaths in 2020 or later.",
+      2020,
+      2075,
+    ),
+    year(
+      "ownerBorn",
+      "Year the owner was born",
+      1945,
+      "Sets whether they had started their own RMDs, and their remaining life expectancy.",
+      1900,
+      2060,
+    ),
+    year(
+      "born",
+      "Year you were born",
+      1975,
+      "Sets your life expectancy from the IRS table.",
+      1900,
+      2075,
+    ),
+    {
+      kind: "select",
+      key: "type",
+      label: "Your relationship to the rules",
+      help: "Most adult children and other relatives follow the 10-year rule.",
+      options: [
+        { value: "designated", label: "10-year rule (most beneficiaries, such as an adult child)" },
+        {
+          value: "eligible",
+          label:
+            "Eligible: disabled, chronically ill, or not more than 10 years younger than the owner",
+        },
+      ],
+      default: "designated",
+    },
+    year("year", "Year of the distribution", 2026, "The calendar year the RMD is for.", 2021, 2085),
+    money(
+      "balance",
+      "Balance at the end of the year before",
+      300_000,
+      "The inherited IRA’s value on 31 December of the previous year. The RMD is based on it.",
+    ),
+    percent("growth", "Yearly growth", 5, "Used only to project later years.", -20, 20),
+  ],
+  validate(v) {
+    const e: Record<string, string> = {};
+    if (n(v, "year") <= n(v, "died"))
+      e.year = "RMDs for a beneficiary start the year after the death.";
+    if (n(v, "died") < n(v, "ownerBorn"))
+      e.ownerBorn = "The owner was born after the year of death.";
+    if (n(v, "year") - n(v, "born") > 120)
+      e.born = "That makes you older than 120 in the distribution year.";
+    if (n(v, "died") + 1 - n(v, "born") < 0)
+      e.born = "You were born after the year the inheritance began.";
+    if (n(v, "died") - n(v, "ownerBorn") > 120)
+      e.ownerBorn = "That makes the owner older than 120.";
+    if (v.type === "designated" && n(v, "year") > n(v, "died") + 10)
+      e.year =
+        "Under the 10-year rule the account is empty by the end of the tenth year after the death.";
+    return e;
+  },
+};
+
 export const seppSpec: ToolSpec = {
   id: "sepp-72t",
   path: "/tools/72t-calculator/",
@@ -1540,6 +1612,7 @@ export const SPECS: Record<ToolId, ToolSpec> = {
   withdrawal: withdrawalSpec,
   "monte-carlo": monteCarloSpec,
   rmd: rmdSpec,
+  "inherited-rmd": inheritedRmdSpec,
   "sepp-72t": seppSpec,
   "rule-of-55": ruleOf55Spec,
   irmaa: irmaaSpec,

@@ -13,6 +13,7 @@ export type ToolId =
   | "how-long"
   | "monte-carlo"
   | "rmd"
+  | "inherited-rmd"
   | "sepp-72t"
   | "rule-of-55"
   | "k401-withdrawal"

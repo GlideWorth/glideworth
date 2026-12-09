@@ -121,6 +121,15 @@ export const TOOLS: readonly ToolMeta[] = [
     article: { href: "/planning/us/", title: "Retirement planning in the United States" },
   },
   {
+    id: "inherited-rmd",
+    path: "/tools/inherited-ira-rmd-calculator/",
+    name: "Inherited IRA RMD calculator",
+    summary:
+      "The required minimum distribution from an inherited IRA under the 10-year rule or your life expectancy, and the schedule to the end.",
+    question: "How much must I take from an inherited IRA?",
+    group: "tax",
+  },
+  {
     id: "sepp-72t",
     path: "/tools/72t-calculator/",
     name: "72(t) calculator",

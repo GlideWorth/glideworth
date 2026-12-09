@@ -163,6 +163,7 @@ export const us: LandingEntry = {
         "aca-subsidy",
         "k401-withdrawal",
         "rule-of-55",
+        "inherited-rmd",
         "sepp-72t",
         "social-security",
         "irmaa",

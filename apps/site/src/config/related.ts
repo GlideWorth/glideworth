@@ -204,6 +204,7 @@ export const clusters: { subject: string; paths: string[] }[] = [
     paths: [
       "/tools/72t-calculator/",
       "/tools/rmd-calculator/",
+      "/tools/inherited-ira-rmd-calculator/",
       "/tools/rule-of-55/",
       "/tools/401k-withdrawal-calculator/",
     ],

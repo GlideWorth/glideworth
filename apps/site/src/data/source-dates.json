@@ -165,6 +165,7 @@
   "apps/site/src/pages/tools/historical-retirement-calculator.astro": "2026-11-24",
   "apps/site/src/pages/tools/how-long-will-my-money-last.astro": "2026-11-24",
   "apps/site/src/pages/tools/index.astro": "2026-11-27",
+  "apps/site/src/pages/tools/inherited-ira-rmd-calculator.astro": "2026-12-09",
   "apps/site/src/pages/tools/irmaa-calculator.astro": "2026-11-24",
   "apps/site/src/pages/tools/monte-carlo-retirement-calculator.astro": "2026-11-19",
   "apps/site/src/pages/tools/retirement-spending-calculator.astro": "2026-12-09",

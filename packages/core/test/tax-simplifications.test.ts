@@ -15,7 +15,7 @@ const EXPECTED_COUNT: Record<string, number> = {
   "us-payroll": 4,
   "us-state": 6,
   "us-local": 3,
-  "ca-federal": 7,
+  "ca-federal": 8, // +1 2026-12-08: RRIF minimum age and the spouse-age election
   "ca-province": 4,
   au: 8,
   de: 13,

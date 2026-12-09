@@ -64,6 +64,8 @@ describe("Israel 2026: employees (resident, 40)", () => {
   });
 });
 
+// Capital rates: Ordinance ss. 91(b)(1), 125B, 125C(b) at 25% (Book of Laws 2324, 2011, ss. 6, 10, 12;
+// fs.knesset.gov.il/18/law/18_lsr_301335.pdf, read 2026-12-08).
 describe("Israel 2026: capital income and retirees", () => {
   it("25% on (nominal) gains and dividends; 3% surtax on total income above 721,560; the extra 2% only on capital income above 721,560 (s. 121B(a1))", () => {
     const o = il({
@@ -81,6 +83,9 @@ describe("Israel 2026: capital income and retirees", () => {
     expect(total(cap)).toBeCloseTo(250_000 + 13_922, 6);
     const div = il({ income: [{ character: "qualified-dividend", amount: 40_000 }] });
     expect(total(div)).toBeCloseTo(10_000, 6);
+    // interest (s. 125C(b)): 25% x 40,000
+    const int = il({ income: [{ character: "interest", amount: 40_000 }] });
+    expect(sumLabel(int, /Tax on interest and dividends/)).toBeCloseTo(10_000, 6);
   });
 
   it("retiree, 70, pension 120,000: 13,435.20 less credit points; no National Insurance after 67", () => {

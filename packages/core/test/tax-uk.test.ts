@@ -79,6 +79,50 @@ describe("UK income tax + NI, England/Wales/NI rates (gov.uk/income-tax-rates)",
     expect(incomeTax(o)).toBeCloseTo(3_486, 6);
   });
 
+  // Class 1 stops at State Pension age (SSCBA 1992 s.6(3)); Class 4 is due for every tax year that
+  // begins before it (SS(C)R 2001 reg 91(a)): "you stop paying Class 4 National Insurance from
+  // 6 April (start of the tax year) after you reach State Pension age" (gov.uk, read 2026-12-08).
+  it("Class 1 stops in the month State Pension age is reached (born July 1960 -> SPA 66y4m, November 2026)", () => {
+    // Period 2026 starts in January at age 65y6m: 10 months before SPA. £36,000 a year spread
+    // evenly: £30,000 earned before SPA; thresholds for 10 months: 12,570 x 10/12 = 10,475.
+    // (30,000 - 10,475) x 8% = 1,562.00
+    const o = salary(36_000, { people: [{ age: 65.5, birthYear: 1960, birthMonth: 7 }] });
+    expect(ni(o)).toBeCloseTo(1_562, 6);
+  });
+
+  it("Class 4 is still due for the tax year in which State Pension age is reached", () => {
+    // Same person: SPA in November 2026 is inside tax year 2026/27, which began before it.
+    const o = uk({
+      people: [{ age: 65.5, birthYear: 1960, birthMonth: 7 }],
+      income: [{ character: "self-employment", amount: 40_000 }],
+    });
+    expect(sumKind(o, "self-employment")).toBeCloseTo(1_645.8, 6);
+  });
+
+  it("Class 4 stops from the 6 April after State Pension age (born February 1962 -> SPA 67, February 2029)", () => {
+    const person = { birthYear: 1962, birthMonth: 2 };
+    const profits = [{ character: "self-employment" as const, amount: 40_000 }];
+    // Tax year 2028/29 began in April 2028, before SPA: Class 4 is due.
+    const y2028 = uk({ year: 2028, people: [{ age: 65 + 11 / 12, ...person }], income: profits });
+    expect(sumLabel(y2028, /Class 4/)).toBeGreaterThan(0);
+    // Tax year 2029/30 begins in April 2029, after SPA: none, although the period starts in
+    // January 2029 at 66y11m, before SPA.
+    const y2029 = uk({ year: 2029, people: [{ age: 66 + 11 / 12, ...person }], income: profits });
+    expect(sumLabel(y2029, /Class 4/)).toBe(0);
+    // Class 1 in 2029: January only. (3,000 - 12,570 / 12) x 8% = 156.20
+    const wage = salary(36_000, { year: 2029, people: [{ age: 66 + 11 / 12, ...person }] });
+    expect(ni(wage)).toBeCloseTo(156.2, 6);
+  });
+
+  it("State Pension age in April: Class 4 is due for the tax year that begins that April (born April 1961 -> SPA 67, April 2028)", () => {
+    const o = uk({
+      year: 2028,
+      people: [{ age: 66.75, birthYear: 1961, birthMonth: 4 }],
+      income: [{ character: "self-employment", amount: 40_000 }],
+    });
+    expect(sumLabel(o, /Class 4/)).toBeGreaterThan(0);
+  });
+
   it("Class 4 NI on self-employed profits of £40,000: (40,000-12,570) x 6% = 1,645.80", () => {
     const o = uk({ income: [{ character: "self-employment", amount: 40_000 }] });
     expect(sumKind(o, "self-employment")).toBeCloseTo(1_645.8, 6);

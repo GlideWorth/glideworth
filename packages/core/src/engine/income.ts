@@ -538,6 +538,7 @@ function definedBenefit(
         : (nominalAtPeriod(ps, db.employeeContribution.amount) * months) / 12;
     if (c > 0) {
       ps.poolRequired += c;
+      ps.schemeContributions += c;
       const node = addNode(ps, {
         id: `external:db:${e.id}`,
         kind: "external",
@@ -712,8 +713,13 @@ function ssMonthly(
     const start = Math.max(self.claimMonth, spouse.claimMonth);
     const spouseDeath = deathMonthOf(ctx, spouse.personId);
     if (m >= start && (spouseDeath === null || m <= spouseDeath)) {
+      // POMS RS 00615.694 (SSA, 12/06/2023): the combined payment is the own benefit without
+      // delayed credits plus the spouse excess (half the worker's PIA less the own PIA, reduced for
+      // age); the delayed credits are then added to the own benefit and the spouse's payment is the
+      // rest, so delayed credits only count once they exceed the excess (20 CFR 404.407(a)).
       const excess = Math.max(0, 0.5 * spouse.pia - self.pia) * ssSpousalFactor(self.monthsEarly);
-      own += excess * self.est.expectedShare;
+      const withoutCredits = self.pia * ssClaimFactor(Math.max(0, self.monthsEarly));
+      own = Math.max(own, (withoutCredits + excess) * self.est.expectedShare);
     }
   }
   if (spouse && self.est.survivor) {

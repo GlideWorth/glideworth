@@ -41,6 +41,33 @@
  * and IR-2026-136 notes now name the phase-out ranges, and Publication 590-A is cited). With those
  * three source entries restored to the previous text, all 31 hashes match the previous baseline,
  * so no number changed.
+ *
+ * Re-baselined 2026-12-08 for Irish PRSI after 2027 (Social Welfare (Miscellaneous Provisions) Act
+ * 2024, s. 3: 4.7% from 1 October 2028): the IE-single and IE-couple hashes changed. Diffing the
+ * tax lines of both runs, nothing changed before 2028; 2028 changed only in PRSI (4.5% to 4.55% of
+ * the same wages), 2029 on PRSI is 4.7%, and DIRT, CGT, income tax and USC move slightly after that
+ * because the household saves a little less. The cited sources also gained the Act.
+ *
+ * Re-baselined 2026-12-08 for the Spanish regional scales check: the ES-MD-single and ES-MD-couple
+ * hashes changed only in \`meta.taxSources\` (the regional source notes now cite the BOE consolidated
+ * laws and Valencia's Ley 5/2026). With \`meta.taxSources\` removed, both results are identical to the
+ * previous engine's, so no number changed (the corpus has no Valencia household).
+ *
+ * Re-baselined 2026-12-08 for the Canada recheck (Quebec rates, Manitoba Act, NL s. 9(6)): the CA-ON-single
+ * and CA-ON-couple hashes changed only in `meta.taxSources` (new and reworded source notes). With
+ * `meta.taxSources` removed, both results are identical to the previous engine's, so no number changed.
+ *
+ * Re-baselined 2026-12-08 for the Israel recheck (25% capital rates from Book of Laws 2324): the IL-single
+ * and IL-couple hashes changed only in `meta.taxSources` (a new source and a shorter booklet note).
+ * With `meta.taxSources` removed, both results are identical to the previous engine's.
+ *
+ * Re-baselined 2026-12-08 for the Germany recheck (BGBl citations for the Altersvorsorgereformgesetz and
+ * Aktivrente, 2027 health rates): sample-de, DE-single and DE-couple changed only in `meta.taxSources`.
+ * With `meta.taxSources` removed, all three results are identical to the previous engine's.
+ *
+ * Re-baselined 2026-12-08 for the Netherlands Box 3 recheck: sample-nl, NL-single and NL-couple changed
+ * only in `meta.taxSources` (two new sources). With `meta.taxSources` removed, all three results are
+ * identical to the previous engine's.
  */
 import { describe, expect, it } from "vitest";
 import { simulate } from "../src/engine/simulate.js";
@@ -61,12 +88,15 @@ const BEFORE: Record<string, string> = {
   "sample-us:plan-early": "69b4a468bfb6d7d6",
   // Re-recorded when the sample's State Pension moved from 67 to 68 (Sam is born 1978; Pensions Act 2007).
   "sample-uk:uk-plan-main": "eb8417e6a89076dc",
-  "sample-de:de-plan-main": "8341591519a8e312",
-  "sample-nl:nl-plan-main": "b1cb8477078511c5",
+  "sample-de:de-plan-main": "d8febc38d5a4d1f9",
+  "sample-nl:nl-plan-main": "b37eb8185fa76208",
   "GB-ENG-single": "ec9fe9b09b880e4c",
-  "GB-ENG-couple": "6a75d2004a2e2491",
+  // Re-recorded 2026-12-08: Class 1 NI stops in the month of State Pension age (SSCBA 1992 s.6(3)).
+  // Partner b reaches 67 in September 2037; the first difference is b's 2037 Class 1 line (8 months
+  // instead of 12), and everything that differs later follows from that year's cash.
+  "GB-ENG-couple": "e22e731bbbfdeb6a",
   "GB-SCT-single": "46070e0e27a76ea1",
-  "GB-SCT-couple": "2059ce0c001a722e",
+  "GB-SCT-couple": "0be24b4772908fa6",
   "US-CA-single": "6bd35686edac7b46",
   "US-CA-couple": "d14fa959fd265c30",
   "US-TX-single": "ea9899fb1065835c",
@@ -74,8 +104,8 @@ const BEFORE: Record<string, string> = {
   // Re-recorded 2026-11-19 (CA/AU/NZ official-source check): Ontario surtax before the dividend
   // tax credit, base CPP 4.75% from 2027, no CPP from 70, age amount on net income after the OAS
   // repayment, and the cited sources.
-  "CA-ON-single": "f5f9ac2af8ef5eab",
-  "CA-ON-couple": "efbb9e31797fa564",
+  "CA-ON-single": "7f3ccc50751b9469",
+  "CA-ON-couple": "382a0a020a9a88fa",
   // Re-recorded 2026-11-19: Medicare levy thresholds of Act No. 58 of 2026, legislated amounts kept
   // nominal through 2027-28, and the cited sources.
   // Re-recorded 2026-11-23 after merging the super caps' cited sources (ATO, ITAA 1997) with the
@@ -86,24 +116,24 @@ const BEFORE: Record<string, string> = {
   // Re-recorded 2026-11-19 (DE/NL/FR official-source check): Aktivrente, care surcharge for parents
   // and pre-1940 births, NL pre-1946 first bracket and Zvw on pensions, FR CSG by income, retirement
   // age table and single-parent cap, and the cited sources.
-  "DE-single": "ff29c3df434321de",
-  "DE-couple": "e51daa373114a153",
-  "NL-single": "fec38eccce371a62",
-  "NL-couple": "276d669df09da428",
+  "DE-single": "1820896a0a5f6cd9",
+  "DE-couple": "5a721b508785218e",
+  "NL-single": "804d9d14b8e29f1f",
+  "NL-couple": "cd613466a50fb0eb",
   "FR-single": "08863fa29cecad70",
   "FR-couple": "8103ae0c4b8ddc27",
   // Spain re-recorded 2026-11-19: the art. 20 work-income reduction is measured before the 2,000
   // other expenses, and the 65+ minimum applies from 65 (LIRPF; AEAT manual). Re-recorded 2026-11-22:
   // only the cited sources changed (Galicia's AEAT and BOE sources added); with those two entries
   // left out, the old hashes still match.
-  "ES-MD-single": "b3f83dbbed7055e4",
-  "ES-MD-couple": "05533d93dcbac628",
+  "ES-MD-single": "0cb249874dae42d6",
+  "ES-MD-couple": "a6ae427520c1d35e",
   // Israel re-recorded 2026-11-19: the pension credit is capped at 658 a month, the extra 2% surtax
   // applies only to capital income above the threshold, and tax amounts are frozen through 2027.
-  "IL-single": "d202482725f634d3",
-  "IL-couple": "0dbef6f18afcf908",
-  "IE-single": "71e400d674cd0200",
-  "IE-couple": "9245a0705f59a682",
+  "IL-single": "a7cf2a3ce081c526",
+  "IL-couple": "36ae726324aec353",
+  "IE-single": "ccdf9d6c34123c30",
+  "IE-couple": "389d58d6f8cc5827",
   // Re-recorded 2026-11-19: ACC levy 1.83% to 160,244 for 2027-28, amounts kept nominal through
   // 2027-28, and the cited sources.
   "NZ-single": "a3aced29874e08c4",

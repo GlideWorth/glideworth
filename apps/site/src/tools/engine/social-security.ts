@@ -15,6 +15,9 @@
  *   primary insurance amount, reduced for the months before your FRA in which it starts (20 CFR
  *   404.410(b), 404.411(d)). It starts when both of you have claimed: filing for your own benefit counts
  *   as filing for the spouse's benefit and the other way round (Social Security Act §202(r)).
+ *   Delayed credits on your own benefit are taken out of the top-up, so together you get your own
+ *   benefit without credits plus the top-up, or your own benefit with credits if that is more (SSA
+ *   POMS RS 00615.694, DRCs in Dual-Entitlement Cases, read 2026-12-08; 20 CFR 404.407(a)).
  * - A survivor's benefit is the deceased's benefit, delayed credits included (20 CFR 404.338(a)-(b),
  *   404.313(e)); if the deceased claimed before FRA, the larger of what they were receiving and 82.5% of
  *   their primary insurance amount (20 CFR 404.338(c); Social Security Act §202(e)(2)(D)). A survivor's
@@ -131,13 +134,17 @@ const ageWhen = (of: Person, other: Person, otherAge: number) => otherAge + (oth
 /**
  * The spousal top-up `p` receives on `other`'s record, per month, once both have claimed: half the
  * other's primary insurance amount less p's own, reduced for the months before p's FRA in which the
- * top-up starts. Zero when p's own primary insurance amount is at least half the other's.
+ * top-up starts, less any delayed credits on p's own benefit (POMS RS 00615.694). Zero when p's own
+ * primary insurance amount is at least half the other's, or the credits are at least the top-up.
  */
 export function spousalTopUp(p: Person, pClaim: number, other: Person, otherClaim: number): number {
   const excess = SPOUSAL_SHARE * other.pia - p.pia;
   if (excess <= 0) return 0;
   const start = Math.max(pClaim, ageWhen(p, other, otherClaim));
-  return excess * ssSpousalFactor(Math.max(0, monthsEarly(p.born, start)));
+  const reduced = excess * ssSpousalFactor(Math.max(0, monthsEarly(p.born, start)));
+  // POMS RS 00615.694: p's own delayed credits come out of the top-up, never below zero.
+  const credits = Math.max(0, ownMonthly(p, pClaim) - p.pia);
+  return Math.max(0, reduced - credits);
 }
 
 /** p's age when the top-up from `other` starts. */

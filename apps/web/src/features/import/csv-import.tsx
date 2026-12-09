@@ -31,7 +31,7 @@ import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatMoney, plural } from "../../lib/format";
 import { makeFormatter, useActivePlan, useFormat } from "../../lib/workspace";
-import { requiredColumnNote, unsupportedBankFileMessage } from "./csv-file";
+import { csvIssueText, requiredColumnNote, unsupportedBankFileMessage } from "./csv-file";
 import { FileDrop, formatBytes, type PickedFile } from "./file-drop";
 import { CATEGORY_META } from "./import-model";
 import { persistWorkspace } from "./persist";
@@ -1050,7 +1050,7 @@ function CsvIssues({
                   <span className="font-mono text-[11.5px] text-ink-3">
                     {i.sourcePath.replace("csv:row:", "row ")}
                   </span>{" "}
-                  {i.message}
+                  {csvIssueText(i)}
                   {i.category ? (
                     <span className="text-ink-3"> · {CATEGORY_META[i.category].label}</span>
                   ) : null}

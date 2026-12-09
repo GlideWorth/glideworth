@@ -66,6 +66,9 @@ function dump(): string {
       string,
       unknown
     >[];
+    // The viewer's own display preferences (PATCH /me/preferences, allowed for any role) are theirs,
+    // not household data, like their own credentials below.
+    if (t === "user_settings") rows = rows.filter((r) => r.id !== `user:${patUserId}`);
     if (CREDENTIALS.has(t))
       rows = rows
         .filter((r) => r.user_id !== patUserId && t !== "oauth_clients")

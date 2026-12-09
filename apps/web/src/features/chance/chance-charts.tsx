@@ -1,10 +1,11 @@
 /** Chance-of-success visuals: fan chart, failure histogram, milestone timing, sequence risk, trials. */
 
-import type {
-  MonteCarloResult,
-  MonteCarloSettings,
-  ProjectionResult,
-  ValueBasis,
+import {
+  compareTrialOutcomes,
+  type MonteCarloResult,
+  type MonteCarloSettings,
+  type ProjectionResult,
+  type ValueBasis,
 } from "@glideworth/core";
 import { useMemo } from "react";
 import { mix, outcomeColor, slotColor } from "../../components/charts/palette";
@@ -403,13 +404,7 @@ export function TrialTable({
     () =>
       [...mc.trialSummaries]
         .filter((t) => !filter || t.outcomeCategoryId === filter)
-        .sort(
-          (a, b) =>
-            Number(a.success) - Number(b.success) ||
-            (a.failureYear ?? a.firstShortfallYear ?? 0) -
-              (b.failureYear ?? b.firstShortfallYear ?? 0) ||
-            a.endNetWorthReal - b.endNetWorthReal,
-        ),
+        .sort(compareTrialOutcomes),
     [mc, filter],
   );
   const historical = mc.method.startsWith("historical") || mc.method === "block-bootstrap";

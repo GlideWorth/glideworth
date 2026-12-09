@@ -127,7 +127,7 @@ export const TREATIES: readonly Treaty[] = [
       note: "Art. 1(4)-(5): each State may tax its residents, and the US its citizens, as if the treaty did not exist, except for the benefits listed in Art. 1(5) (here: Art. 17(1)(b), 17(3), 18(1) and (5), and Art. 19 for people who are not US citizens or green-card holders). Glideworth applies this to the US side only.",
     },
     notes: [
-      "Saving clause (Art. 1(4)): the US taxes its residents and citizens as if the treaty did not exist, except for the articles in Art. 1(5). Glideworth applies it on the US side; whether the UK applies Art. 1(4) to its own residents' US lump sums is not confirmed, so UK residents keep the Art. 17(2) exemption.",
+      "Saving clause (Art. 1(4)): the US taxes its residents and citizens as if the treaty did not exist, except for the articles in Art. 1(5). Glideworth applies it on the US side; whether the UK applies Art. 1(4) to its own residents' US lump sums is not confirmed (HMRC INTM163160, read 2026-12-08, does not cover the US treaty), so UK residents keep the Art. 17(2) exemption. On the US side, IRS information letter INFO 2008-0024 (not a ruling) says the saving clause overrides Art. 17(2) for a US resident's UK lump sum; whether Art. 17(1)(b), which Art. 1(5)(a) keeps, exempts the UK tax-free part is not confirmed, so the lump sum is taxed in full.",
       "Art. 18(1): growth inside a pension scheme of the other State is taxed only when paid out (kept for US citizens by Art. 1(5)(a)).",
       "Basic level: pension contribution relief (Art. 18(2)-(5)) is not modelled.",
     ],
@@ -136,6 +136,16 @@ export const TREATIES: readonly Treaty[] = [
         "https://www.gov.uk/government/publications/usa-tax-treaties/2001-uk-usa-double-taxation-convention-as-amended-by-the-2002-protocol-in-force",
         "Convention text: Arts 1(4)-(5), 10, 11, 13, 17, 18, 19, 22",
         "2001 (read 2026-11-19)",
+      ),
+      GOV(
+        "https://www.irs.gov/pub/irs-wd/08-0024.pdf",
+        "IRS information letter INFO 2008-0024 (GENIN-111967-08, 31 March 2008, not a ruling): the saving clause (Art. 1(4)) overrides Art. 17(2), so the US taxes a UK pension lump sum received by a US resident",
+        "2008 (read 2026-12-08)",
+      ),
+      GOV(
+        "https://www.gov.uk/hmrc-internal-manuals/international-manual/intm163160",
+        "HMRC International Manual INTM163160, pensions: lump sums; general guidance, no US treaty example",
+        "read 2026-12-08",
       ),
     ],
   },

@@ -9,10 +9,11 @@
  * tegenbewijsregeling box 3 (2025) the taxpayer may instead be taxed on the actual return when it is
  * lower; that counter-evidence route is NOT applied (the deemed return is always used). The 2026
  * savings and debt percentages are the provisional figures used for the voorlopige aanslag; the
- * definitive figures are set after the year ends. The Wet werkelijk rendement box 3 (36748: actual
- * return taxed from 2028) passed the Tweede Kamer on 12 February 2026 but was still before the Eerste
- * Kamer on 2026-11-19, with a novelle (37053, 3 November 2026); it is not law and NOT applied. The
- * model assumes the deemed-return system continues in every later year.
+ * definitive figures are set after the year ends (rechecked 2026-12-08: the Belastingdienst still
+ * lists 1.28% / 2.70% as the 2026 percentages for the voorlopige aanslag). The Wet werkelijk rendement
+ * box 3 (36748: actual return taxed from 2028) passed the Tweede Kamer on 12 February 2026 but was
+ * still before the Eerste Kamer on 2026-12-08, with a novelle (37053, 3 November 2026); it is not law
+ * and NOT applied. The model assumes the deemed-return system continues in every later year.
  */
 
 export interface NlYear {
@@ -120,6 +121,14 @@ const Y2026: NlYear = {
       note: "Box 1 incl. born before 1946 (17.85% to 41,123); ouderenkorting 2,067 reduced 15% above 46,002 (nil from 59,782); alleenstaande-ouderenkorting 540; box 3 heffingsvrij vermogen 59,357 (118,714 with partner), percentages 1.28% / 6.00% / 2.70% (voorlopig), 36%. Read 2026-11-19",
     },
     {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/nl/box-3/content/berekening-box-3-inkomen-2026",
+      note: "Hoe is het box 3-inkomen op mijn voorlopige aanslag 2026 berekend?: rendementspercentages 2026 for the voorlopige aanslag, banktegoeden 1.28%, schulden 2.70%; the actual return is taken into account only after the year ends. Read 2026-12-08",
+    },
+    {
+      url: "https://www.eerstekamer.nl/wetsvoorstel/36748_wet_werkelijk_rendement_box",
+      note: "Eerste Kamer, 36748 Wet werkelijk rendement box 3: passed the Tweede Kamer 12 February 2026; plenary debate 30 June 2026, vote postponed until the novelle (37053, 3 November 2026) is debated; no Staatsblad. Read 2026-12-08",
+    },
+    {
       url: "https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/inkomensafhankelijke_bijdrage_zorgverzekeringswet",
       note: "Bijdrage Zvw 2026: 4.85% on pension, lijfrente and other benefits with loonheffing and on profit (aanslag); werkgeversheffing 6.10% on wages; maximum bijdrage-inkomen 79,409. Read 2026-11-19",
     },
@@ -151,7 +160,7 @@ export function nlAowAge(birthYear: number): number {
 
 export const NL_SIMPLIFICATIONS: readonly string[] = [
   "Tax year 2026; later years index the 2026 tables with the plan threshold policy (2027 figures are not used).",
-  "Box 3 uses the 2026 bridging-act deemed returns (provisional savings and debt rates) with the tax-free allowance, for every year. The counter-evidence route (Wet tegenbewijsregeling box 3: tax on the actual return when lower) is not applied, so box 3 can be overstated in years of low returns. The actual-return law (Wet werkelijk rendement box 3, planned for 2028) was not enacted on 2026-11-19 and is not applied.",
+  "Box 3 uses the 2026 bridging-act deemed returns (provisional savings and debt rates) with the tax-free allowance, for every year. The counter-evidence route (Wet tegenbewijsregeling box 3: tax on the actual return when lower) is not applied, so box 3 can be overstated in years of low returns. The actual-return law (Wet werkelijk rendement box 3, planned for 2028) was not enacted on 2026-12-08 (Eerste Kamer vote postponed) and is not applied. The 2026 savings and debt percentages are the provisional ones; the definitive ones are set after the year ends.",
   'Box 3 assets come from period-start wealth: savings, taxable investments and debts when the engine supplies them, otherwise the whole portfolio is treated as "other assets" (pensions and real estate are not separated). Partners share the allowance and split box 3 evenly.',
   "Box 3 replaces tax on actual interest, dividends and gains, which are therefore not taxed again; rental income from a second home is assumed to be covered by box 3. Dividend withholding tax credits are ignored.",
   'Box 2 applies only to income items tagged incomeType "nl-box2" (substantial-interest dividends).',

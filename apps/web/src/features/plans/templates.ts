@@ -115,10 +115,19 @@ function stub(ctx: Ctx, retireAge?: number): Plan {
   });
 }
 
+/**
+ * One government pension per person, only where the country's rules fix the amount (the UK's full new
+ * State Pension). Elsewhere (US Social Security, Canada's CPP, ...) the amount depends on the person's
+ * own record, so a template adds nothing rather than income the person never entered; they add their
+ * own figure in the plan's Income section.
+ */
 function statePension(ctx: Ctx, plan: Plan) {
-  const type =
-    countryDefaultsFor(ctx.household.location.country, ctx.household.location.region).statePension
-      ?.incomeType ?? "state-pension";
+  const sp = countryDefaultsFor(
+    ctx.household.location.country,
+    ctx.household.location.region,
+  ).statePension;
+  if (!sp || sp.annualAmount === null) return [];
+  const type = sp.incomeType;
   return ctx.household.people.map((p) => {
     const inc = newIncome(
       type,

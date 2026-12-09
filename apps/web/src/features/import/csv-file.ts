@@ -1,4 +1,4 @@
-import type { CsvKind, Field } from "@glideworth/importers";
+import type { CsvKind, Field, ImportIssue } from "@glideworth/importers";
 
 /**
  * OFX, QFX and QIF parsing was removed on purpose. Recognise those files on the CSV tab and
@@ -52,6 +52,16 @@ function looksLikeOfx(text: string): boolean {
 function looksLikeQif(text: string): boolean {
   const start = head(text).trimStart();
   return /^!(?:Type|Option)\s*:/i.test(start) || /^!Account\b/i.test(start);
+}
+
+/**
+ * A reader note in the CSV tab's own words. The importer writes some notes for API callers (option
+ * names such as `accountMap`); the tab says what to do on this screen instead.
+ */
+export function csvIssueText(issue: Pick<ImportIssue, "code" | "message">): string {
+  if (issue.code === "csv.unmatched")
+    return 'No matching account. Map it to an account below, or turn on "Add accounts that do not exist yet".';
+  return issue.message;
 }
 
 /** The mapping form's own words for a file that is still missing required columns. */

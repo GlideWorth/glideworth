@@ -95,6 +95,17 @@ describe("spouse's benefit (SSA table: a $500 spouse's benefit at 62)", () => {
     expect(spousalTopUp(p(1964, 0), 67, p(1964, 1000), 70)).toBeCloseTo(500, 9);
   });
 
+  it("the spouse's own delayed credits come out of it (POMS RS 00615.694, read 2026-12-08)", () => {
+    // Spouse PIA 250 on a 1,000 record: excess 250. Claiming at 69 earns 16% = 40 of credits,
+    // so the top-up is 210 and own 290 + 210 = 500 (own PIA + excess), not 540.
+    expect(spousalTopUp(p(1964, 250), 69, p(1964, 1000), 67)).toBeCloseTo(210, 9);
+    // Spouse PIA 500 on a 1,080 record: excess 40. Credits of 2/3 of 1% a month on 500:
+    // 9 months = 30 (just below) -> 10; 12 months = 40 (equal) -> 0; 15 months = 50 (above) -> 0.
+    expect(spousalTopUp(p(1964, 500), 67.75, p(1964, 1080), 67)).toBeCloseTo(10, 9);
+    expect(spousalTopUp(p(1964, 500), 68, p(1964, 1080), 67)).toBeCloseTo(0, 9);
+    expect(spousalTopUp(p(1964, 500), 68.25, p(1964, 1080), 67)).toBe(0);
+  });
+
   it("a spouse claiming early: reduced by 25/36 of 1% a month for 36 months, then 5/12 of 1%", () => {
     // Spouse born 1964 (FRA 67) claims at 64, worker already claimed: 36 months early.
     expect(spousalTopUp(p(1964, 0), 64, p(1960, 1000), 62)).toBeCloseTo(500 * 0.75, 9);

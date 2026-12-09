@@ -97,9 +97,14 @@ function requiredAnnual(ctx: EngineContext, ps: PeriodState, a: AccountState): n
   if (d.kind === "none") return 0;
   const person = ownerPerson(ctx, a.owner);
   const birthYear = yearOf(person.birth);
-  // Age at the end of the calendar year (RMD convention) and at the period start.
+  // Age at the end of the calendar year (US RMD convention) and at the period start.
   const ageEoy = ps.bounds.year - birthYear;
   const ageStart = ageAt(person.birth, ps.bounds.start);
+  // RRIF minimums use the age in whole years at the beginning of the year (1 January): Income Tax
+  // Act s.146.3(1) "minimum amount" and Income Tax Regulations s.7308(3)-(4),
+  // https://laws-lois.justice.gc.ca/eng/regulations/C.R.C.,_c._945/section-7308.html (read
+  // 2026-12-08). Birth dates are months, so the birthday is taken to fall after 1 January.
+  const ageJan1 = ps.bounds.year - 1 - birthYear;
   const bal = a.p.opening;
   if (bal <= 0) return 0;
   if (d.kind === "custom") {
@@ -111,7 +116,14 @@ function requiredAnnual(ctx: EngineContext, ps: PeriodState, a: AccountState): n
   // inherited-account rules stay in the engine.
   const fromJurisdiction =
     d.rule === "us-rmd" || d.rule === "ca-rrif-minimum" || d.rule === "au-minimum-drawdown"
-      ? jurisdictionRmd(ctx, ps, a, d.rule, ageEoy, birthYear)
+      ? jurisdictionRmd(
+          ctx,
+          ps,
+          a,
+          d.rule,
+          d.rule === "ca-rrif-minimum" ? ageJan1 : ageEoy,
+          birthYear,
+        )
       : null;
   if (fromJurisdiction !== null) return fromJurisdiction;
   switch (d.rule) {
@@ -133,7 +145,7 @@ function requiredAnnual(ctx: EngineContext, ps: PeriodState, a: AccountState): n
       return ownerStarted ? bal / divisor : 0;
     }
     case "ca-rrif-minimum":
-      return bal * rrifMinimumFactor(ageStart);
+      return bal * rrifMinimumFactor(ageJan1);
     case "au-minimum-drawdown":
       return bal * auMinimumDrawdown(ageStart);
   }

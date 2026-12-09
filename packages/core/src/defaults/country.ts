@@ -8,6 +8,7 @@
  * flat tax rate. Pure; no clock: callers that need "now" pass it in.
  */
 import type { AccountType } from "../schema/accounts.js";
+import { DEFAULT_DIVIDEND_YIELD, defaultStockReturn } from "../schema/assumptions.js";
 import type { Household, Location } from "../schema/household.js";
 import type { CurrentFinancesInput, PlanInput } from "../schema/plan.js";
 import type { MonthDate } from "../schema/primitives.js";
@@ -652,7 +653,8 @@ const LOCALE_BY_COUNTRY: Record<string, string> = {
 /**
  * Plan settings derived from the household's country, ready to spread into a new `PlanInput`
  * (templates, onboarding, samples, importers): tax mode / filing status / flat fallbacks, the
- * tax-year alignment, inflation and the Monte Carlo dataset.
+ * tax-year alignment, inflation, share returns of about 5% a year above that inflation
+ * (`defaultStockReturn`) and the Monte Carlo dataset.
  */
 export function planDefaultsForHousehold(household: {
   location: Pick<Household["location"], "country"> & { region?: string | undefined };
@@ -671,6 +673,8 @@ export function planDefaultsForHousehold(household: {
     },
     assumptions: {
       inflation: { kind: "fixed", rate: d.inflation },
+      stockReturn: { kind: "fixed", rate: defaultStockReturn(d.inflation) },
+      dividendYield: { kind: "fixed", rate: DEFAULT_DIVIDEND_YIELD },
       yearAlignment: d.taxYear.yearAlignment,
     },
     monteCarlo: { dataset: d.monteCarlo.dataset },

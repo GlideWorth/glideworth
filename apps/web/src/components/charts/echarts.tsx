@@ -80,7 +80,11 @@ export function Chart({
       chart.current = c;
       const ro = new ResizeObserver(() => c.resize());
       ro.observe(ref.current);
-      const offPrint = onPrintLayout(() => c.resize());
+      // Print takes its snapshot without running animation frames, so paint the new size now.
+      const offPrint = onPrintLayout(() => {
+        c.resize({ animation: { duration: 0 } });
+        c.getZr().refreshImmediately();
+      });
       onReady?.(c);
       setReady((n) => n + 1);
       cleanup = () => {

@@ -167,7 +167,8 @@ function compute(input: TaxYearInput, explain: boolean): CountryResult {
     const uscBase = x.uscBase + ieLumpSumExcess(d, lumpPrior, x.b.deferredTaxFree);
     const usc = ieUsc(d, uscBase, fs);
     const P = d.prsi;
-    const prsiRate = input.year > d.startYear ? (P.rateAfter ?? P.rate) : P.rate;
+    let prsiRate = P.rate;
+    for (const l of P.later ?? []) if (input.year >= l.fromYear) prsiRate = l.rate;
     const prsiWage = x.b.wage > P.weeklyThreshold * 52 * fs ? x.b.wage : 0;
     const prsi = x.p.age < P.untilAge ? prsiRate * (prsiWage + x.b.selfEmployment) : 0;
     const gains = x.b.gainsLong + x.b.gainsShort;

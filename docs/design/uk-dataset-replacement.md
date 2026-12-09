@@ -177,7 +177,7 @@ Reading it:
   inflation, so a GBP household sees US real returns. Holding inflation at the UK plan rate instead
   (`vary.inflation: false`) changes little (45% vs 48%).
 - **The parametric defaults are the most pessimistic** (15%) but their calibration is arbitrary for a UK
-  household (schema defaults: 7% nominal stocks, 17% volatility, 2% nominal bonds against 3% inflation,
+  household (schema defaults at the time: 7% nominal stocks (6.5% since 2026-12-08), 17% volatility, 2% nominal bonds against 3% inflation,
   i.e. negative real bond returns) and not derived from any UK history. Calibrating them to the JST
   statistics would rest on the withdrawn data. Not defensible as a default either; they stay available.
 

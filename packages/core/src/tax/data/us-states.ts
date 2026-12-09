@@ -223,6 +223,7 @@ const FLAT = (
 const ALL = Number.POSITIVE_INFINITY;
 const READ = "read 2026-11-16";
 const READ19 = "read 2026-11-19";
+const READ_DEC = "read 2026-12-08";
 const BLOCKED = (site: string): StateSource => ({
   url: site,
   note: `official site; could not be opened on 2026-11-16 (refuses automated clients or did not respond)`,
@@ -294,6 +295,18 @@ export const US_STATES_2026: StateRow[] = [
         url: "https://www.azleg.gov/legtext/57leg/1R/fiscal/HCR2012.DOCX.htm",
         note: `JLBC fiscal note on HCR 2012 (31 Jan 2025): "the current rate of 2.5%"; the resolution would cut it to 2.0% from tax year 2027 if approved by voters (${READ19})`,
       },
+      {
+        url: "https://www.azleg.gov/legtext/57leg/1R/bills/HCR2012P.htm",
+        note: `HCR 2012 as introduced, showing A.R.S. 43-1011(A)(9) as in force: "the tax is 2.5% of taxable income" for years after the year of the revenue-trigger notice, with no end date (${READ_DEC})`,
+      },
+      {
+        url: "https://apps.azleg.gov/api/Bill/?billNumber=HCR2012&sessionId=129&legislativeBody=H",
+        note: `Arizona Legislature bill status, HCR 2012 (57th Legislature, 1st Regular Session, 2025): final disposition "Held in Committees", so the 2.0% rate was never referred to voters (${READ_DEC})`,
+      },
+      {
+        url: "https://web.archive.org/web/20250603075139/https://azdor.gov/forms/individual-income-tax-highlights",
+        note: `Department of Revenue, individual income tax highlights: "New Tax Rate of 2.5% for All Income Levels and Filing Status" (Internet Archive copy of 2025-06-03; azdor.gov refuses automated and headless browsers; ${READ_DEC})`,
+      },
       BLOCKED("https://azdor.gov/"),
     ],
     {
@@ -302,8 +315,6 @@ export const US_STATES_2026: StateRow[] = [
       exemption: { single: 0, mfj: 0, dependent: 125, credit: true },
       approx:
         "2026 standard deduction derived from the statutory 2025 amounts indexed like the federal basic deduction ($16,100 / $32,200); dependent credit shown at $125 for every dependent ($25 from age 17) and its phase-out above $200,000 / $400,000 is not modelled; the charitable addition to the standard deduction is not modelled",
-      unconfirmed:
-        "the 2.5% rate for 2026 (the Legislature's 2025 fiscal note gives it as the current rate; the Department's pages and the online statute text could not be read), and whether voters approved HCR 2012's 2.0% rate from 2027",
     },
   ),
   {
@@ -425,6 +436,10 @@ export const US_STATES_2026: StateRow[] = [
         url: "https://tax.colorado.gov/january-2026-tax-policy-updates",
         note: `2026 changes: overtime deduction addback and the standard or itemised deduction addback; no addback of the senior deduction is listed (${READ19})`,
       },
+      {
+        url: "https://content.leg.colorado.gov/sites/default/files/2026-te5-report-federal-tax-law-provisions-and-changes-impact-colorado-accessible.pdf",
+        note: `Office of the State Auditor, report 2026-TE5 (29 June 2026), "New: Enhanced Deduction for Seniors": "Since Colorado starts with federal taxable income ... the new bonus deduction for seniors will automatically apply to Colorado taxable income"; the only OBBBA deduction Colorado decoupled from in advance is overtime (HB 25-1296) (${READ_DEC})`,
+      },
     ],
     {
       standardDeduction: { single: 16_100, mfj: 32_200 },
@@ -443,8 +458,6 @@ export const US_STATES_2026: StateRow[] = [
       retirementExclusionLessSocialSecurity: "exempt",
       approx:
         "from 55 to 64 above the AGI limit, Social Security is taxed in full here instead of sharing the $20,000 subtraction; premature IRA distributions, which do not qualify, are treated as qualifying",
-      unconfirmed:
-        "whether the federal senior deduction is added back (the Department's list of 2026 changes names no such addback, so it is allowed here)",
     },
   ),
   {
@@ -735,6 +748,10 @@ export const US_STATES_2026: StateRow[] = [
         url: "https://web.archive.org/web/20261102184905/https://tax.idaho.gov/wp-content/uploads/pubs/EPB00744/EPB00744_07-23-2026.pdf",
         note: `EPB00744 (07-23-2026) withholding tables: annual 5.3% of wages over $16,100 single, $32,200 married (read 2026-11-22)`,
       },
+      {
+        url: "https://web.archive.org/web/20261201065809/https://tax.idaho.gov/taxes/income-tax/individual-income/individual-income-tax-rate-schedule/",
+        note: `Tax Commission rate schedule page, Internet Archive copy of 2026-12-01: the latest year shown is 2025 ($1 to $4,811 at 0%, 5.3% above; $9,622 joint); no 2026 amounts yet (tax.idaho.gov does not answer from this network; ${READ_DEC})`,
+      },
     ],
     {
       // 2025 amounts (EIN00046 p. 9); the 2026 amounts are indexed and not yet published.
@@ -751,7 +768,7 @@ export const US_STATES_2026: StateRow[] = [
       approx:
         "when the federal return itemises, Idaho's addback of state income and sales taxes is not applied",
       unconfirmed:
-        "the 2026 zero-rate band: Idaho indexes it each year and had not published the 2026 amounts, so the 2025 amounts ($4,811 / $9,622) are used",
+        "the 2026 zero-rate band: Idaho indexes it each year and had not published the 2026 amounts by 2026-12-01 (the Tax Commission's rate schedule still ends at 2025; the amounts usually appear with the 2026 Form 40 instructions), so the 2025 amounts ($4,811 / $9,622) are used",
     },
   ),
   FLAT(
@@ -907,6 +924,10 @@ export const US_STATES_2026: StateRow[] = [
         note: `RIB 26-005: provisional 2026 standard deduction $12,875 / $25,750 (may change with final CPI) (${READ19})`,
       },
       {
+        url: "https://dam.ldr.la.gov/lawspolicies/1501-OSR.pdf",
+        note: `Louisiana Register, LAC 61:I.1501 withholding tables (2026): the Department used $12,875 / $25,750 from CPI-U data available on 1 December 2025; "the final standard deduction amounts allowed on 2026 income tax returns may differ slightly" (R.S. 47:294(B)) (${READ_DEC})`,
+      },
+      {
         url: "https://dam.ldr.la.gov/lawspolicies/NOI-1311.pdf",
         note: `Louisiana Register, notice of intent LAC 61:I.1311: retirement income exclusion $12,324 per person 65+ for 2026 ($12,000 in 2025, indexed) (${READ19})`,
       },
@@ -915,7 +936,7 @@ export const US_STATES_2026: StateRow[] = [
       standardDeduction: { single: 12_875, mfj: 25_750 },
       retirementExclusion: [{ amount: 12_324, minAge: 65 }],
       unconfirmed:
-        "the final 2026 standard deduction (the Department's provisional $12,875 / $25,750 is used)",
+        "the final 2026 standard deduction (the Department's provisional $12,875 / $25,750 is used; no final figure had been published by 2026-12-08, expected with the 2026 IT-540 instructions)",
     },
   ),
   {
@@ -950,7 +971,7 @@ export const US_STATES_2026: StateRow[] = [
     approx:
       "the 2% surcharge from 2026 is folded into the top bracket; the dependent credit and the standard deduction phase-out are not modelled",
     unconfirmed:
-      "the 2026 thresholds of the pension deduction phase-out (the 2025 thresholds, $125,000 / $250,000 over $100,000, are used)",
+      "the 2026 thresholds of the pension deduction phase-out: 36 M.R.S. 5122(2)(M-3) sets $125,000 single / $250,000 joint ($187,500 head of household) and 5403(11) indexes them with chained CPI from 2025, but Maine Revenue Services had not published the 2026 amounts by 2026-12-08 (they come with the 2026 Schedule 1S), so the 2025 thresholds are used",
     sources: [
       {
         url: "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/2026-05/ind_tax_rate_sched_2026_rev.pdf",
@@ -963,6 +984,10 @@ export const US_STATES_2026: StateRow[] = [
       {
         url: "https://www.maine.gov/revenue/faq/individual-income-tax",
         note: `FAQ 14-15: pension deduction covers pensions, 401(k)/403(b)/457 and IRAs, reduced by Social Security; Social Security exempt (${READ19})`,
+      },
+      {
+        url: "https://legislature.maine.gov/statutes/36/title36sec5122.html",
+        note: `36 M.R.S. 5122(2)(M-3): pension deduction reduced pro rata as federal AGI rises over $125,000 single / $250,000 joint, over $100,000 ($50,000 married filing separately); indexed under 5403(11) (${READ_DEC})`,
       },
     ],
   },
@@ -1222,7 +1247,8 @@ export const US_STATES_2026: StateRow[] = [
     taxesSocialSecurity: true,
     approx:
       "the capital gains rates (3% / 4.1%) and the subtraction for taxpayers 65+ ($5,660 each in 2025, indexed) are not modelled",
-    unconfirmed: "the 2026 senior subtraction (not yet published; not modelled)",
+    unconfirmed:
+      "the 2026 senior subtraction (not modelled): the Department's tax tables and deductions page lists years up to 2025 only ($5,660 for 2025) on 2026-12-08",
     sources: [
       {
         url: "https://revenue.mt.gov/news/recent-news/HB-337",
@@ -1231,6 +1257,10 @@ export const US_STATES_2026: StateRow[] = [
       {
         url: "https://revenue.mt.gov/files/forms/Montana-Individual-Income-Tax-Return-Form-2-Instructions/2025_Montana_Individual_Income_Tax_Return_Form_2_Instructions.pdf",
         note: `Form 2 instructions: Montana starts from federal taxable income (federal deductions incl. the senior deduction); Social Security taxed as federally (${READ19})`,
+      },
+      {
+        url: "https://revenue.mt.gov/taxes/tax-tables-and-deductions/2025",
+        note: `Montana tax tables and deductions: 65 and over exemption $5,660 for 2025; the index lists 2025 and earlier years only (${READ_DEC})`,
       },
     ],
   },
@@ -1471,6 +1501,10 @@ export const US_STATES_2026: StateRow[] = [
         url: "https://dam.assets.ohio.gov/image/upload/v1768492829/tax.ohio.gov/forms/ohio_individual/individual/2026/ites-oupc.pdf",
         note: `2026 estimate worksheet: no exemption at $500,000 of income or more (${READ19})`,
       },
+      {
+        url: "https://web.archive.org/web/20260609081445/https://codes.ohio.gov/ohio-revised-code/section-5747.025",
+        note: `R.C. 5747.025 (HB 96, effective 30 Sept 2025): exemption $2,350 / $2,100 / $1,850 by modified AGI (to $40,000, to $80,000, above), none at $500,000 or more from 2026, indexed each August by the GDP deflator (Internet Archive copy of 2026-06-09; codes.ohio.gov does not answer from this network; ${READ_DEC})`,
+      },
     ],
     {
       single: [
@@ -1495,7 +1529,7 @@ export const US_STATES_2026: StateRow[] = [
       approx:
         "the retirement income credit (up to $200) and the senior citizen credit ($50) are not modelled",
       unconfirmed:
-        "the 2026 personal exemption amounts (the 2025 amounts by income are used; the Revised Code could not be reached)",
+        "the 2026 personal exemption amounts: R.C. 5747.025(C) has the Tax Commissioner index them each August, rounded up to $50, and they are published in the 2026 IT 1040 booklet, which was not out on 2026-12-08 (the 2026 estimate worksheet still uses $1,900), so the 2025 amounts by income are used",
     },
   ),
   {
@@ -1597,7 +1631,7 @@ export const US_STATES_2026: StateRow[] = [
     approx:
       "full retirement age is taken as 67 for everyone; the exemption and standard deduction phase-out above $261,000 of income is not modelled",
     unconfirmed:
-      "the 2026 income limits of the Social Security and pension modifications (2025 limits $107,000 / $133,750 used; the Division's retirement guide gives $133,500 joint)",
+      "the 2026 income limits of the Social Security and pension modifications: the Division sets them in its yearly inflation advisory, and none for 2026 was found (tax.ri.gov refuses automated and headless browsers; Internet Archive copies of its advisories run to ADV 2026-17, July 2026), so the 2025 limits are used. For 2025 the Division's advisory ADV 2025-22 gives $107,000 / $133,750 joint and its retirement guide PUB 2026-01 gives $133,500 joint; the advisory is the Division's statement of the indexed figure under R.I.G.L. 44-30-12, so $133,750 is kept",
     sources: [
       {
         url: "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-11/ADV_2025_22_Inflation_Adjustments.pdf",
@@ -1619,7 +1653,8 @@ export const US_STATES_2026: StateRow[] = [
     ],
     mfjFactor: 1,
     standardDeduction: { single: 15_000, mfj: 30_000 },
-    exemption: { single: 0, mfj: 0, dependent: 4_930 },
+    // Dependent exemption $5,040 for 2026 (dor.sc.gov/iit, Schedule ADJ Part 2 line b).
+    exemption: { single: 0, mfj: 0, dependent: 5_040 },
     retirementExclusion: [
       { amount: 3_000, minAge: 0 },
       { amount: 10_000, minAge: 65 },
@@ -1628,11 +1663,10 @@ export const US_STATES_2026: StateRow[] = [
     ageDeduction: { amount: 15_000, minAge: 65, lessRetirementExclusion: true },
     approx:
       "the South Carolina Income Adjusted Deduction is shown at its maximum (it phases out between AGI $40,000 and $95,000 single, $80,000 and $190,000 joint)",
-    unconfirmed: "the 2026 dependent exemption (the 2025 amount, $4,930, is used)",
     sources: [
       {
         url: "https://dor.sc.gov/iit",
-        note: `Tax year 2026: 1.99% below $30,000; 5.21% minus $966 from $30,000 (${READ})`,
+        note: `Tax year 2026: 1.99% below $30,000; 5.21% minus $966 from $30,000 (${READ}); "The South Carolina dependent exemption amount for 2026 is $5,040" for each eligible dependent (${READ_DEC})`,
       },
       {
         url: "https://dor.sc.gov/sites/dor/files/policies/IL26-23.pdf",
@@ -1714,7 +1748,7 @@ export const US_STATES_2026: StateRow[] = [
       phaseOut: { width: { single: 10_000, mfj: 10_000 } },
     },
     unconfirmed:
-      "the 2026 bracket thresholds (not yet published; the 2025 schedules are used); the four rates are confirmed",
+      "the 2026 bracket thresholds: 32 V.S.A. 5822(b)(2) has the Commissioner index them yearly, and the Department's tax rates and charts page listed rate schedules up to 2025 only on 2026-12-08, so the 2025 schedules are used; the four rates are confirmed",
     sources: [
       {
         url: "https://tax.vermont.gov/sites/tax/files/documents/GB-1210-2026.pdf",

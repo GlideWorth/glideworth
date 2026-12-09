@@ -8,7 +8,9 @@
  * 2027 and later: the Einkommensteuerreformgesetz 2027 (cabinet draft of 2 September 2026:
  * Grundfreibetrag 12,564 EUR in 2027 and 12,900 EUR in 2028, Arbeitnehmer-Pauschbetrag 1,430 EUR, a
  * flatter tariff between 17,800 and 70,600 EUR) was not enacted on 2026-11-19, so it is NOT applied:
- * later years carry the 2026 tables forward and index them with the plan threshold policy.
+ * later years carry the 2026 tables forward and index them with the plan threshold policy. Rechecked
+ * 2026-12-08: still in the Bundestag (DIP Vorgang 338787, BT-Drs. 21/8235, BR-Drs. 507/26,
+ * "Überwiesen", last step 28 October 2026) and not in the Bundesgesetzblatt (2026 I up to Nr. 369).
  */
 
 export interface DeYear {
@@ -60,7 +62,13 @@ export interface DeYear {
   pensions: {
     /** §10(3) EStG: Höchstbeitrag knappschaftliche Rentenversicherung (124,800 x 24.7%, rounded up). */
     altersvorsorgeMax: number;
-    /** §10a EStG Riester Sonderausgabenabzug (incl. allowances). */
+    /**
+     * §10a EStG Riester Sonderausgabenabzug (incl. allowances), the rule for contracts concluded before
+     * 2027 (Bestandsverträge), which keep it until payout (§52(50a) EStG as inserted by the
+     * Altersvorsorgereformgesetz, BGBl. 2026 I Nr. 156). Contracts concluded from 2027 get 1,800 EUR
+     * plus the allowance (§10a(1) as amended by Art. 2 of that Act, in force 1 January 2027); that
+     * rule is not modelled.
+     */
     riesterMax: number;
     /** §3 Nr. 63 EStG: bAV contributions tax-free up to 8% of the pension BBG. */
     bavTaxFreeShare: number;
@@ -194,12 +202,28 @@ const Y2026: DeYear = {
       note: "§3 Nr. 63 bAV 8% of BBG RV; §3 Nr. 21 Aktivrente 24,000 EUR a year from the month after the Regelaltersgrenze. Read 2026-11-19",
     },
     {
+      url: "https://www.recht.bund.de/bgbl/1/2025/361/VO.html",
+      note: "Aktivrentengesetz of 22 December 2025, BGBl. 2025 I Nr. 361, Art. 1 Nr. 1: inserts §3 Nr. 21 EStG (24,000 EUR a year for work from the month after the Regelaltersgrenze). Read 2026-12-08",
+    },
+    {
+      url: "https://www.recht.bund.de/bgbl/1/2026/156/VO.html",
+      note: "Altersvorsorgereformgesetz of 26 May 2026, BGBl. 2026 I Nr. 156: Art. 2 Nr. 1 (§10a(1) from 1 January 2027: up to 1,800 EUR plus the allowance), Art. 2 Nr. 3 (§52(18a), (50a): contracts concluded before 1 January 2027 keep §10a in the version to 31 December 2026, 2,100 EUR incl. the allowance, until payout, unless the saver opts in), Art. 14(2) (Art. 2 in force 1 January 2027). Read 2026-12-08",
+    },
+    {
+      url: "https://www.bundesgesundheitsministerium.de/presse/pressemitteilungen/zusatzbeitragssatz-gkv-2027-festgelegt",
+      note: "BMG press release, 30 October 2026: average Zusatzbeitragssatz for 2027 set at 2.9%; BMG Beiträge page: general rate 14.6% (14.0% reduced); care 3.6% (BMG Pflegeversicherung Finanzierung). The 2027 rates equal the 2026 rates used here. Read 2026-12-08",
+    },
+    {
       url: "https://www.deutsche-rentenversicherung.de/DRV/DE/Rente/Moeglichkeiten-der-Altersvorsorge/Altervorsorgereformgesetz.html",
-      note: "Altersvorsorgereformgesetz (Bundesrat 8 May 2026): new subsidised products replace Riester from 2027; existing contracts keep their rules. The §10a maximum from 2027 is not confirmed (2,100 kept). Read 2026-11-19",
+      note: "Altersvorsorgereformgesetz (Bundesrat 8 May 2026): new subsidised products replace Riester from 2027; existing contracts keep their rules. Read 2026-11-19; the Act's §10a maximum is in the BGBl source below",
     },
     {
       url: "https://www.bundesregierung.de/breg-de/aktuelles/einkommensteuerreform-2027-2451192",
       note: "Einkommensteuerreformgesetz 2027: cabinet draft only (2 Sep 2026); not applied. Read 2026-11-19",
+    },
+    {
+      url: "https://dip.bundestag.de/vorgang/einkommensteuerreformgesetz-2027/338787",
+      note: "DIP: Einkommensteuerreformgesetz 2027, BT-Drs. 21/8235 / BR-Drs. 507/26, Beratungsstand 'Überwiesen', last step 28 October 2026; not enacted, not applied. Read 2026-12-08",
     },
   ],
 };
@@ -214,7 +238,7 @@ export const DE_SIMPLIFICATIONS: readonly string[] = [
   "Self-employed: no social contributions; no trade tax (Gewerbesteuer).",
   "Employees past the Regelaltersgrenze still pay the employee pension and unemployment contributions in the model; in law they are usually exempt (for example when drawing a full old-age pension).",
   "Statutory pension: the taxable share (Besteuerungsanteil) is applied to the whole pension each year; the fixed Rentenfreibetrag in euros is not frozen. Pensioners pay half the health rate plus the full care rate on the statutory pension and the full rates on bAV pensions (the 197.75 EUR a month Versorgungsbezüge allowance is not modelled). Riester and private pensions pay no contributions.",
-  "Riester: contributions are deducted up to 2,100 EUR; the allowance (Zulage) and the Günstigerprüfung are not modelled. Riester, bAV and Rürup payouts are fully taxable except Rürup, which uses the Besteuerungsanteil. The Altersvorsorgereformgesetz (2026) replaces Riester for new contracts from 2027 with new allowances; its deduction maximum is not confirmed, so 2,100 EUR is kept for every year.",
+  "Riester: contributions are deducted up to 2,100 EUR; the allowance (Zulage) and the Günstigerprüfung are not modelled. Riester, bAV and Rürup payouts are fully taxable except Rürup, which uses the Besteuerungsanteil. The Altersvorsorgereformgesetz (BGBl. 2026 I Nr. 156) lets contracts concluded before 2027 keep the 2,100 EUR maximum until payout, so 2,100 EUR is used for every year; contracts concluded from 2027 get 1,800 EUR plus the allowance (§10a(1) from 1 January 2027), which is not modelled.",
   "Aktivrente (§3 Nr. 21 EStG): wages are tax-free up to 24,000 EUR a year for work from the month after the Regelaltersgrenze. Without a birth month, the birthday is taken as 1 July. It is not checked that the job pays pension contributions or that the person is not a company director.",
   "Capital income: dividends and gains are assumed to come from equity funds (30% Teilfreistellung) unless the de.equityFunds toggle is off; the Vorabpauschale on accumulating funds (an advance on the tax due on sale, so mainly a timing difference) and the Günstigerprüfung (personal rate below 25%) are not modelled.",
   'Unemployment insurance and other "sonstige Vorsorgeaufwendungen" are not deducted (the 1,900 EUR cap is normally used up by health and care contributions).',

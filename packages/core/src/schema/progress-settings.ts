@@ -112,3 +112,19 @@ export function successRateBand(
   const bands = [...(settings.successRateBands ?? [])].sort((a, b) => b.minRate - a.minRate);
   return bands.find((b) => rate >= b.minRate - 1e-12) ?? null;
 }
+
+/**
+ * One person's own preferences: what the app shows them, never plan data. Stored per signed-in user
+ * (per account on hosted, per instance user on self-hosted), apart from the household document, so
+ * two people sharing a household each keep their own. Every field is optional: absent = not chosen.
+ */
+export const UserPreferences = z
+  .object({
+    /**
+     * The dashboard card "Assumptions we made for you": 'show' after guided setup (or when reopened
+     * from Settings or the plan's assumptions), 'dismissed' once the person closes it.
+     */
+    assumptionsCard: z.enum(["show", "dismissed"]).optional(),
+  })
+  .meta({ id: "UserPreferences" });
+export type UserPreferences = z.infer<typeof UserPreferences>;

@@ -135,8 +135,12 @@ describe("distributions", () => {
         2027,
         "x",
       ).requiredDistribution;
-    expect(run("ca-rrif", "ca-rrif-minimum", "1955-01")).toBeCloseTo(5_400, 6);
-    expect(run("ca-rrif", "ca-rrif-minimum", "1962-01")).toBeCloseTo(100_000 / 25, 6);
+    // RRIF: age at 1 January 2027 (Income Tax Regulations s.7308(4)). Born in 1955 -> 71 -> 5.28%;
+    // born in 1962 -> 64 -> 1 / (90 - 64).
+    expect(run("ca-rrif", "ca-rrif-minimum", "1955-01")).toBeCloseTo(5_280, 6);
+    expect(run("ca-rrif", "ca-rrif-minimum", "1955-12")).toBeCloseTo(5_280, 6);
+    expect(run("ca-rrif", "ca-rrif-minimum", "1956-06")).toBeCloseTo(100_000 / 20, 6);
+    expect(run("ca-rrif", "ca-rrif-minimum", "1962-01")).toBeCloseTo(100_000 / 26, 6);
     expect(run("au-super-pension", "au-minimum-drawdown", "1961-01")).toBeCloseTo(5_000, 6);
   });
 

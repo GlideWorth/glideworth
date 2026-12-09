@@ -11,10 +11,11 @@
  *     Saskatchewan senior supplementary amount)
  *   CRA 2025 provincial dividend tax credit worksheets 5001-D ... 5014-D (2026 not yet published)
  *   2025 ON428 (Ontario surtax order, Ontario Health Premium chart)
- * Where the CRA current-year page and the T4127 disagree (Manitoba), the province's own statement
- * decides (see the MB row). Quebec's thresholds and basic amount come from Quebec's Ministère des
- * Finances (Paramètres du régime d'imposition des particuliers 2026); Revenu Québec refused automated
- * access, so the three lower Quebec rates and Quebec's dividend tax credits are not confirmed.
+ * Where the CRA current-year page and the T4127 disagree (Manitoba), Manitoba's Income Tax Act decides
+ * (s. 4.1(2) fixes the thresholds; see the MB row). Quebec's thresholds and basic amount come from
+ * Quebec's Ministère des Finances (Paramètres du régime d'imposition des particuliers 2026) and its rates
+ * from Revenu Québec's 2026 rates page (read 2026-12-08); Quebec's dividend tax credits are not
+ * confirmed (Revenu Québec's pages refused this network after a few loads and LegisQuébec is blocked).
  */
 
 export interface CaProvince {
@@ -82,7 +83,11 @@ export const CA_2026 = {
     /**
      * Base CPP employee rate from 1 January 2027 (9.90% -> 9.50% combined), Bill C-30, Royal Assent
      * 18 June 2026 (CRA "What's new for payroll"; CRA CPP table: 2027 total employee rate 5.75%).
-     * QPP 2027 not confirmed (Revenu Québec could not be opened): QPP keeps its 2026 rate.
+     * QPP 2027 not confirmed: Revenu Québec's 2027 employer page says the content is coming soon
+     * (read 2026-12-08). Under the Act respecting the Québec Pension Plan (CQLR c. R-9, s. 44.1, as
+     * set out in Finances Québec Bulletin 2025-8, 25 November 2025) the base rate (10.6%, 5.3% each)
+     * changes only when the equilibrium rate is at least 0.1 point away (10.47% in that bulletin),
+     * and no 2026 bulletin changes it, so QPP keeps its 2026 rate.
      */
     baseRateFrom2027: 0.0475,
     /**
@@ -122,11 +127,19 @@ export const CA_2026 = {
     },
     {
       url: "https://www.gov.mb.ca/finance/personal/ptaxes.html",
-      note: 'Manitoba Finance: "Indexation of Manitoba\'s tax bracket thresholds to inflation is paused, effective for the 2025 tax year" (brackets 47,000 / 100,000); Manitoba Budget 2026 announces no bracket change and keeps the basic amount at 15,780. The CRA current-year page shows 47,564 / 101,200 for 2026, which disagrees with the province, the T4127 and the unchanged 2026 TD1MB basic amount: not resolved (read 2026-11-19)',
+      note: 'Manitoba Finance: "Indexation of Manitoba\'s tax bracket thresholds to inflation is paused, effective for the 2025 tax year" (brackets 47,000 / 100,000); Manitoba Budget 2026 announces no bracket change and keeps the basic amount at 15,780. The CRA current-year page shows 47,564 / 101,200 for 2026, which disagrees with the province, the T4127 and the unchanged 2026 TD1MB basic amount (read 2026-11-19); resolved by the Act, next source',
+    },
+    {
+      url: "https://web2.gov.mb.ca/laws/statutes/ccsm/i010.php?lang=en",
+      note: "The Income Tax Act (Manitoba), C.C.S.M. c. I10, s. 4.1(2): the bracket thresholds are $47,000 and $100,000 for 2024 and later taxation years; s. 4.1(3) indexes them only for 2017 to 2023. The Act is the law that sets the tax, so 47,000 / 100,000 is used and CRA's 47,564 / 101,200 is not (read 2026-12-08)",
     },
     {
       url: "https://www.gov.nl.ca/budget/2026/what-you-need-to-know/a-plan-for-lower-taxes/",
-      note: "NL Budget 2026: basic personal amount increased to $15,000; T4127 July 2026: 13,094 for the 2026 tax year (payroll uses 15,000 for the second half). 15,000 is used from 2027; whether it is indexed for 2027 is not confirmed (read 2026-11-19)",
+      note: "NL Budget 2026: basic personal amount increased to $15,000; T4127 July 2026: 13,094 for the 2026 tax year (payroll uses 15,000 for the second half) (read 2026-11-19)",
+    },
+    {
+      url: "https://www.assembly.nl.ca/HouseBusiness/Bills/ga51session1/bill2616.htm",
+      note: "Bill 16 (SNL 2026 c. 14), s. 1(5), adds s. 9(6) to the Income Tax Act, 2000, in force 1 January 2027: the 2027 basic amount is $15,000 plus $15,000 times the prescribed CPI amount, so it is indexed for 2027. The consolidated Act (assembly.nl.ca/Legislation/sr/statutes/i01-1.htm) still shows s. 9(5), $13,094 (read 2026-12-08)",
     },
     {
       url: "https://www.canada.ca/content/dam/cra-arc/formspubs/pbg/5006-d/5006-d-25e.txt",
@@ -174,7 +187,11 @@ export const CA_2026 = {
     },
     {
       url: "https://www.revenuquebec.ca/en/businesses/source-deductions-and-employer-contributions/employers-kit/principal-changes-for-2026-employers-kit/",
-      note: "Revenu Québec 2026 changes: refused automated access (2026-11-16 and 2026-11-19); Quebec's three lower rates (14% / 19% / 24%) and dividend tax credits not confirmed from an official source",
+      note: "Revenu Québec 2026 changes: refused automated access (2026-11-16 and 2026-11-19); Quebec's dividend tax credits not confirmed from an official source (Revenu Québec rate-limited this network again on 2026-12-08; LegisQuébec, Taxation Act s. 767, is blocked)",
+    },
+    {
+      url: "https://www.revenuquebec.ca/en/citizens/income-tax-return/completing-your-income-tax-return/income-tax-rates/",
+      note: "Revenu Québec, income tax rates for 2026: 14% up to $54,345, 19% over $54,345 up to $108,680, 24% over $108,680 up to $132,245, 25.75% over $132,245 (read 2026-12-08 in a browser)",
     },
     {
       url: "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/finances/publications-adm/parametres/AUTFR_RegimeImpot2026.pdf",
@@ -202,7 +219,8 @@ export const CA_PROVINCES_2026: CaProvince[] = [
       [1_141_275, 0.218],
     ],
     // 2026: 13,094 (T4127 July 2026; NL Budget 2026 raised the amount to 15,000 part-way through
-    // the year). 15,000 from 2027; whether it is indexed for 2027 is not confirmed.
+    // the year). From 2027: 15,000 indexed for 2027 by the CPI (s. 9(6), Bill 16, SNL 2026 c. 14);
+    // the engine indexes this 2026-based amount with the plan's threshold policy.
     bpa: 13_094,
     bpaFrom: { year: 2027, amount: 15_000 },
     ageAmount: 7_142,
@@ -211,7 +229,7 @@ export const CA_PROVINCES_2026: CaProvince[] = [
     dtcEligible: 0.063,
     dtcNonEligible: 0.032,
     approx:
-      "the basic amount is 13,094 for 2026 and 15,000 from 2027; whether 15,000 is indexed for 2027 is not confirmed",
+      "the basic amount is 13,094 for 2026 and from 2027 $15,000 indexed by the CPI (Income Tax Act, 2000, s. 9(6)); the plan's threshold indexation stands in for the CPI amount, which is not yet prescribed",
   },
   {
     code: "PE",
@@ -281,7 +299,7 @@ export const CA_PROVINCES_2026: CaProvince[] = [
     dtcEligible: 0.117,
     dtcNonEligible: 0.0342,
     approx:
-      "Quebec age/pension amounts and the separate QC return are not modelled; Quebec's thresholds and basic amount are from Quebec's Ministère des Finances, but the three lower rates (14% / 19% / 24%) and Quebec's dividend tax credits are not confirmed from an official source (Revenu Québec could not be opened); the top rate of 25.75% is confirmed by the Manitoba Budget 2026 comparison",
+      "Quebec age/pension amounts and the separate QC return are not modelled; Quebec's thresholds and basic amount are from Quebec's Ministère des Finances and the rates (14% / 19% / 24% / 25.75%) from Revenu Québec; Quebec's dividend tax credits are not confirmed from an official source (Revenu Québec rate-limited this network and LegisQuébec is blocked)",
   },
   {
     code: "ON",
@@ -303,8 +321,8 @@ export const CA_PROVINCES_2026: CaProvince[] = [
   {
     code: "MB",
     name: "Manitoba",
-    // Indexation paused from 2025 (Manitoba Finance; T4127 July 2026). CRA's current-year rates page
-    // shows 47,564 / 101,200 instead: not resolved, see the MB source note.
+    // Fixed at 47,000 / 100,000 for 2024 and later years by the Income Tax Act (Manitoba), s. 4.1(2)
+    // (read 2026-12-08); CRA's current-year rates page shows 47,564 / 101,200, which the Act overrides.
     brackets: [
       [0, 0.108],
       [47_000, 0.1275],
@@ -319,7 +337,7 @@ export const CA_PROVINCES_2026: CaProvince[] = [
     dtcEligible: 0.08,
     dtcNonEligible: 0.007835,
     approx:
-      "brackets 47,000 / 100,000 per the T4127 and Manitoba Finance; CRA's current-year rates page shows 47,564 / 101,200, a conflict not resolved. Indexation is paused with no end date, so 2026 amounts are kept in later years",
+      "brackets 47,000 / 100,000, fixed by the Income Tax Act (Manitoba), s. 4.1(2), for 2024 and later years (CRA's current-year rates page shows 47,564 / 101,200; the Act is the law). Indexation is paused with no end date, so 2026 amounts are kept in later years",
   },
   {
     code: "SK",

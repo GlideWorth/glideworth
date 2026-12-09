@@ -67,8 +67,9 @@ describe("Spain: employees (single, 40, no children)", () => {
     expect(esRegion("ES-AR").code).toBe("DEFAULT");
     expect(() => esRegion("Atlantis")).toThrow();
     const vc = es("VC", wage(30_000));
-    // Valencia: 1,080 + 1,200 (12,000-22,000 at 12%) + 15% x 4,050 = 2,887.50 less 9% x 5,550 = 499.50
-    expect(sumLabel(vc, /Comunitat Valenciana/)).toBeCloseTo(2_887.5 - 499.5, 6);
+    // Valencia 2026 (Ley 5/2026 art. 18): 8.8% x 12,000 = 1,056 + 11.7% x 10,000 = 1,170 + 14.6% x 4,050
+    // = 591.30, total 2,817.30, less 8.8% x 5,550 = 488.40
+    expect(sumLabel(vc, /Comunitat Valenciana/)).toBeCloseTo(2_817.3 - 488.4, 6);
     expect(defaultStackIds({ country: "ES", region: "MD" })).toEqual(["es:MD"]);
     expect(createDefaultTaxRegistry().get("es:AN").id).toBe("es:AN");
   });
@@ -253,6 +254,39 @@ describe("Spain: official scale tables (cumulative cuota at each band edge)", ()
     expect(cuota(vc, 100_000)).toBeCloseTo(19_700, 6);
     expect(cuota(vc, 150_000)).toBeCloseTo(33_450, 6);
     expect(cuota(vc, 200_000)).toBeCloseTo(47_700, 6);
+  });
+
+  it("Valencia by year (BOE consolidated Ley 13/1997 art. 2, read 2026-12-08): 2025 Ley 9/2022 scale, 2026 Ley 5/2026 art. 18, 2027 on disp. trans. 3.ª", () => {
+    // Same base as above (26,050) and mínimo 5,550; only the year changes.
+    const vcIn = (year: number) =>
+      sumLabel(
+        esJurisdiction.parameterize!("VC").computeYear(
+          taxInput({ country: "ES", year, ...wage(30_000) }),
+          [],
+        ),
+        /Comunitat Valenciana/,
+      );
+    // 2025: 1,080 + 1,200 + 15% x 4,050 = 2,887.50 less 9% x 5,550 = 499.50
+    expect(vcIn(2025)).toBeCloseTo(2_887.5 - 499.5, 6);
+    expect(vcIn(2026)).toBeCloseTo(2_817.3 - 488.4, 6);
+    // 2027: 8.7% x 12,000 = 1,044 + 11.6% x 10,000 = 1,160 + 14.5% x 4,050 = 587.25, less 8.7% x 5,550 = 482.85
+    expect(vcIn(2027)).toBeCloseTo(2_791.25 - 482.85, 6);
+    expect(vcIn(2030)).toBeCloseTo(vcIn(2027), 6);
+  });
+
+  it("Valencia 2026 and 2027 scales: cuota column as published in Ley 5/2026 (BOE-A-2026-19331)", () => {
+    const [y26, y27] = ES_REGIONAL_SCALES.VC!.generalFrom!;
+    const at = [12_000, 22_000, 32_000, 42_000, 52_000, 62_000, 72_000, 100_000, 150_000, 200_000];
+    const cuota26 = [1_056, 2_226, 3_686, 5_386, 7_326, 9_516, 11_956, 19_264, 32_939, 47_114];
+    const cuota27 = [1_044, 2_204, 3_654, 5_344, 7_274, 9_454, 11_884, 19_164, 32_789, 46_914];
+    at.forEach((b, i) => {
+      expect(cuota(y26!.general, b)).toBeCloseTo(cuota26[i]!, 6);
+      expect(cuota(y27!.general, b)).toBeCloseTo(cuota27[i]!, 6);
+    });
+    // Just below, at and just above the top threshold: 29.35% (2026) and 29.25% (2027) above 200,000
+    expect(cuota(y26!.general, 200_001) - cuota(y26!.general, 200_000)).toBeCloseTo(0.2935, 9);
+    expect(cuota(y26!.general, 200_000) - cuota(y26!.general, 199_999)).toBeCloseTo(0.2835, 9);
+    expect(cuota(y27!.general, 200_001) - cuota(y27!.general, 200_000)).toBeCloseTo(0.2925, 9);
   });
 
   it("Galicia general scale 2025 (AEAT Manual práctico de Renta 2025; art. 4 DL 1/2011): cuota column and rates at each edge", () => {

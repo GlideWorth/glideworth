@@ -414,7 +414,7 @@ export const PeriodTotals = z
     savingsRate: z.number().nullable(),
     /**
      * Savings-rate numerator: net saving (contributions - withdrawals, employer and government
-     * top-ups included) minus the one-off inflows of the period (`oneOffInflows`), clamped to
+     * top-ups and employee contributions to defined-benefit schemes included) minus the one-off inflows of the period (`oneOffInflows`), clamped to
      * [0, afterTaxIncome]. Saving a windfall or sale proceeds is not saving out of income.
      */
     savedFromIncome: z.number().optional(),

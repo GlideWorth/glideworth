@@ -1,4 +1,5 @@
 import {
+  compareTrialOutcomes,
   MARKET_DATASETS,
   type MarketDatasetId,
   type MarketPath,
@@ -384,7 +385,7 @@ export function TrialExplorer({
     () =>
       [...mc.trialSummaries]
         .filter((t) => !filter || t.outcomeCategoryId === filter)
-        .sort((a, b) => a.endNetWorthReal - b.endNetWorthReal),
+        .sort(compareTrialOutcomes),
     [mc, filter],
   );
   const [detail, setDetail] = useState<{
@@ -461,11 +462,11 @@ export function TrialExplorer({
           }
           onChange={pick}
           options={[
-            { value: "worst", label: "Lowest" },
+            { value: "worst", label: "Worst" },
             { value: "p10", label: "10th" },
             { value: "median", label: "Median" },
             { value: "p90", label: "90th" },
-            { value: "best", label: "Highest" },
+            { value: "best", label: "Best" },
           ]}
         />
         <input
@@ -473,7 +474,7 @@ export function TrialExplorer({
           min={0}
           max={Math.max(0, ranked.length - 1)}
           value={Math.max(0, rank)}
-          aria-label="Scrub through trials ranked by ending net worth, lowest first"
+          aria-label="Scrub through trials from worst outcome to best"
           onChange={(e) => onTrial(ranked[Number(e.target.value)]!.trial)}
           className="min-w-[140px] flex-1 accent-[var(--ochre)]"
         />
@@ -482,15 +483,14 @@ export function TrialExplorer({
         </span>
       </div>
       <p className="text-[12px] text-ink-3">
-        Trials are ranked by what they end with, in today's money, lowest first. A trial can run
-        short in one year and still end with a high net worth, for example from property, so the
-        lowest one is not always the one that failed earliest. The table below lists failed trials
-        first, earliest failure first.
+        Trials are ranked from worst outcome to best. The worst is the one that runs short earliest;
+        trials that never run short come after every one that does, ordered by what they end with in
+        today's money. The table below uses the same order.
       </p>
       {trial === null ? (
         <EmptyState title="Pick a trial to inspect">
-          Choose the lowest, median or highest ending, scrub through all trials, or click a row in
-          the trial table.
+          Choose the worst, median or best trial, scrub through all trials, or click a row in the
+          trial table.
         </EmptyState>
       ) : null}
       {loading ? <ChartLoading label="Re-running this trial in full…" height={200} /> : null}

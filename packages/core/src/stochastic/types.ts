@@ -164,7 +164,11 @@ export const MonteCarloResult = z
       .array(z.object({ year: z.number().int(), count: z.number().int() }))
       .optional(),
     sequenceRisk: SequenceRisk.nullable().optional(),
-    /** Trials worth inspecting in full (re-run them with `runTrial`). Ranked by real ending net worth. */
+    /**
+     * Trials worth inspecting in full (re-run them with `runTrial`), picked along the outcome order
+     * of `compareTrialOutcomes`: worst = the trial that runs short earliest (lowest ending real net
+     * worth when none runs short), best = the highest ending among trials that never run short.
+     */
     representativeTrials: z
       .object({
         best: RepresentativeTrial,

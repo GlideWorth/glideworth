@@ -367,7 +367,7 @@ strategies and flex cuts are pure exports of `engine/strategy.ts`.
 - **Savings rate** = `savedFromIncome / afterTaxIncome`, in [0, 1] (null when after-tax income is
   not positive). `afterTaxIncome` = income (including employer and government top-ups) minus
   one-off income (inheritance and windfall events) minus taxes; `savedFromIncome` = contributions
-  minus withdrawals minus the period's one-off inflows (`oneOffInflows`: asset-sale proceeds,
+  (including employee contributions to defined-benefit schemes, which go to no account) minus withdrawals minus the period's one-off inflows (`oneOffInflows`: asset-sale proceeds,
   whether saved directly or via the pool, plus inheritances and windfalls), clamped to
   [0, afterTaxIncome]. Saving a windfall or a sale is not saving out of income.
 - **Debt payoff strategies.** A debtPaydown flow with `allocation: { strategy: 'avalanche' |

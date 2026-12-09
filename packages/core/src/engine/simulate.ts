@@ -441,6 +441,7 @@ export function simulate(
       expenseLines: [],
       poolInflow: 0,
       poolRequired: 0,
+      schemeContributions: 0,
       taxIncome: [],
       taxWithdrawals: [],
       taxDeductions: [],

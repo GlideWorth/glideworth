@@ -167,7 +167,12 @@ function household(c: Country, couple: boolean): SimulationInputInput {
           method: { kind: "amount", amount: { value: 6_000 }, frequency: "yearly" },
         },
       ],
-      assumptions: { end: { kind: "ref", ref: { kind: "age", personId: "a", age: 90 } } },
+      assumptions: {
+        // Pinned to the schema default these baselines were recorded with: the default became 6.5%
+        // (5% a year above inflation) on 2026-12-08, which is not a cross-border change.
+        stockReturn: { kind: "fixed", rate: 0.07 },
+        end: { kind: "ref", ref: { kind: "age", personId: "a", age: 90 } },
+      },
     },
     options: { trace: "full" },
   };

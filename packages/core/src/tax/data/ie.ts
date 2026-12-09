@@ -24,10 +24,15 @@ export interface IeYear {
   usc: { rows: [number, number][]; exemptUpTo: number };
   /**
    * Class A employee PRSI averaged over the year by months (2026: 4.2% Jan-Sep, 4.35% from 1 October;
-   * 2027: 4.35% Jan-Sep, 4.5% from 1 October). `rateAfter` is the rate in force at the end of the
-   * year, used for later years that have no table of their own.
+   * 2027: 4.35% Jan-Sep, 4.5% from 1 October). `later` gives the rate for later years that have no
+   * table of their own: each entry applies from `fromYear` until the next one.
    */
-  prsi: { rate: number; weeklyThreshold: number; untilAge: number; rateAfter?: number };
+  prsi: {
+    rate: number;
+    weeklyThreshold: number;
+    untilAge: number;
+    later?: readonly { fromYear: number; rate: number }[];
+  };
   dirt: number;
   /** CGT on most gains; 2026 averages 33% (to 6 Oct) and 31% (from 7 Oct) by days. */
   cgt: { rate: number; exemption: number };
@@ -152,6 +157,8 @@ const BUDGET_2027_SUMMARY =
   "https://assets.gov.ie/static/documents/3aa2894e/Budget_2027_-_Tax_Policy_Changes_Summary_-_Eng.pdf";
 const BUDGET_2027_BOOK =
   "https://assets.gov.ie/static/documents/c6792805/20261012_Budget_2027_Tax_Policy_Changes_Book.pdf";
+const SW_MP_ACT_2024_S3 =
+  "https://www.irishstatutebook.ie/eli/2024/act/24/section/3/enacted/en/html";
 const PBO_FINANCE_BILL_2026 =
   "https://data.oireachtas.ie/ie/oireachtas/parliamentaryBudgetOffice/2026/2026-10-28_finance-no-2-bill-2026_en.pdf";
 
@@ -159,8 +166,12 @@ const PBO_FINANCE_BILL_2026 =
  * 2027 (Budget 2027, announced; Finance (No. 2) Bill 2026 not yet enacted): standard rate cut-off
  * +€2,500, personal, employee and earned income credits +€125, USC 2% band to €30,300, CGT 31% for
  * the whole year. Class A employee PRSI is 4.35% to 30 September 2027 and 4.5% from 1 October 2027
- * (the agreed increases, Department of Finance Tax Policy Changes book, Tables 2-3 note 2); later
- * years use 4.5% (any further rise is not confirmed).
+ * (the agreed increases, Department of Finance Tax Policy Changes book, Tables 2-3 note 2) and 4.7%
+ * from 1 October 2028: Social Welfare (Miscellaneous Provisions) Act 2024 (No. 24 of 2024), s. 3(4)
+ * and (5) and Table, amendment 1, columns (7) and (8), substituting "4.5 per cent" and "4.7 per cent"
+ * in s. 13(2)(b) of the Social Welfare Consolidation Act 2005 from 1 October 2027 and 1 October 2028
+ * (irishstatutebook.ie, read 2026-12-08). So 2028 averages 4.5% and 4.7% by months (4.55%) and
+ * 2029 on uses 4.7%; the Act sets no rise after that.
  */
 const Y2027: IeYear = {
   ...Y2026,
@@ -183,7 +194,14 @@ const Y2027: IeYear = {
     ],
     exemptUpTo: 13_000,
   },
-  prsi: { ...Y2026.prsi, rate: (0.0435 * 9 + 0.045 * 3) / 12, rateAfter: 0.045 },
+  prsi: {
+    ...Y2026.prsi,
+    rate: (0.0435 * 9 + 0.045 * 3) / 12,
+    later: [
+      { fromYear: 2028, rate: (0.045 * 9 + 0.047 * 3) / 12 },
+      { fromYear: 2029, rate: 0.047 },
+    ],
+  },
   cgt: { ...Y2026.cgt, rate: 0.31 },
   sources: [
     {
@@ -202,6 +220,10 @@ const Y2027: IeYear = {
       url: "https://www.citizensinformation.ie/en/money-and-tax/budgets/social-welfare-rates-announced-in-budget-2027/",
       note: "State Pension (Contributory) maximum personal rate €299.30 (2026) to €309.30 a week (2027), €319.30 from age 80 (read 2026-11-19)",
     },
+    {
+      url: SW_MP_ACT_2024_S3,
+      note: "Social Welfare (Miscellaneous Provisions) Act 2024, s. 3 and Table, amendment 1 (Consolidation Act s. 13(2)(b), Class A employee rate): 4.1% from 1 Oct 2024, 4.2% 2025, 4.35% 2026, 4.5% from 1 October 2027 (col. 7), 4.7% from 1 October 2028 (col. 8); the revised Act (revisedacts.lawreform.ie, s. 13) shows the 2027 and 2028 amendments as due to come into effect (read 2026-12-08)",
+    },
   ],
 };
 
@@ -211,7 +233,7 @@ export const IE_SIMPLIFICATIONS: readonly string[] = [
   "Tax years 2026 (Revenue) and 2027 (Budget 2027 as announced; Finance (No. 2) Bill 2026 not yet enacted); later years carry the 2027 tables forward and index them with the plan's threshold policy.",
   "CGT on most gains is 33% to 6 October 2026 and 31% from 7 October 2026. Glideworth has no disposal dates, so 2026 gains use the average by days (32.53%) and later years 31%; development land (33%) and the other special rates are not modelled.",
   "Investment funds: all gains in a taxable account pay CGT and all interest, dividends and fund distributions are taxed as income. Exit tax on Irish and equivalent EU, EEA and OECD funds and ETFs (38% in 2026, 35% from 2027 as announced) and its 8-year deemed disposal are not modelled, nor is the Investment Account announced from 1 July 2027 (1% a year on the value above €50,000, up to €12,000 paid in a year), so a fund portfolio's tax can be well off.",
-  "PRSI: Class A at 4.2% to 30 September 2026, 4.35% to 30 September 2027 and 4.5% from 1 October 2027; each year uses the average by months (4.2375% in 2026, 4.3875% in 2027) and later years 4.5%, since no further rise is confirmed. Self-employed income is charged at the same rate (Class S, assumed equal to Class A, with no €5,000 minimum). The PRSI credit taper and PRSI on rents and investment income are not modelled; PRSI stops at 66.",
+  "PRSI: Class A at 4.2% to 30 September 2026, 4.35% to 30 September 2027, 4.5% to 30 September 2028 and 4.7% from 1 October 2028 (Social Welfare (Miscellaneous Provisions) Act 2024, s. 3); each year uses the average by months (4.2375% in 2026, 4.3875% in 2027, 4.55% in 2028) and 2029 on 4.7%, since the Act sets no later rise. Self-employed income is charged at the same rate (Class S, assumed equal to Class A, with no €5,000 minimum). The PRSI credit taper and PRSI on rents and investment income are not modelled; PRSI stops at 66.",
   "Married couples are jointly assessed (married band plus up to the second-earner maximum for the second income); single parents get the single-parent band but not the Single Person Child Carer Credit. The home carer, rent and other credits are not modelled.",
   "Deposit interest pays DIRT at 33%.",
   "USC: State Pension and other social welfare income are exempt (incomeType state-pension); reduced USC rates for people aged 70+ or with a full medical card and income of €60,000 or less, and the 3% surcharge on self-employed income above €100,000, are not modelled.",

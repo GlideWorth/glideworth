@@ -21,6 +21,7 @@ import {
   ResultChange,
   ResultChangeUnavailable,
   type SimulationOptionsInput,
+  UserPreferences,
   UserSettings,
   type UserSettingsInput,
 } from "@glideworth/core";
@@ -384,6 +385,9 @@ export function createApiClient(opts: ApiClientOptions = {}) {
         z.looseObject({ id: z.string(), status: z.string() }),
         {},
       ),
+    getMyPreferences: () => request("GET", "/api/v1/me/preferences", UserPreferences),
+    patchMyPreferences: (patch: Record<string, unknown>) =>
+      request("PATCH", "/api/v1/me/preferences", UserPreferences, patch),
     getSettings: () => request("GET", "/api/v1/settings", UserSettings),
     patchSettings: (patch: Record<string, unknown>) =>
       request("PATCH", "/api/v1/settings", UserSettings, patch),

@@ -14,6 +14,8 @@ export interface PersonSpec {
   id?: string;
   age?: number;
   birthYear?: number;
+  /** Calendar birth month 1-12 (month-accurate State Pension age). */
+  birthMonth?: number;
   alive?: boolean;
   activeParticipant?: boolean;
 }
@@ -42,6 +44,7 @@ export function taxInput(opts: {
     age: p.age ?? 40,
     alive: p.alive ?? true,
     ...(p.birthYear !== undefined ? { birthYear: p.birthYear } : {}),
+    ...(p.birthMonth !== undefined ? { birthMonth: p.birthMonth } : {}),
     ...(p.activeParticipant ? { activeParticipant: true } : {}),
   }));
   const config = TaxConfig.parse({ mode: "estimate", ...(opts.config ?? {}) });

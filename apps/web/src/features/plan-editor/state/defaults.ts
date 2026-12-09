@@ -142,8 +142,9 @@ export function newIncome(type: IncomeType, ctx: Ctx, plan?: Plan): IncomeEvent 
               : type === "ca-cpp"
                 ? `${me.name}'s CPP`
                 : `${me.name}'s OAS`,
-        // UK full new State Pension 2025/26: £230.25 a week. Elsewhere a neutral placeholder.
-        amount: { value: cd.statePensionAmount ?? 20_000, basis: "real" },
+        // UK: the full new State Pension, which the law fixes (core's defaultsForCountry). Elsewhere the
+        // amount depends on the person's own record, so it starts at 0 for them to enter, never a guess.
+        amount: { value: cd.statePensionAmount ?? 0, basis: "real" },
         range: {
           start: { kind: "age", personId: me.id, age: cd.statePensionAge, offsetMonths: 0 },
           end: planEnd,

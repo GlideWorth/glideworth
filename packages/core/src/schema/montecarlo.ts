@@ -152,10 +152,13 @@ export const MonteCarloSettings = z
         crypto: z.boolean().default(true),
       })
       .default({ stocks: true, bonds: true, inflation: true, dividends: true, crypto: true }),
-    /** For method 'normal'. */
+    /**
+     * For method 'normal'. The stock mean (6.5% price growth, plus 1.5% dividends, against 3%
+     * inflation) matches the plan assumption defaults: about 5% a year above inflation.
+     */
     distributions: z
       .object({
-        stocks: Distribution.default({ mean: 0.07, stdDev: 0.17 }),
+        stocks: Distribution.default({ mean: 0.065, stdDev: 0.17 }),
         bonds: Distribution.default({ mean: 0.02, stdDev: 0.07 }),
         inflation: Distribution.default({ mean: 0.03, stdDev: 0.02 }),
         dividends: Distribution.default({ mean: 0.015, stdDev: 0.005 }),
@@ -172,7 +175,7 @@ export const MonteCarloSettings = z
           .default({ stocksBonds: 0, stocksInflation: 0, bondsInflation: 0 }),
       })
       .default({
-        stocks: { mean: 0.07, stdDev: 0.17 },
+        stocks: { mean: 0.065, stdDev: 0.17 },
         bonds: { mean: 0.02, stdDev: 0.07 },
         inflation: { mean: 0.03, stdDev: 0.02 },
         dividends: { mean: 0.015, stdDev: 0.005 },

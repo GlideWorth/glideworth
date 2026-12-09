@@ -98,6 +98,18 @@ function typographicMinus(s: string): string {
   return s.replace(/(?<=^[^\d]*)-/, "−");
 }
 
+/**
+ * A difference between two rates, in percentage points: 0.019 reads "1.9 points" (going from 10% to
+ * 11.9% is 1.9 points, not 1.9%). Takes the size only; the caller adds the sign.
+ */
+export function formatPoints(diff: number, locale: string, decimals = 1): string {
+  if (!Number.isFinite(diff)) return "–";
+  const points = diff * 100;
+  const n = nf(locale, { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
+  const one = Math.abs(points).toFixed(decimals) === (1).toFixed(decimals);
+  return `${typographicMinus(n.format(points))} ${one ? "point" : "points"}`;
+}
+
 export function formatPercent(value: number, locale: string, decimals = 1): string {
   if (!Number.isFinite(value)) return "–";
   return typographicMinus(

@@ -218,4 +218,11 @@ describe("UAE: figures checked against official sources (2026-11-19)", () => {
     expect(AE_SAVINGS_SCHEME.voluntaryCapShareOfWage).toBe(0.25);
     expect(AE_SAVINGS_SCHEME.sources.some((x) => /u\.ae/.test(x.url))).toBe(true);
   });
+
+  it("cites no MOHRE page that now returns MOHRE's 'Page Not Found' (checked 2026-12-08), and labels archive copies", () => {
+    const all = [...AE_DEWS.sources, ...AE_SAVINGS_SCHEME.sources];
+    expect(all.filter((x) => x.url.startsWith("https://www.mohre.gov.ae/"))).toEqual([]);
+    for (const x of all.filter((s) => /web\.archive\.org/.test(s.url)))
+      expect(x.note ?? "").toMatch(/Internet Archive copy/);
+  });
 });

@@ -18,9 +18,11 @@ import { SECTION_OF_ITEM } from "../src/features/plan-editor/state/intent";
 import { buildEntityIndex } from "../src/features/results/model";
 
 const resize = vi.fn();
+const refreshImmediately = vi.fn();
 vi.mock("../src/components/charts/echarts-runtime", () => ({
   init: () => ({
     resize,
+    getZr: () => ({ refreshImmediately }),
     setOption: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
@@ -102,6 +104,8 @@ describe("bug 16: charts refit when the print layout applies", () => {
     resize.mockClear();
     act(() => onMedia?.());
     expect(resize).toHaveBeenCalledTimes(1);
+    // Print takes its snapshot without animation frames, so the new size is painted at once.
+    expect(refreshImmediately).toHaveBeenCalledTimes(1);
     act(() => {
       window.dispatchEvent(new Event("beforeprint"));
       window.dispatchEvent(new Event("afterprint"));
@@ -110,25 +114,25 @@ describe("bug 16: charts refit when the print layout applies", () => {
   });
 });
 
-describe("bug 18: the lowest trial is the lowest ending net worth, and says so", () => {
+describe("bug 18: the worst trial is the one that runs short earliest, and says so", () => {
   const trials = [
     { trial: 0, success: true, endNetWorthReal: 900_000, firstShortfallYear: null },
-    // Failed early but ended with property equity.
+    // Failed early but ended with property equity: the worst outcome.
     { trial: 1, success: false, endNetWorthReal: 2_320_000, firstShortfallYear: 2057 },
     { trial: 2, success: false, endNetWorthReal: 150_000, firstShortfallYear: 2080 },
   ];
   const mc = {
     trialSummaries: trials,
     representativeTrials: {
-      worst: { trial: 2 },
-      p10: { trial: 2 },
-      median: { trial: 0 },
-      p90: { trial: 1 },
-      best: { trial: 1 },
+      worst: { trial: 1 },
+      p10: { trial: 1 },
+      median: { trial: 2 },
+      p90: { trial: 0 },
+      best: { trial: 0 },
     },
     percentiles: [],
   };
-  it("labels the ends by the measure used and picks the matching trial", () => {
+  it("labels the ends worst and best, ranks by outcome and explains the order", () => {
     const onTrial = vi.fn();
     // TrialExplorer formats through useWorkspace(). Give it a workspace up front so no query (API call,
     // sample import) is still running when the test ends.
@@ -152,12 +156,17 @@ describe("bug 18: the lowest trial is the lowest ending net worth, and says so",
         }),
       ),
     );
-    expect(screen.queryByRole("radio", { name: "Worst" })).toBeNull();
-    expect(screen.queryByRole("radio", { name: "Best" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Lowest" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Worst" }));
+    expect(onTrial).toHaveBeenLastCalledWith(1);
+    fireEvent.click(screen.getByRole("radio", { name: "Best" }));
+    expect(onTrial).toHaveBeenLastCalledWith(0);
+    // The scrubber walks the same order: its first step is the earliest failure.
+    const scrub = screen.getByLabelText(/from worst outcome to best/i);
+    fireEvent.change(scrub, { target: { value: "1" } });
     expect(onTrial).toHaveBeenLastCalledWith(2);
-    expect(screen.getByText(/ranked by what they end with/i)).toBeTruthy();
-    expect(screen.getByLabelText(/ranked by ending net worth, lowest first/i)).toBeTruthy();
+    fireEvent.change(scrub, { target: { value: "2" } });
+    expect(onTrial).toHaveBeenLastCalledWith(0);
+    expect(screen.getByText(/the worst is the one that runs short/i)).toBeTruthy();
     expect(client.isFetching()).toBe(0);
     cleanup();
     client.clear();

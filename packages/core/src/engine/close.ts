@@ -211,7 +211,9 @@ function computeTotals(ctx: EngineContext, ps: PeriodState): PeriodTotals {
   for (const r of ctx.assets) saleProceeds += Math.max(0, r.p.saleProceeds);
   const oneOffInflows = saleProceeds + oneOffIncome;
   const afterTaxIncome = income - oneOffIncome - ps.taxes.total;
-  const netSaving = contributions - withdrawals - oneOffInflows;
+  // Employee contributions to a defined-benefit scheme are saving too: the cash-flow diagram shows
+  // them as "Saved", so the savings rate counts them (they are in no account's contributions).
+  const netSaving = contributions + ps.schemeContributions - withdrawals - oneOffInflows;
   const savedFromIncome = afterTaxIncome > 0 ? Math.min(afterTaxIncome, Math.max(0, netSaving)) : 0;
   return {
     netWorth: assets - liabilities,

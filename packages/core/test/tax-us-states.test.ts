@@ -82,6 +82,17 @@ describe("US states 2026: corrected figures", () => {
     expect(total(state("SC", { income: wages(75_000) }))).toBeCloseTo(2_160, 6);
   });
 
+  it("South Carolina 2026 dependent exemption 5,040 (dor.sc.gov/iit, read 2026-12-08)", () => {
+    // One dependent: taxable = wages - 15,000 - 5,040, so 50,040 of wages is taxable 30,000.
+    const sc = (amount: number) => total(state("SC", { income: wages(amount), dependents: [6] }));
+    // 75,000: taxable 54,960 -> 5.21% x 54,960 - 966 = 1,897.416 (was 1,903.147 with 4,930)
+    expect(sc(75_000)).toBeCloseTo(1_897.416, 6);
+    // just below, at and just above the 30,000 bracket: 1.99% x 29,999; 5.21% x 30,000 - 966 = 597
+    expect(sc(50_039)).toBeCloseTo(0.0199 * 29_999, 6);
+    expect(sc(50_040)).toBeCloseTo(597, 6);
+    expect(sc(50_041)).toBeCloseTo(0.0521 * 30_001 - 966, 6);
+  });
+
   it("Oregon 2026: standard deduction 2,910 and exemption credit 263 (2026 withholding formulas)", () => {
     // Changed deliberately: the Department's estimates (2,900 / 260) were replaced by the indexed
     // 2026 amounts. taxable 72,090: 4.75% x 4,550 = 216.125; 6.75% x 6,850 = 462.375;

@@ -47,6 +47,7 @@ import { successTone } from "../../stores/prefs";
 import { useUi } from "../../stores/ui";
 import { ChangesSinceCheckInCard, useChangesSinceCheckin } from "../checkins/checkins";
 import { CalculatorHandoffBanner } from "../cloud/handoff-notice";
+import { AssumptionsCard } from "./assumptions-card";
 import { useRememberedChance } from "../demo/demo-chance";
 import { attempt, bridge } from "../results/core-bridge";
 import {
@@ -442,6 +443,7 @@ export function DashboardView() {
       actions={<Customise on={on} set={setWidget} />}
     >
       <CalculatorHandoffBanner />
+      {doc && plan ? <AssumptionsCard doc={doc} plan={plan} /> : null}
       <div className="grid gap-5 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <Stat

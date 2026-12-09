@@ -125,20 +125,20 @@ automatically. Crypto has no history and is sampled from a distribution.
 Later years carry the last known rates forward and index thresholds with inflation (or per the threshold policy);
 that is wrong whenever the rules change. Someone must add new years each spring.
 
-| Country                      | Years in the tables                                                                                               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| UK                           | 2025/26, 2026/27; 2027/28 as announced at Budget 2025 and 2026; 2029/30                                           |
-| US federal, payroll          | 2026 and 2027 (OBBBA; Rev. Proc. 2025-32 and 2026-35); a TCJA-sunset what-if is an **estimate** (2017 law x 1.33) |
-| US states, cities            | 2026                                                                                                              |
-| Canada                       | 2026; base CPP 4.75% from 2027 (Bill C-30)                                                                        |
-| Australia                    | 2025-26, 2026-27, legislated 2027-28                                                                              |
-| Germany, Netherlands, Israel | 2026                                                                                                              |
-| Ireland                      | 2026; 2027 as announced in Budget 2027 (Finance (No. 2) Bill 2026)                                                |
-| New Zealand                  | 2026-27; ACC earners' levy 2027-28                                                                                |
-| France                       | 2026 finance law (taxes 2025 income), 2026 social rates                                                           |
-| Spain                        | State IRPF scales 2025 and 2026 (law in force); regional scales **2025**, used for 2026; 2026 social security     |
-| United Arab Emirates         | 2026 (no personal tax; gratuity, DEWS, savings scheme, GPSSA Law 57 of 2023)                                      |
-| Cross-border tables          | UK non-resident rules 2026-27 (gov.uk); US FEIE 2025-2027; treaty texts and non-resident pages read 2026-11-19    |
+| Country                      | Years in the tables                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| UK                           | 2025/26, 2026/27; 2027/28 as announced at Budget 2025 and 2026; 2029/30                                                  |
+| US federal, payroll          | 2026 and 2027 (OBBBA; Rev. Proc. 2025-32 and 2026-35); a TCJA-sunset what-if is an **estimate** (2017 law x 1.33)        |
+| US states, cities            | 2026                                                                                                                     |
+| Canada                       | 2026; base CPP 4.75% from 2027 (Bill C-30)                                                                               |
+| Australia                    | 2025-26, 2026-27, legislated 2027-28                                                                                     |
+| Germany, Netherlands, Israel | 2026                                                                                                                     |
+| Ireland                      | 2026; 2027 as announced in Budget 2027 (Finance (No. 2) Bill 2026)                                                       |
+| New Zealand                  | 2026-27; ACC earners' levy 2027-28                                                                                       |
+| France                       | 2026 finance law (taxes 2025 income), 2026 social rates                                                                  |
+| Spain                        | State IRPF scales 2025 and 2026 (law in force); regional scales 2025 and 2026 (Valencia also 2027); 2026 social security |
+| United Arab Emirates         | 2026 (no personal tax; gratuity, DEWS, savings scheme, GPSSA Law 57 of 2023)                                             |
+| Cross-border tables          | UK non-resident rules 2026-27 (gov.uk); US FEIE 2025-2027; treaty texts and non-resident pages read 2026-11-19           |
 
 Figures that could not be confirmed or are provisional:
 
@@ -146,31 +146,47 @@ Figures that could not be confirmed or are provisional:
   indexed in 2025-2027 (s. 120B(e)). The brackets, credit point, surtax threshold, pension credit cap and National Insurance
   rates are now confirmed, from the Knesset Book of Laws (nos. 3511 and 3342), the Knesset Research and Information
   Center and the National Insurance Institute's rates page (read from its Internet Archive copy; gov.il and btl.gov.il
-  still refuse automated access). **Not confirmed**: the 25% rates on capital gains, dividends and interest; the
-  partial exemption for qualifying pension annuities (not applied, so pensions are taxed in full); how the Bituach
-  Leumi old-age allowance is taxed (taxed as ordinary income); and how indexation resumes in 2028 after the 2025-2027
-  freeze (Glideworth indexes from 2027 with the plan's threshold policy).
-- US states: **not confirmed from an official source** (2026-11-19): Idaho's 2026 zero-rate band (indexed yearly and
-  not yet published, so the 2025 amounts, $4,811 / $9,622, are used; Idaho's 5.3% rate, federal standard deduction
-  and federal senior deduction were confirmed on 2026-11-22 from Idaho Code 63-3024, 63-3022 and 63-3004 and the 2025
-  Form 40 instructions, read from Internet Archive copies as both official sites refuse automated access); Arizona's
-  2.5% rate (confirmed only by a 2025 legislative fiscal note) and whether voters approved a 2.0% rate from 2027;
-  whether Colorado adds back the federal senior deduction; and 2026 amounts not yet published, for which the 2025
-  amounts are used: Louisiana's final standard deduction, Maine's pension deduction phase-out, Montana's senior
-  subtraction, Ohio's exemptions, Rhode Island's retirement income limits, South Carolina's dependent exemption and
-  Vermont's brackets. Each is named in that state's simplifications.
-- Canada (checked 2026-11-19): Quebec's three lower rates (14% / 19% / 24%) and Quebec's dividend tax credits are
-  **not confirmed from an official source** (Revenu Québec refused automated access); Quebec's thresholds and basic
-  amount are confirmed from Quebec's Ministère des Finances and the 25.75% top rate from the Manitoba Budget 2026.
-  Manitoba's 2026 brackets: the T4127 and Manitoba Finance give 47,000 / 100,000 (used), CRA's current-year rates
-  page shows 47,564 / 101,200 (**not resolved**). Newfoundland and Labrador's 15,000 basic amount from 2027 may be
-  indexed for 2027 (not confirmed). Provincial dividend tax credits are CRA's 2025 rates (2026 worksheets not
-  published). QPP's 2027 rate is not confirmed (the 2026 rate is kept). Federal, other provincial, CPP, EI, OAS,
-  RRSP/TFSA and RRIF figures were confirmed from CRA.
-- Netherlands (checked 2026-11-19 against the Belastingdienst): the 2026 Box 3 deemed returns for savings (1.28%) and
-  debts (2.70%) are provisional; the counter-evidence route (Wet tegenbewijsregeling box 3) is not applied, so Box 3
+  still refuse automated access). Confirmed 2026-12-08: the 25% rates on capital gains, dividends and interest (Book of
+  Laws 2324, Law for Changing the Tax Burden 2011, ss. 6, 10 and 12, amending Ordinance ss. 91(b)(1), 125B and
+  125C(b)), and how indexation resumes in 2028 (Book of Laws 3342, s. 120B(e)(2): from the 2027 level with no
+  catch-up, as Glideworth does). **Not confirmed**: the partial exemption for qualifying pension annuities (not
+  applied, so pensions are taxed in full; a Knesset Research and Information Center paper of 5 January 2025 mentions
+  a 52% exempt share for 2025, which no Book of Laws checked sets); and how the Bituach Leumi old-age allowance is
+  taxed (taxed as ordinary income). Both need the Tax Authority or National Insurance pages, which refuse this network.
+- US states (rechecked 2026-12-08): **confirmed** Arizona's 2.5% rate (A.R.S. 43-1011(A)(9) as quoted in HCR 2012, and
+  the Department's highlights page from its Internet Archive copy; HCR 2012's 2.0% rate from 2027 was held in committee
+  in 2025 and never went to voters); Colorado allows the federal senior deduction (the State Auditor's report 2026-TE5,
+  29 June 2026: it "will automatically apply to Colorado taxable income"; only overtime was decoupled in advance).
+  **Corrected**: South Carolina's 2026 dependent exemption is $5,040 (dor.sc.gov; $4,930 was the 2025 amount).
+  **Still not confirmed, not yet published on 2026-12-08** (the 2025 amounts are used): Idaho's 2026 zero-rate band
+  (the Tax Commission's rate schedule, in an Internet Archive copy of 2026-12-01, still ends at 2025: $4,811 / $9,622;
+  Idaho's 5.3% rate, federal standard deduction and federal senior deduction were confirmed on 2026-11-22 from Idaho
+  Code 63-3024, 63-3022 and 63-3004); Louisiana's final standard deduction (the Department's $12,875 / $25,750 is
+  provisional, from CPI data of 1 December 2025); Maine's pension deduction phase-out thresholds (indexed under 36
+  M.R.S. 5403(11)); Montana's senior subtraction (the Department's tables stop at 2025, $5,660; not modelled); Ohio's
+  exemptions (indexed each August under R.C. 5747.025(C), published in the 2026 IT 1040 booklet); Rhode Island's
+  retirement income limits (for 2025 its advisory says $133,750 joint and its retirement guide $133,500; the advisory
+  is used); and Vermont's brackets (32 V.S.A. 5822(b)(2); the Department lists rate schedules to 2025). Idaho, Ohio,
+  Arizona, Colorado and Rhode Island official sites refuse automated access or do not answer from this network; their
+  pages were read through the legislature's own sites or Internet Archive copies, labelled as such. Each is named in
+  that state's simplifications.
+- Canada (checked 2026-11-19; rechecked 2026-12-08): Quebec's four rates (14% / 19% / 24% / 25.75%) are confirmed
+  on Revenu Québec's 2026 rates page and its thresholds and basic amount by Quebec's Ministère des Finances. Quebec's
+  dividend tax credits are **not confirmed from an official source** (Revenu Québec rate-limits this network and
+  LegisQuébec is blocked). Manitoba's brackets are 47,000 / 100,000, fixed for 2024 and later years by the Income
+  Tax Act (Manitoba), s. 4.1(2); CRA's current-year rates page (47,564 / 101,200) is overridden by the Act.
+  Newfoundland and Labrador's basic amount is 15,000 indexed by the CPI for 2027 (Income Tax Act, 2000, s. 9(6), added
+  by Bill 16, SNL 2026 c. 14); the plan's indexation stands in for the CPI amount. Provincial dividend tax credits
+  are CRA's 2025 rates (2026 worksheets not published on 2026-12-08). QPP's 2027 rate is not published by Revenu
+  Québec; under the QPP Act (s. 44.1, per Finances Québec Bulletin 2025-8) the 2026 rate holds unless the
+  equilibrium rate moves, and no 2026 bulletin changes it, so the 2026 rate is kept (not confirmed). Federal, other provincial, CPP, EI, OAS,
+  RRSP/TFSA and RRIF figures were confirmed from CRA. RRIF minimums use the owner's age on 1 January; the election
+  to use a younger spouse's age and the pre-1993 qualifying-RRIF factors are not modelled.
+- Netherlands (checked 2026-11-19 against the Belastingdienst; rechecked 2026-12-08): the 2026 Box 3 deemed returns
+  for savings (1.28%) and debts (2.70%) are provisional and still the Belastingdienst's figures on 2026-12-08; the
+  definitive ones are set after the year ends, so they cannot be confirmed before 2027; the counter-evidence route (Wet tegenbewijsregeling box 3) is not applied, so Box 3
   is always the deemed return. The Wet werkelijk rendement box 3 (actual return from 2028) passed the Tweede Kamer on
-  12 February 2026 and was still before the Eerste Kamer, with novelle 37.053, on 2026-11-19: **not law, not
+  12 February 2026 and was still before the Eerste Kamer, with novelle 37.053, on 2026-12-08 (vote postponed): **not law, not
   applied**; the model assumes the deemed-return system continues. No 2027 figures are used (2026 indexed). AOW age
   is set to 2032 (67y3m); later cohorts are assumed to stay at 67y3m. The SVB page on AOW deductions confirms the Zvw
   contribution is withheld from the AOW; the Belastingdienst Zvw page names pensions and benefits but not the AOW by
@@ -178,10 +194,12 @@ Figures that could not be confirmed or are provisional:
 - Germany (checked 2026-11-19 against gesetze-im-internet.de, the Bundesregierung, BMG and DRV, and the BMF
   Lohnsteuer interface): the Einkommensteuerreformgesetz 2027 (Grundfreibetrag €12,564 in 2027 and €12,900 in 2028,
   Arbeitnehmer-Pauschbetrag €1,430) is a cabinet draft of 2 September 2026, **not enacted and not applied** (2026
-  indexed). The Altersvorsorgereformgesetz replaces Riester for new contracts from 2027; its §10a deduction maximum is
-  **not confirmed**, so €2,100 is kept for every year. The Aktivrente (§3 Nr. 21 EStG, €24,000 a year) is confirmed in
-  the statute; its Bundesgesetzblatt citation was not looked up. Health insurance contribution rates for 2027 are not
-  published (the 2026 rates are used).
+  indexed); on 2026-12-08 it was still in committee (DIP Vorgang 338787) and not in the Bundesgesetzblatt. The
+  Altersvorsorgereformgesetz (BGBl. 2026 I Nr. 156) sets §10a at €1,800 plus the allowance for contracts concluded
+  from 2027, while contracts concluded before 2027 keep €2,100 including the allowance until payout (§52(50a) EStG);
+  Glideworth keeps €2,100 for every year (existing contracts) and does not model the new rule. The Aktivrente (§3
+  Nr. 21 EStG, €24,000 a year) is in the Aktivrentengesetz, BGBl. 2025 I Nr. 361. Health insurance rates for 2027 are
+  confirmed unchanged (BMG: average Zusatzbeitrag 2.9% for 2027; general rate 14.6%; care 3.6%).
 - France (checked 2026-11-19 against service-public.gouv.fr, BOFiP and Légifrance; impots.gouv.fr was down for
   maintenance): the projet de loi de finances pour 2027 (barème for 2026 income; a proposed €3,000 sub-cap on the 10%
   pension allowance) is **not enacted and not applied** (the 2025-income barème is indexed). The 2027 PASS of €48,900
@@ -195,10 +213,11 @@ Figures that could not be confirmed or are provisional:
   retirement credits and the spouse's reduction in `packages/core/src/engine/tables.ts` are now cited to 20 CFR
   404.409, 404.410 and 404.313 (eCFR) and checked against SSA's tables by year of birth (read from Internet Archive
   copies; ssa.gov refuses automated access). Births on 1 January are not moved to the year before, as SSA does, and
-  the 8% delayed credit is right only for births after 1942. **Not confirmed**: how the spousal top-up is worked out
-  when the spouse claims their own benefit after full retirement age (the engine and the Social Security break-even
-  calculator take half the worker's PIA less the spouse's own PIA, added to the spouse's own benefit with its
-  credits). The engine also reduces a spousal top-up for the months before full retirement age at the spouse's own
+  the 8% delayed credit is right only for births after 1942. **Corrected 2026-12-08**: when the spouse claims their own benefit after full retirement age, SSA's operating
+  manual (POMS RS 00615.694, "DRCs in Dual-Entitlement Cases", secure.ssa.gov) adds the delayed credits to the own
+  benefit and takes them out of the top-up: together the spouse gets their own benefit without credits plus half the
+  worker's PIA less their own PIA, or their own benefit with credits if that is more. The engine and the calculator
+  had added the top-up to the benefit with credits; both now follow the manual. The engine also reduces a spousal top-up for the months before full retirement age at the spouse's own
   claim, while the calculator uses the month the top-up starts (20 CFR 404.410(b)); they differ only when the
   worker claims after the spouse.
 - Ireland (checked 2026-11-19): CGT is 33% to 6 October 2026 and 31% from 7 October 2026 (Revenue); with no disposal
@@ -206,8 +225,9 @@ Figures that could not be confirmed or are provisional:
   (Department of Finance Tax Policy Changes book and summary, Parliamentary Budget Office paper; Finance (No. 2) Bill
   2026 not yet enacted). The married person's credit of €4,250 is not stated in words in an official source: it is
   implied by the Department of Finance's Table 3 (married, one income) figures, which only add up with it. Class A
-  PRSI is 4.5% from 1 October 2027 (the agreed increases in the same book); any rise after that is **not confirmed**
-  and not applied (later years use 4.5%). The State Pension (Contributory) is €299.30 a week in 2026 and €309.30 in
+  PRSI is 4.5% from 1 October 2027 (the agreed increases in the same book). **Corrected 2026-12-08**: the rise after
+  that is in law: the Social Welfare (Miscellaneous Provisions) Act 2024, s. 3 and Table, sets 4.7% from 1 October
+  2028 (irishstatutebook.ie), so 2028 uses 4.55% (the average by months) and 2029 on 4.7%; the Act sets no later rise. The State Pension (Contributory) is €299.30 a week in 2026 and €309.30 in
   2027 (Citizens Information); it is an income you enter. ARF imputed distribution rates and the standard fund
   threshold are not modelled. The exit-tax figures (38% in 2026, 35% announced for 2027) are cited but not modelled.
 - UK (checked 2026-11-19): the 2027/28 savings and property rates of 24%, 44% and 49% and the Pension Tax Allowance
@@ -219,11 +239,16 @@ Figures that could not be confirmed or are provisional:
   not set yet (Scottish rates are kept on property income; higher and advanced thresholds are assumed frozen through
   2027/28). Student loan thresholds for 2027/28 are not published (Plan 2 is held, as announced; the others are
   indexed with prices). The salary sacrifice NI cap from April 2029 awaits secondary legislation. State Pension age
-  follows the legislated timetable; the government's third review has not reported.
+  follows the legislated timetable; the government's third review has not reported. Class 1 NI stops in the month
+  State Pension age is reached (earnings taken as spread evenly over the year, birth dates as months) and Class 4
+  from the 6 April after it.
 - Spain (checked 2026-11-19): the state IRPF scales, savings scale, minimums, work-income reduction and pension-plan
   limit are confirmed for 2025 and 2026 from the BOE consolidated text of the IRPF law; social security for 2026 from
   the Seguridad Social; the wealth tax and the solidarity tax on large fortunes from the AEAT 2025 manual and Ley
-  38/2022. **Not confirmed**: the 2026 regional IRPF scales and 2026 regional wealth tax rules (the 2025 ones are used).
+  38/2022. Regional rules for 2026 (checked 2026-12-08 in the BOE consolidated regional laws): Madrid, Cataluña,
+  Andalucía and Galicia keep their 2025 IRPF scales, and none of the five regions changed its wealth tax rules.
+  **Corrected**: Valencia's Ley 5/2026 sets a new scale for 2026 (8.8% to 29.35%) and another from 2027 (8.7% to
+  29.25%); both are now applied (Glideworth had used the 2025 scale, 9% to 29.5%).
   Only five regions have their own scales (Galicia's 2025 scale checked 2026-11-22 against the AEAT 2025 manual and
   art. 4 of Decreto Legislativo 1/2011 in the BOE; Galicia's own wealth tax scale and 50% bonificación are not
   modelled); any other region is assumed to have a scale equal to the state scale.
@@ -238,11 +263,16 @@ Figures that could not be confirmed or are provisional:
   §50 EStG). Australia's foreign-resident rates, and that foreign residents get no LITO or Medicare levy, were read
   in the Income Tax Rates Act 1986 Schedule 7 Part II, ITAA 1997 s 61-110 and ITAA 1936 ss 251T and 251U on
   legislation.gov.au on 2026-11-22; the 50% CGT discount is still applied to a foreign resident's Australian property
-  gains, so that tax is too low. **Not confirmed**: whether the US exempts
-  the UK tax-free lump sum of a US resident under UK-US Art. 17(1)(b) (taxed in full here; no IRS guidance found);
-  whether the UK applies the UK-US saving clause to its residents' US lump sums (not applied); which countries
-  have a US social security agreement (ssa.gov refused access; foreign social security contributions are never
-  credited against US tax here); the 7.5% French levy for EEA residents rests on BOFiP's reference to EU social
+  gains, so that tax is too low. US social security agreements (rechecked 2026-12-08, SSA POMS GN 01701.005, TN 20,
+  09/2026): 31 countries, including the UK, Canada, Australia, Germany, the Netherlands, France, Spain and Ireland;
+  Israel, New Zealand and the UAE have none. Contributions to agreement countries cannot be credited against US tax
+  (Publication 514); Glideworth credits no foreign social security contributions at all, so for Israel, New Zealand
+  and the UAE the US credit may be understated. **Not confirmed**: whether the US exempts the UK tax-free lump sum of
+  a US resident under UK-US Art. 17(1)(b) (taxed in full here). Art. 1(5)(a) of the treaty keeps Art. 17(1)(b) out
+  of the saving clause, but the only IRS text found, information letter INFO 2008-0024 (GENIN-111967-08, not a
+  ruling), says the saving clause lets the US tax a UK lump sum paid to a US resident under Art. 17(2) and does not
+  discuss 17(1)(b). Also **not confirmed**: whether the UK applies the UK-US saving clause to its residents' US lump
+  sums (not applied); HMRC's International Manual INTM163160 (pension lump sums) does not mention the US treaty; the 7.5% French levy for EEA residents rests on BOFiP's reference to EU social
   security coordination (EEA states assumed included). The treaty pairs are checked for pensions, social security,
   dividends, interest and gains only, not every article or condition. Non-resident rules of the Netherlands,
   Israel and New Zealand are not checked (resident rates and allowances are used).
@@ -254,7 +284,7 @@ Tax sources, checked 2026-11-16 and 2026-11-19 (the status of each country's sou
 | Country                           | Sourcing status                                                                                                   |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | US federal, payroll               | ok (IRS, SSA, CMS; 2027 figures checked 2026-11-19)                                                               |
-| US states and cities              | ok for 50 states, DC, 5 cities (2026-11-19; ID 11-22); not confirmed: ID 2026 zero band, 9 states' figures above  |
+| US states and cities              | ok for 50 states, DC, 5 cities (2026-11-19; rechecked 12-08); 2026 amounts of 7 states not yet published (above)  |
 | Canada                            | ok (CRA, provinces; 2026-11-19); Quebec lower rates and Manitoba bracket conflict not confirmed (above)           |
 | Israel                            | ok on brackets, credit point, surtax and NI (Knesset, NII; 2026-11-19); capital-income rates not confirmed        |
 | United Arab Emirates              | ok (u.ae, FTA, DIFC, GPSSA; 2026-11-19)                                                                           |
@@ -265,7 +295,7 @@ Tax sources, checked 2026-11-16 and 2026-11-19 (the status of each country's sou
 | Germany                           | ok (statutes, Bundesregierung, BMG, DRV; BMF Lohnsteuer cross-check; 2026-11-19); gaps above                      |
 | Netherlands                       | ok (Belastingdienst, SVB, Rijksoverheid, Eerste Kamer; 2026-11-19); Box 3 provisional, gaps above                 |
 | France                            | ok (service-public.gouv.fr, BOFiP, Légifrance; 2026-11-19); gaps above                                            |
-| Spain                             | ok (BOE, AEAT, Seguridad Social; 2026-11-19); 2026 regional scales not confirmed                                  |
+| Spain                             | ok (BOE, AEAT, Seguridad Social; 2026-11-19); 2026 regional scales from the BOE (2026-12-08)                      |
 | Assets abroad (`tax/crossborder`) | ok for the treaty pairs and the US, UK, Irish, Spanish, French and German rules checked on 2026-11-19; gaps above |
 
 US traditional IRA deduction phase-out (IRC 219(g), checked 2026-11-23): the statute (26 U.S.C. 219(g), United

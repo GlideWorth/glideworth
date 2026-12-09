@@ -16,7 +16,8 @@ import { periodShortLabel } from "../../lib/period";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
 import { useMcStore } from "../chance/mc-store";
-import { fiMetrics } from "../dashboard/dashboard-view";
+import { useChangesSinceCheckin } from "../checkins/checkins";
+import { checkInChance, fiMetrics } from "../dashboard/dashboard-view";
 import { cellValue, conv, downloadText, projectionCsv, tableColumns } from "../results/model";
 import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
@@ -95,6 +96,21 @@ export function assumptionsRows(plan: Plan, pct: (v: number) => string): [string
   ];
 }
 
+/**
+ * The report's chance of success: this browser's run on the current plan version, else the last
+ * check-in's figure when it was taken on this version (as the dashboard does), else "Not run".
+ */
+export function reportChance(
+  mc: { successRate: number; trials: number; example: boolean } | undefined,
+  checkedRate: number | null,
+  percent: (v: number) => string,
+): string {
+  if (mc)
+    return `${percent(mc.successRate)}${mc.example ? " (example data)" : ` · ${mc.trials} trials`}`;
+  if (checkedRate !== null) return `${percent(checkedRate)} at the last check-in`;
+  return "Not run";
+}
+
 export function ReportView() {
   const { plan, doc, result, isLoading, error, index, basis } = useAnalysis();
   const f = useFormat();
@@ -103,6 +119,8 @@ export function ReportView() {
   const hidden = useUi((s) => s.hideAmounts);
   const mcEntry = useMcStore((s) => (plan ? s.byPlan[plan.id] : undefined));
   const mc = mcEntry && mcEntry.planVersion === plan?.version ? mcEntry : undefined;
+  const lastCheckIn = useChangesSinceCheckin(plan?.id).data?.lastCheckIn;
+  const checkedRate = mc ? null : checkInChance(lastCheckIn, plan?.version);
   const fi = result ? fiMetrics(result, plan) : null;
   const cols = useMemo(() => {
     if (!result) return [];
@@ -222,9 +240,17 @@ export function ReportView() {
                   ],
                   [
                     "Chance of success",
-                    mc
-                      ? `${f.percent(mc.result.successRate, 0)}${mc.example ? " (example data)" : ` · ${mc.result.trials} trials`}`
-                      : "Not run",
+                    reportChance(
+                      mc
+                        ? {
+                            successRate: mc.result.successRate,
+                            trials: mc.result.trials,
+                            example: !!mc.example,
+                          }
+                        : undefined,
+                      checkedRate,
+                      (v) => f.percent(v, 0),
+                    ),
                   ],
                 ] as const
               ).map(([k, v]) => (

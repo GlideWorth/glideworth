@@ -399,6 +399,32 @@ describe("income: US Social Security estimate", () => {
     expect(line(2030, "ss-b")).toBeCloseTo(1_500 + 3_000 * 11, 6);
     expect(line(2031, "ss-b")).toBeCloseTo(36_000, 6);
   });
+
+  it("a spouse's delayed credits are absorbed by the spousal top-up (POMS RS 00615.694)", () => {
+    // SSA's operating manual, RS 00615.694 (read 2026-12-08): combined payment = own benefit
+    // without delayed credits + (half the worker's PIA - own PIA); the delayed credits are then
+    // added to the own benefit and the spouse's payment is the remainder, never below zero.
+    // Both born 1960-01 (FRA 67); A's PIA 3,000 claimed at 67, so the excess for B is 1,500 - PIA.
+    const yearly = (piaB: number, claimB: number) => {
+      const r = simulate(
+        sim({
+          births: ["1960-01", "1960-01"],
+          accounts: [{ ...cash, owner: "joint" }],
+          plan: { income: [ss("a", 3_000, 67), ss("b", piaB, claimB)] },
+          years: 6,
+        }),
+      );
+      return period(r, 2031).income.find((l) => l.sourceId === "ss-b")!.amount;
+    };
+    // PIA 1,000 claimed at 69 (16% credits = 160): 1,000 + 500 = 1,500, not 1,160 + 500 = 1,660.
+    expect(yearly(1_000, 69)).toBeCloseTo(1_500 * 12, 6);
+    // PIA 1,250, excess 250: credits just below (69: 200), at (69.5: 250) and above (70: 300).
+    expect(yearly(1_250, 69)).toBeCloseTo(1_500 * 12, 6);
+    expect(yearly(1_250, 69.5)).toBeCloseTo(1_500 * 12, 6);
+    expect(yearly(1_250, 70)).toBeCloseTo(1_550 * 12, 6);
+    // Claimed at FRA there are no credits: own 1,000 + excess 500.
+    expect(yearly(1_000, 67)).toBeCloseTo(1_500 * 12, 6);
+  });
 });
 
 describe("expenses", () => {

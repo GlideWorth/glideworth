@@ -63,6 +63,16 @@ the plan. Prefer today's money when you think about whether you can afford a lif
 2060 is not a pound today. Be careful when you type "£2,000 a month": the frequency matters as much as the
 number.
 
+**Assumptions we made for you.** Guided setup asks only a few questions, so it fills in the rest itself. Straight
+after setup the dashboard shows a card that lists those choices in plain words, read from your plan: how long the
+plan runs (to age 92 unless you said otherwise), the State Pension or Social Security it includes (in the UK, the
+full new State Pension, which you can lower or remove if your forecast is different; elsewhere none, with a button
+to add your own estimate), your retirement age, the investment return and inflation, and that all investments are
+treated as shares unless you change it. Each line has a button that opens the right place in the plan editor.
+Close the card when you have checked it; it stays closed on every device you sign in on (the choice is saved with
+your sign-in, not in the browser). Bring it back from Settings → Planning defaults or from the plan editor's
+Assumptions section.
+
 **Hiding amounts.** To share your screen with a partner or an adviser, stream, or post a screenshot without
 showing what you have, press **⇧H** (or the eye in the top bar, or **Hide amounts** in Settings → Appearance).
 Every amount then shows as the currency symbol and five dots ("£•••••"), whatever its size, so not even the
@@ -72,6 +82,10 @@ it. An "Amounts hidden" badge stays in the top bar until you turn it off. The se
 Downloads (CSV tables, backups) always contain the real figures, because you asked for them; a printed or PDF
 report is hidden if amounts are hidden when you print it. The relative shape of a chart still shows, for example
 that net worth doubles or that spending falls at retirement.
+
+**Default returns.** A new plan assumes shares return about 5% a year above inflation in total (price growth plus
+1.5% dividends), and bonds about 2% above inflation. The plan audit treats about 5% as normal for shares and warns
+above 7%. Change them under Assumptions; plans you already have keep the returns they were saved with.
 
 **Chance of success.** One projection uses one fixed set of assumptions (say 5% a year). Reality varies, so
 Glideworth also replays your plan many times with different market histories and counts how often **every year's

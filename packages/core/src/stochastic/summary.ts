@@ -157,7 +157,7 @@ export function summarizeMonteCarlo(
     percentilesNominal,
     failureYearHistogram,
     sequenceRisk: sequenceRisk(shard),
-    representativeTrials: representative(summaries, shard.failureIndex),
+    representativeTrials: representative(summaries),
     split: settings.splitAtMilestoneId ? splitStats(shard, settings.splitAtMilestoneId, ps) : null,
     deterministic: shard.deterministic,
     ...(replaced.length ? { warnings: replaced } : {}),
@@ -194,22 +194,35 @@ function milestoneTiming(shard: MonteCarloShard, ps: readonly number[]): Milesto
   });
 }
 
+/** The parts of a trial summary that rank its outcome. */
+export type TrialOutcome = Pick<
+  TrialSummary,
+  "trial" | "success" | "endNetWorthReal" | "firstShortfallYear" | "failureYear"
+>;
+
+/**
+ * Orders trials from worst outcome to best, the way a person reads "worst": a trial that runs short
+ * is worse than any that does not, and the earlier it runs short the worse it is; trials that run
+ * short in the same year, and trials that never do, are ordered by what they end with (real net
+ * worth, lowest first), then by trial number. The chance-of-success page, its trial table and the
+ * representative trials all use this order.
+ */
+export function compareTrialOutcomes(a: TrialOutcome, b: TrialOutcome): number {
+  const fail = (t: TrialOutcome) =>
+    t.success ? Number.POSITIVE_INFINITY : (t.failureYear ?? t.firstShortfallYear ?? 0);
+  const fa = fail(a);
+  const fb = fail(b);
+  if (fa !== fb) return fa < fb ? -1 : 1;
+  return a.endNetWorthReal - b.endNetWorthReal || a.trial - b.trial;
+}
+
 function representative(
   summaries: readonly TrialSummary[],
-  failureIndex: Int32Array,
 ): MonteCarloResult["representativeTrials"] {
   if (summaries.length === 0) return null;
-  const idx = summaries.map((_, i) => i);
-  // Ascending by ending real net worth; ties: earlier failure is worse, then trial number.
-  idx.sort((a, b) => {
-    const d = summaries[a]!.endNetWorthReal - summaries[b]!.endNetWorthReal;
-    if (d !== 0) return d;
-    const fa = failureIndex[a]! < 0 ? Number.POSITIVE_INFINITY : failureIndex[a]!;
-    const fb = failureIndex[b]! < 0 ? Number.POSITIVE_INFINITY : failureIndex[b]!;
-    return fa - fb || summaries[a]!.trial - summaries[b]!.trial;
-  });
+  const sorted = [...summaries].sort(compareTrialOutcomes);
   const pick = (p: number) => {
-    const s = summaries[idx[Math.round(p * (idx.length - 1))]!]!;
+    const s = sorted[Math.round(p * (sorted.length - 1))]!;
     return { trial: s.trial, endNetWorthReal: s.endNetWorthReal, success: s.success };
   };
   return { worst: pick(0), p10: pick(0.1), median: pick(0.5), p90: pick(0.9), best: pick(1) };

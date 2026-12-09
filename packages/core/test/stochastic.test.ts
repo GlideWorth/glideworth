@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  compareTrialOutcomes,
   createMonteCarloSession,
   createRng,
   deriveSeed,
@@ -429,8 +430,45 @@ describe("runMonteCarlo", () => {
             series.bands[b - 1]!.values[y]! - 1e-9,
           );
     const rep = r.representativeTrials!;
-    expect(rep.worst.endNetWorthReal).toBeLessThanOrEqual(rep.median.endNetWorthReal);
-    expect(rep.median.endNetWorthReal).toBeLessThanOrEqual(rep.best.endNetWorthReal);
+    const byTrial = new Map(r.trialSummaries.map((t) => [t.trial, t]));
+    const at = (k: "worst" | "median" | "best") => byTrial.get(rep[k].trial)!;
+    expect(compareTrialOutcomes(at("worst"), at("median"))).toBeLessThanOrEqual(0);
+    expect(compareTrialOutcomes(at("median"), at("best"))).toBeLessThanOrEqual(0);
+  });
+
+  it("the worst trial is the one that runs short earliest, not the lowest ending (QA bug 18)", () => {
+    // Tight spending, so a good share of trials run short.
+    const r = runMonteCarlo(
+      retiree({ spend: 60_000 }),
+      mc({ method: "block-bootstrap", trials: 200 }),
+    );
+    const failed = r.trialSummaries.filter((t) => !t.success);
+    expect(failed.length).toBeGreaterThan(1);
+    const earliest = Math.min(...failed.map((t) => t.failureYear!));
+    const rep = r.representativeTrials!;
+    const worst = r.trialSummaries.find((t) => t.trial === rep.worst.trial)!;
+    expect(worst.success).toBe(false);
+    expect(worst.failureYear).toBe(earliest);
+    const best = r.trialSummaries.find((t) => t.trial === rep.best.trial)!;
+    const highestOk = Math.max(
+      ...r.trialSummaries.filter((t) => t.success).map((t) => t.endNetWorthReal),
+    );
+    if (r.trialSummaries.some((t) => t.success)) expect(best.endNetWorthReal).toBe(highestOk);
+  });
+
+  it("orders outcomes: running short earlier is worse than ending lower", () => {
+    const early = {
+      trial: 1,
+      success: false,
+      endNetWorthReal: 2_320_000,
+      firstShortfallYear: 2057,
+    };
+    const late = { trial: 2, success: false, endNetWorthReal: 150_000, firstShortfallYear: 2080 };
+    const ok = { trial: 0, success: true, endNetWorthReal: 900, firstShortfallYear: null };
+    expect([ok, late, early].sort(compareTrialOutcomes).map((t) => t.trial)).toEqual([1, 2, 0]);
+    // The success definition's failure year wins over the first shortfall year when both are given.
+    const a = { ...early, failureYear: 2090 };
+    expect(compareTrialOutcomes(late, a)).toBeLessThan(0);
   });
 
   it("representative trials can be re-run in full and reproduce their summary", () => {

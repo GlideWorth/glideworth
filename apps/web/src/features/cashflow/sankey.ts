@@ -196,3 +196,22 @@ export function buildSankey(
     totals,
   };
 }
+
+/**
+ * The line under the Savings rate tile. It starts from the Saved tile (the diagram's "Saved") and
+ * takes off what was withdrawn and any one-off money, so the two tiles use one meaning of "saved".
+ */
+export function savingsRateSub(
+  totals: Pick<SankeyGraph["totals"], "saved" | "withdrawn">,
+  parts: { saved: number; afterTax: number; oneOff: number },
+  money: (v: number) => string,
+): string {
+  const less = [
+    totals.withdrawn > 0.5 ? `${money(totals.withdrawn)} withdrawn` : null,
+    parts.oneOff > 0.5 ? `${money(parts.oneOff)} one-off money` : null,
+  ].filter((x): x is string => x !== null);
+  const kept = `${money(parts.saved)} kept of ${money(parts.afterTax)} after-tax income`;
+  return less.length === 0 && Math.abs(totals.saved - parts.saved) < 1
+    ? `${money(totals.saved)} saved of ${money(parts.afterTax)} after-tax income`
+    : `${money(totals.saved)} saved, less ${less.join(" and ")}: ${kept}`;
+}

@@ -4,6 +4,7 @@
  * options, withholding, estate, tax strategy) and Chance-of-Success (Monte Carlo) settings.
  */
 
+import { ReopenAssumptionsCard } from "../../dashboard/assumptions-card";
 import {
   Assumptions,
   type BracketTable,
@@ -95,7 +96,7 @@ export function AssumptionsSection() {
     [
       "stockReturn",
       "Stock growth",
-      "Price growth of equities, before dividends. Real-terms long-run ≈ 4–5%, so ~7% nominal.",
+      "Price growth of equities, before dividends. New plans assume about 5% a year above inflation in total, dividends included (e.g. 6.5% growth + 1.5% dividends with 3% inflation).",
       "us-stocks",
     ],
     [
@@ -116,6 +117,10 @@ export function AssumptionsSection() {
   ];
   return (
     <>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-2/60 px-4 py-2.5 text-[12.5px] text-ink-2">
+        <span>Not sure what guided setup chose for you? See it in plain words.</span>
+        <ReopenAssumptionsCard />
+      </div>
       <Card>
         <CardHeader
           eyebrow="Markets & prices"

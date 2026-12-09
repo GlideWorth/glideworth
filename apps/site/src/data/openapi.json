@@ -9548,7 +9548,7 @@
      },
      "stockReturn": {
       "kind": "fixed",
-      "rate": 0.07
+      "rate": 0.065
      },
      "dividendYield": {
       "kind": "fixed",
@@ -10370,7 +10370,7 @@
       },
       "default": {
        "stocks": {
-        "mean": 0.07,
+        "mean": 0.065,
         "stdDev": 0.17
        },
        "bonds": {
@@ -10607,7 +10607,7 @@
      },
      "distributions": {
       "stocks": {
-       "mean": 0.07,
+       "mean": 0.065,
        "stdDev": 0.17
       },
       "bonds": {
@@ -10713,7 +10713,7 @@
      }
     },
     "default": {
-     "mean": 0.07,
+     "mean": 0.065,
      "stdDev": 0.17
     },
     "required": [
@@ -19063,7 +19063,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -19713,7 +19713,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -20149,7 +20149,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -20578,7 +20578,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -21011,7 +21011,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -21448,7 +21448,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -22092,7 +22092,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -23469,7 +23469,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -23937,7 +23937,7 @@
         },
         "default": {
          "stocks": {
-          "mean": 0.07,
+          "mean": 0.065,
           "stdDev": 0.17
          },
          "bonds": {
@@ -25158,6 +25158,18 @@
      "resourceId",
      "status"
     ]
+   },
+   "UserPreferences": {
+    "type": "object",
+    "properties": {
+     "assumptionsCard": {
+      "type": "string",
+      "enum": [
+       "show",
+       "dismissed"
+      ]
+     }
+    }
    },
    "OAuthGrant": {
     "type": "object",
@@ -59610,6 +59622,247 @@
           "userName",
           "role"
          ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid request (VALIDATION)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid API key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "API key lacks the required scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict (duplicate id, version mismatch, in use)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Scenario is inconsistent (dangling reference, circular milestone...) or Idempotency-Key reused",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limited",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "501": {
+      "description": "The plan uses a feature that is not implemented yet (details.feature, details.workstream)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/me/preferences": {
+   "get": {
+    "operationId": "getMyPreferences",
+    "tags": [
+     "Settings"
+    ],
+    "summary": "Your own display preferences (not shared with other people in the household)",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "Scope: `read`.",
+    "x-required-scope": "read",
+    "x-allow-when-read-only": true,
+    "responses": {
+     "200": {
+      "description": "Preferences",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserPreferences"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid request (VALIDATION)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid API key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "API key lacks the required scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Conflict (duplicate id, version mismatch, in use)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Scenario is inconsistent (dangling reference, circular milestone...) or Idempotency-Key reused",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limited",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "501": {
+      "description": "The plan uses a feature that is not implemented yet (details.feature, details.workstream)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "patchMyPreferences",
+    "tags": [
+     "Settings"
+    ],
+    "summary": "Merge-patch your own display preferences",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "description": "Scope: `read`.",
+    "x-required-scope": "read",
+    "x-allow-when-read-only": true,
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 255,
+       "description": "Makes this write safe to retry: the first successful response is replayed for 24h."
+      },
+      "required": false,
+      "description": "Makes this write safe to retry: the first successful response is replayed for 24h.",
+      "name": "idempotency-key",
+      "in": "header"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": {},
+        "description": "RFC 7386 JSON Merge Patch: send only the fields to change; null removes a field."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Preferences",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserPreferences"
         }
        }
       }

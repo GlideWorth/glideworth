@@ -197,6 +197,12 @@ export interface PeriodState {
   poolInflow: number;
   /** Mandatory outflows from the pool (expenses, scheduled debt/loan payments...). */
   poolRequired: number;
+  /**
+   * Employee contributions to defined-benefit pension schemes this period. They are paid from the
+   * pool into the scheme, not into an account, so they are not in any account's contributions; the
+   * savings rate counts them as saving.
+   */
+  schemeContributions: number;
   taxIncome: TaxIncomeItem[];
   taxWithdrawals: TaxWithdrawalItem[];
   taxDeductions: TaxDeductionItem[];

@@ -2,7 +2,7 @@
  * United Kingdom: income tax (England/Wales/NI rates and Scottish rates), personal allowance
  * taper, savings starting rate + personal savings allowance, dividend allowance and rates,
  * separate property income rates (from 2027/28), capital gains tax, National Insurance (Class 1
- * employee, Class 4; none above State Pension age), pension relief (net pay / relief at source /
+ * employee until State Pension age, Class 4 until the tax year after it), pension relief (net pay / relief at source /
  * salary sacrifice), annual allowance with taper and MPAA (charge on the excess), lump sum
  * allowance on tax-free pension cash, marriage allowance, the Pension Tax Allowance (2027/28 to
  * 2029/30, announced), High Income Child Benefit Charge and student/postgraduate loan repayments.
@@ -407,19 +407,38 @@ function computePerson(
     pta = clamp0(max - clamp0(netIncome - threshold) * PTA.withdrawalPerPound);
   }
 
-  // ---- National Insurance (none at or above State Pension age)
+  // ---- National Insurance and State Pension age (sources read 2026-12-08)
+  // Class 1 (employee): no primary contributions on earnings paid after reaching State Pension
+  // age (Social Security Contributions and Benefits Act 1992 s.6(3),
+  // https://www.legislation.gov.uk/ukpga/1992/4/section/6). Earnings are taken as spread evenly
+  // over the period, so only the months before the State Pension age month pay, with the
+  // thresholds for those months.
+  // Class 4 (self-employed): due for any tax year that begins before State Pension age, so it runs
+  // to the 6 April after it (Social Security (Contributions) Regulations 2001 reg 91(a),
+  // https://www.legislation.gov.uk/uksi/2001/1004/regulation/91; gov.uk/national-insurance/
+  // what-national-insurance-is, "When you stop paying"). Period year Y is tax year Y/Y+1, which
+  // begins in April of Y; a State Pension age reached in that April falls inside it.
+  const monthsBeforeSpa = Math.min(input.months, Math.max(0, Math.round((spa - person.age) * 12)));
+  const class1Share = input.months > 0 ? monthsBeforeSpa / input.months : 0;
+  const class4Due =
+    person.birthMonth === undefined
+      ? person.age < spa
+      : birthYearOf(person, input.year) * 12 + (person.birthMonth - 1) + Math.round(spa * 12) >=
+        input.year * 12 + 3;
   let ni1 = 0;
   let ni4 = 0;
-  if (person.age < spa) {
-    const N = d.ni;
-    const nf = F.it * scale;
+  const N = d.ni;
+  const nf = F.it * scale;
+  if (class1Share > 0) {
     const cap = N.salarySacrificeNicCap;
     const nicFreeSacrifice = cap === undefined ? salSac : Math.min(salSac, cap * scale);
-    const earnings = clamp0(b.wage - nicFreeSacrifice);
+    const earnings = clamp0(b.wage - nicFreeSacrifice) * class1Share;
+    const t = nf * class1Share;
     ni1 =
-      N.class1Main *
-        clamp0(Math.min(earnings, N.upperEarningsLimit * nf) - N.primaryThreshold * nf) +
-      N.class1Upper * clamp0(earnings - N.upperEarningsLimit * nf);
+      N.class1Main * clamp0(Math.min(earnings, N.upperEarningsLimit * t) - N.primaryThreshold * t) +
+      N.class1Upper * clamp0(earnings - N.upperEarningsLimit * t);
+  }
+  if (class4Due) {
     const profits = b.selfEmployment;
     ni4 =
       N.class4Main *

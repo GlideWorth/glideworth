@@ -38,6 +38,7 @@ import { type OAuthOptions, OAuthService } from "./services/oauth.js";
 import { PlanPartsService } from "./services/plan-parts.js";
 import { PlansService } from "./services/plans.js";
 import { ScenariosService } from "./services/scenarios.js";
+import { PreferencesService } from "./services/preferences.js";
 import { SettingsService } from "./services/settings.js";
 import { type SharesOptions, SharesService } from "./services/shares.js";
 import { SimulationService } from "./services/simulation.js";
@@ -78,6 +79,7 @@ export class Services {
   readonly plans: PlansService;
   readonly parts: PlanPartsService;
   readonly settings: SettingsService;
+  readonly preferences: PreferencesService;
   readonly sim: SimulationService;
   readonly jobs: JobsService;
   readonly changeSets: ChangeSetsService;
@@ -108,6 +110,7 @@ export class Services {
     this.households = new HouseholdsService(this.ctx);
     this.plans = new PlansService(this.ctx);
     this.settings = new SettingsService(this.ctx);
+    this.preferences = new PreferencesService(this.ctx);
     this.households.plans = this.plans;
     this.households.settings = this.settings;
     this.plans.households = this.households;

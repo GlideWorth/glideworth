@@ -23,6 +23,7 @@ import { useMode } from "../../lib/auth";
 import { cn } from "../../lib/cn";
 import { COUNTRY_OPTIONS, countryDefaultsFor } from "../../lib/countries";
 import { currencySymbol, formatMoney } from "../../lib/format";
+import { useUpdatePreferences } from "../../lib/preferences";
 import { useWorkspace } from "../../lib/workspace";
 import { usePrefs } from "../../stores/prefs";
 import { clearHandoff, applyHandoff, readHandoff } from "../cloud/handoff";
@@ -87,6 +88,7 @@ export function SetupPage() {
   const [touched, setTouched] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
+  const updatePreferences = useUpdatePreferences();
   const navigate = useNavigate();
   const posthog = usePostHog();
   const { data: ws } = useWorkspace();
@@ -150,6 +152,8 @@ export function SetupPage() {
       );
       const out = await persistWorkspace(qc, doc);
       clearHandoff();
+      // The dashboard then lists what setup assumed without asking ("Assumptions we made for you").
+      updatePreferences.mutate({ assumptionsCard: "show" });
       posthog?.capture("onboarding_plan_created");
       prefs.set({ tour: "welcome" });
       toast({

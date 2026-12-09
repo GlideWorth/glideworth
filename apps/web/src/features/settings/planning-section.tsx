@@ -1,4 +1,5 @@
 import { RotateCcw } from "lucide-react";
+import { ReopenAssumptionsCard } from "../dashboard/assumptions-card";
 import { Button } from "../../components/ui/button";
 import { NumberInput, PercentInput } from "../../components/ui/number-input";
 import { Segmented } from "../../components/ui/segmented";
@@ -34,6 +35,14 @@ export function PlanningSection() {
         Existing plans keep their own settings.
       </SectionIntro>
       <SettingsGroup
+        title="Assumptions we made for you"
+        description="After guided setup, the dashboard lists what the app filled in without asking (plan length, State Pension, retirement age, returns, inflation, shares). Bring that list back here."
+      >
+        <div className="px-5 py-4">
+          <ReopenAssumptionsCard />
+        </div>
+      </SettingsGroup>
+      <SettingsGroup
         title="New plans"
         description="Used by guided setup and as a reference when you create plans."
         actions={
@@ -61,7 +70,7 @@ export function PlanningSection() {
         <SettingRow
           label="Stock returns"
           where="device"
-          hint="Nominal price growth per year, before dividends."
+          hint="Nominal price growth per year, before dividends. The default, with dividends, is about 5% a year above inflation."
         >
           <PercentInput
             className="w-[130px]"
@@ -70,7 +79,11 @@ export function PlanningSection() {
             onValueChange={(v) => setPd({ stockReturn: v ?? pd.stockReturn })}
           />
         </SettingRow>
-        <SettingRow label="Bond returns" where="device">
+        <SettingRow
+          label="Bond returns"
+          where="device"
+          hint="Nominal price return per year, before bond interest (the plan adds its bond yield)."
+        >
           <PercentInput
             className="w-[130px]"
             aria-label="Bond returns"

@@ -210,20 +210,29 @@ export function projectionPoints(
   });
 }
 
-/** Deflator to today's money (plan reference month) at any date, using the plan's inflation path. */
+/**
+ * Deflator to today's money at any date, using the plan's inflation path. "Today" is the plan's
+ * reference month (the month its balances are as of), so any date in that month is today's money
+ * as it stands: a snapshot recorded this month shows the same total as Current finances.
+ * Earlier dates are inflated at the plan's first-year rate; later ones follow the projection's
+ * price index from the end of the reference month.
+ */
 export function deflatorFor(result: ProjectionResult | undefined): (date: string) => number {
   if (!result?.periods.length) return () => 1;
   const pts = projectionPoints(result);
   const ref = result.meta.referenceMonth;
   const [ry, rm] = ref.split("-").map(Number);
   const refT = Date.UTC(ry!, rm! - 1, 1);
+  const refEnd = new Date(Date.UTC(ry!, rm!, 0)).toISOString().slice(0, 10);
+  const refEndT = Date.parse(`${refEnd}T00:00:00Z`);
   const infl = result.periods[0]!.market.inflation;
   return (date: string) => {
     const t = Date.parse(`${date}T00:00:00Z`);
-    if (t <= refT) return (1 + infl) ** ((t - refT) / (365.25 * 864e5));
+    if (t < refT) return (1 + infl) ** ((t - refT) / (365.25 * 864e5));
+    if (t <= refEndT) return 1;
     const next = pts.findIndex((p) => Date.parse(`${p.date}T00:00:00Z`) >= t);
     if (next < 0) return pts.at(-1)!.priceIndex;
-    const prev = next === 0 ? { date: ref.concat("-01"), priceIndex: 1 } : pts[next - 1]!;
+    const prev = next === 0 ? { date: refEnd, priceIndex: 1 } : pts[next - 1]!;
     const t0 = Date.parse(`${prev.date}T00:00:00Z`);
     const t1 = Date.parse(`${pts[next]!.date}T00:00:00Z`);
     const w = t1 > t0 ? (t - t0) / (t1 - t0) : 1;

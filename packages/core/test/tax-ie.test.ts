@@ -185,12 +185,21 @@ describe("Ireland 2027 (Budget 2027, announced)", () => {
     expect(total(o)).toBeCloseTo(6_450 + 1_016.82 + 2_193.75, 6);
   });
 
-  it("2028 onward: PRSI at 4.5%, the rate from 1 October 2027", () => {
-    const o = ieJurisdiction.computeYear(
-      taxInput({ country: "IE", year: 2028, ...wage(50_000) }),
-      [],
+  // Social Welfare (Miscellaneous Provisions) Act 2024, s. 3(4)-(5) and Table, amendment 1: 4.5% from
+  // 1 October 2027 and 4.7% from 1 October 2028 (irishstatutebook.ie, read 2026-12-08).
+  const prsiIn = (year: number) =>
+    sumLabel(
+      ieJurisdiction.computeYear(taxInput({ country: "IE", year, ...wage(50_000) }), []),
+      /PRSI/,
     );
-    expect(sumLabel(o, /PRSI/)).toBeCloseTo(2_250, 6);
+
+  it("2028: PRSI (4.5% x 9 + 4.7% x 3) / 12 = 4.55%, the Act's rise from 1 October 2028", () => {
+    expect(prsiIn(2028)).toBeCloseTo(2_275, 6);
+  });
+
+  it("2029 onward: PRSI at 4.7%, the last rate the Act sets", () => {
+    expect(prsiIn(2029)).toBeCloseTo(2_350, 6);
+    expect(prsiIn(2040)).toBeCloseTo(2_350, 6);
   });
 
   it("married, €80,000 + €40,000: band 55,500 + 37,500 (the second-earner maximum) = 93,000; credits 8,500", () => {

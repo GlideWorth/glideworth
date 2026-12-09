@@ -135,15 +135,11 @@ export const AE_SAVINGS_SCHEME = {
   sources: [
     {
       url: "https://u.ae/en/information-and-services/jobs/Sector-of-employment/employment-in-the-private-sector/end-of-service-benefits-for-employees-in-the-private-sector",
-      note: "UAE government portal (updated 15 October 2026), Cabinet Resolution No. 96 of 2023: employer 5.83% of monthly basic salary under five years of service, 8.33% after; voluntary employee contributions up to 25% of total wage. Checked 2026-11-19",
+      note: "UAE government portal (updated 15 October 2026), Cabinet Resolution No. 96 of 2023: employer 5.83% of monthly basic salary under five years of service, 8.33% after; voluntary employee contributions up to 25% of total wage. Checked 2026-11-19, re-read 2026-12-08",
     },
     {
-      url: "https://www.mohre.gov.ae/en/media-centre/news/1/11/2023/voluntary-alternative-end-of-service-benefits-scheme-goes-into-effect-by-cabinet-resolution-aiming-to-boost-ease-of-doing-business-generate-investment-returns-for-employees.aspx",
-      note: "MOHRE: Cabinet Resolution No. 96 of 2023 in force; employer contribution 5.83% of basic salary under five years of service, 8.33% from five years",
-    },
-    {
-      url: "https://www.mohre.gov.ae/en/faq.aspx",
-      note: "MOHRE FAQ: voluntary employee top-ups up to 25% of the wage, not part of the end-of-service benefit",
+      url: "https://web.archive.org/web/20250516065309/https://www.mohre.gov.ae/en/faq.aspx",
+      note: "Internet Archive copy (16 May 2025) of the MOHRE FAQ, used as a last resort: the live page and MOHRE's news item on the scheme now return MOHRE's 'Page Not Found' page, and the Cabinet Resolution PDF linked from the UAE government portal returns 404. The FAQ says voluntary contributions are not part of the end-of-service benefit and that the employer-funded amounts and returns are paid within fourteen days of the end of employment. Read 2026-12-08",
     },
   ] as AeSource[],
 } as const;

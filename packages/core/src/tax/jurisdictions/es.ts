@@ -46,6 +46,13 @@ export function esRegion(code: string | undefined): EsRegion {
   throw new ScenarioError(`unknown Spanish autonomous community '${code}'`, { region: code });
 }
 
+/** The region's general scale for a tax year: the last `generalFrom` entry in force, else `general`. */
+export function esRegionalScale(region: EsRegion, year: number): [number, number][] {
+  let scale = region.general;
+  for (const s of region.generalFrom ?? []) if (year >= s.fromYear) scale = s.general;
+  return scale;
+}
+
 /**
  * Art. 20 LIRPF reduction. `net` is net work income after the art. 19.2 a)-e) expenses (social
  * security) but before the 2,000 other expenses (art. 20, last paragraph); 0 when other income exceeds
@@ -173,7 +180,7 @@ function compute(input: TaxYearInput, explain: boolean, code?: string): CountryR
     const stateFill: BracketFill["bands"] | undefined = explain ? [] : undefined;
     const regFill: BracketFill["bands"] | undefined = explain ? [] : undefined;
     const st = withMinimum(d.stateGeneral, fs, blg, minimum, stateFill);
-    const rg = withMinimum(region.general, fs, blg, minimum, regFill);
+    const rg = withMinimum(esRegionalScale(region, input.year), fs, blg, minimum, regFill);
     const sav = 2 * withMinimum(d.savingsHalf, fs, bla, minSavings).tax;
     const credits = Math.min(ded.credits, st.tax + rg.tax + sav);
     if (stateFill)

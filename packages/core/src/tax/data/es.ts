@@ -6,12 +6,16 @@
  * - State IRPF scales, minimums, work-income reduction and pension-plan limits: Ley 35/2006 (LIRPF),
  *   consolidated text in the BOE (last updated 18/11/2026), arts. 19, 20, 52, 57, 58, 63, 66, 76. These
  *   articles have no end date, so the same figures apply to 2025 and 2026.
- * - Regional IRPF scales: AEAT Manual práctico de Renta 2025 (the latest the AEAT has published).
- *   They are used for 2026 too; 2026 regional scales are NOT confirmed.
+ * - Regional IRPF scales: AEAT Manual práctico de Renta 2025 (the latest the AEAT has published), and
+ *   for 2026 the regional laws in the BOE consolidated texts (read 2026-12-08): Madrid (DL 1/2010
+ *   art. 1, version from 22/12/2023), Cataluña (DL 1/2024 art. 611-1, from 27/03/2025), Andalucía
+ *   (Ley 5/2021 art. 23, from 22/09/2022) and Galicia (DL 1/2011 art. 4, from 01/01/2023) are
+ *   unchanged; Valencia has new scales for 2026 and 2027 (Ley 5/2026, art. 18 and disp. trans. 3.ª).
+ *   None of the five regions' wealth-tax scale, mínimo exento or bonificación changed for 2026.
  * - Seguridad Social 2026: seg-social.es, Régimen General bases and rates for 2026.
  * - Wealth tax (Impuesto sobre el Patrimonio) and the solidarity tax on large fortunes (ITSGF):
- *   AEAT Manual práctico de Patrimonio 2025 and Ley 38/2022 art. 3 (BOE). 2026 regional wealth-tax
- *   rules are NOT confirmed (the 2025 rules are used).
+ *   AEAT Manual práctico de Patrimonio 2025 and Ley 38/2022 art. 3 (BOE); the regional rules are
+ *   unchanged for 2026 in the BOE consolidated texts (read 2026-12-08).
  * Regional scales are a data-table hook: add a row to ES_REGIONAL_SCALES to support a region.
  */
 
@@ -19,6 +23,11 @@ export interface EsRegion {
   code: string;
   name: string;
   general: [number, number][];
+  /**
+   * Later scales set by law: each applies from `fromYear` until the next one (Valencia 2026, 2027).
+   * `general` is the scale for earlier years.
+   */
+  generalFrom?: readonly { fromYear: number; general: [number, number][]; source: string }[];
   /** Optional regional wealth-tax scale (state scale otherwise). */
   wealthScale?: [number, number][];
   /** Optional regional wealth-tax mínimo exento (state 700,000 otherwise). */
@@ -173,6 +182,45 @@ export const ES_REGIONAL_SCALES: Record<string, EsRegion> = {
       [5_347_998.03, 0.0262],
       [10_695_996.06, 0.035],
     ],
+    // Ley 5/2026 de la Generalitat, de 31 de julio (BOE-A-2026-19331): art. 18 sets a new art. 2 of
+    // Ley 13/1997 for hechos imponibles from 1 January 2026, and disp. trans. 3.ª another from
+    // 1 January 2027 (same brackets, lower rates). BOE consolidated Ley 13/1997 art. 2, read 2026-12-08.
+    generalFrom: [
+      {
+        fromYear: 2026,
+        general: [
+          [0, 0.088],
+          [12_000, 0.117],
+          [22_000, 0.146],
+          [32_000, 0.17],
+          [42_000, 0.194],
+          [52_000, 0.219],
+          [62_000, 0.244],
+          [72_000, 0.261],
+          [100_000, 0.2735],
+          [150_000, 0.2835],
+          [200_000, 0.2935],
+        ],
+        source: "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-19331",
+      },
+      {
+        fromYear: 2027,
+        general: [
+          [0, 0.087],
+          [12_000, 0.116],
+          [22_000, 0.145],
+          [32_000, 0.169],
+          [42_000, 0.193],
+          [52_000, 0.218],
+          [62_000, 0.243],
+          [72_000, 0.26],
+          [100_000, 0.2725],
+          [150_000, 0.2825],
+          [200_000, 0.2925],
+        ],
+        source: "https://www.boe.es/buscar/act.php?id=BOE-A-1998-8202",
+      },
+    ],
     // Wealth tax: own scale (art. 9 Ley 13/1997) and a 1,000,000 mínimo exento.
     wealthExempt: 1_000_000,
     source: `${AEAT}/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico/comunitat-valenciana.html`,
@@ -295,8 +343,16 @@ const Y2025: EsYear = {
       .filter((r) => r.code !== "DEFAULT")
       .map((r) => ({
         url: r.source,
-        note: `${r.name} general scale 2025 (used for 2026; 2026 scale not confirmed)`,
+        note: `${r.name} general scale 2025 (AEAT Manual práctico de Renta 2025)`,
       })),
+    {
+      url: "https://www.boe.es/datosabiertos/api/legislacion-consolidada",
+      note: "BOE consolidated regional laws, read 2026-12-08: the general scale in force for 2026 is the 2025 one in Madrid (BOCM-m-2010-90068, DL 1/2010 art. 1, version from 22/12/2023), Cataluña (BOE-A-2024-6951, DL 1/2024 art. 611-1, from 27/03/2025), Andalucía (BOE-A-2021-17915, Ley 5/2021 art. 23, from 22/09/2022) and Galicia (BOE-A-2011-18161, DL 1/2011 art. 4, from 01/01/2023); none of their wealth-tax scales, mínimos exentos or bonificaciones changed for 2026",
+    },
+    {
+      url: "https://www.boe.es/buscar/doc.php?id=BOE-A-2026-19331",
+      note: "Comunitat Valenciana, Ley 5/2026, de 31 de julio, de medidas fiscales: art. 18 replaces art. 2 of Ley 13/1997 for hechos imponibles from 1 January 2026 (8.8% to 29.35%), and disp. trans. 3.ª from 1 January 2027 (8.7% to 29.25%), same brackets 12,000 to 200,000. Read 2026-12-08",
+    },
     {
       url: "https://www.boe.es/buscar/act.php?id=BOE-A-2011-18161#a4",
       note: "Galicia: art. 4 Texto Refundido (Decreto Legislativo 1/2011), regional general scale in force from 01/01/2023, same as the AEAT 2025 table. Checked 2026-11-22",
@@ -341,7 +397,7 @@ const Y2025: EsYear = {
 export const ES_YEARS: readonly EsYear[] = [Y2025];
 
 export const ES_SIMPLIFICATIONS: readonly string[] = [
-  "IRPF: the state scales, minimums and work-income rules are the law in force for 2025 and 2026 (BOE, checked 2026-11-19); the regional scales are the 2025 tables (AEAT), used for 2026 too because the 2026 regional scales could not be confirmed. Later years carry these forward with the plan's threshold policy, although Spain does not index its scales by law. Social security uses 2026 rates.",
+  "IRPF: the state scales, minimums and work-income rules are the law in force for 2025 and 2026 (BOE, checked 2026-11-19); the regional scales are the 2025 tables (AEAT), which the regional laws in the BOE keep for 2026 except Valencia, whose 2026 and 2027 scales are applied (Ley 5/2026; checked 2026-12-08). Later years carry these forward with the plan's threshold policy, although Spain does not index its scales by law. Social security uses 2026 rates.",
   "Region: only Madrid, Cataluña, Andalucía, Comunitat Valenciana and Galicia have their own scales. Every other region (and a plan with no region) is assumed to have a regional scale equal to the state scale, which is not any region's real scale. Navarra and the País Vasco (foral regimes) are not modelled.",
   "Individual returns only (the joint-return option and its 3,400 EUR reduction are not modelled). Regional personal and family minimums and all regional deductions are not modelled (state minimums are used for both halves).",
   "Descendant minimums are split evenly between two parents and count dependents under 25 (their own income limit of 8,000 EUR is not checked); ascendant and disability minimums, and the maternity deduction, are not modelled.",

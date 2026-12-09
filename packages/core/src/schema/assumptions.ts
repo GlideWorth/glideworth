@@ -92,12 +92,32 @@ export function fxRateIssues(
   return out;
 }
 
+/**
+ * The total return on shares (price growth plus dividends) a new plan assumes above inflation: about
+ * 5% a year, the long-run level the plan audit treats as normal (`RETURNS_HIGH` in insights/audit.ts).
+ */
+export const DEFAULT_REAL_STOCK_RETURN = 0.05;
+/** Dividend yield a new plan assumes (part of `DEFAULT_REAL_STOCK_RETURN`, not on top of it). */
+export const DEFAULT_DIVIDEND_YIELD = 0.015;
+
+/**
+ * Default equity price growth for a plan assuming `inflation`: the nominal price growth that, with
+ * `DEFAULT_DIVIDEND_YIELD`, gives `DEFAULT_REAL_STOCK_RETURN` above inflation (inflation + 5% - 1.5%,
+ * the same arithmetic the audit uses). Rounded to a tenth of a percent.
+ */
+export function defaultStockReturn(inflation: number): number {
+  return Math.round((inflation + DEFAULT_REAL_STOCK_RETURN - DEFAULT_DIVIDEND_YIELD) * 1000) / 1000;
+}
+
 export const Assumptions = z
   .object({
     inflation: RateSpec.default({ kind: "fixed", rate: 0.03 }),
-    /** Equity price growth (excluding dividends). */
-    stockReturn: RateSpec.default({ kind: "fixed", rate: 0.07 }),
-    dividendYield: RateSpec.default({ kind: "fixed", rate: 0.015 }),
+    /**
+     * Equity price growth (excluding dividends). The default, 6.5% with 1.5% dividends against 3%
+     * inflation, is a total return of 5% a year above inflation (`DEFAULT_REAL_STOCK_RETURN`).
+     */
+    stockReturn: RateSpec.default({ kind: "fixed", rate: 0.065 }),
+    dividendYield: RateSpec.default({ kind: "fixed", rate: DEFAULT_DIVIDEND_YIELD }),
     bondReturn: RateSpec.default({ kind: "fixed", rate: 0.02 }),
     bondYield: RateSpec.default({ kind: "fixed", rate: 0.03 }),
     cashReturn: RateSpec.default({ kind: "fixed", rate: 0.01 }),

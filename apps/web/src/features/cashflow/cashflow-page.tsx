@@ -32,7 +32,7 @@ import {
 } from "../results/model";
 import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
-import { buildSankey, type SankeyGrouping } from "./sankey";
+import { buildSankey, savingsRateSub, type SankeyGrouping } from "./sankey";
 
 function SankeyChart({
   result,
@@ -217,7 +217,8 @@ export function CashFlowView() {
         : [],
     [result, basis],
   );
-  // Savings rate parts (engine definition): saved out of after-tax income, one-off money excluded.
+  // Savings rate parts (engine definition): the Saved tile less withdrawals and one-off money, out
+  // of after-tax income.
   const savingParts = useMemo(() => {
     if (!result) return null;
     let saved = 0;
@@ -374,7 +375,7 @@ export function CashFlowView() {
               <Stat
                 label="Saved"
                 value={f.money(graph.totals.saved, true)}
-                sub="Paid into accounts, before withdrawals"
+                sub="Paid into savings and pensions"
               />
               <Stat
                 label="Savings rate"
@@ -387,8 +388,8 @@ export function CashFlowView() {
                 }
                 sub={
                   savingParts
-                    ? `Net of withdrawals: ${f.money(savingParts.saved, true)} of ${f.money(savingParts.afterTax, true)} after-tax income`
-                    : "Saved ÷ after-tax income"
+                    ? savingsRateSub(graph.totals, savingParts, (v) => f.money(v, true))
+                    : "Saved, less withdrawals, ÷ after-tax income"
                 }
               />
             </div>

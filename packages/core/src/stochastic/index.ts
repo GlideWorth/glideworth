@@ -32,5 +32,11 @@ export {
   sampleMarketPath,
   trialCountFor,
 } from "./samplers.js";
-export { mergeMonteCarloShards, type SummarizeOptions, summarizeMonteCarlo } from "./summary.js";
+export {
+  compareTrialOutcomes,
+  mergeMonteCarloShards,
+  type SummarizeOptions,
+  summarizeMonteCarlo,
+  type TrialOutcome,
+} from "./summary.js";
 export * from "./types.js";

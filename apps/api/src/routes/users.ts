@@ -1,9 +1,19 @@
 /** Collaboration: users and roles, invites, passphrase resets, audit log, "me", own API keys, OAuth grants. */
+import { UserPreferences } from "@glideworth/core";
 import { z } from "@hono/zod-openapi";
 import { ROLES, SCOPES } from "../auth.js";
 import { ApiError } from "../errors.js";
 import { PageQuery, pageOf, paginate } from "../util.js";
-import { actorOf, Deleted, IdParam, json, pathId, type RouteCtx, route } from "./helpers.js";
+import {
+  actorOf,
+  Deleted,
+  IdParam,
+  json,
+  MergePatchBody,
+  pathId,
+  type RouteCtx,
+  route,
+} from "./helpers.js";
 
 const Role = z.enum(ROLES as [string, ...string[]]);
 const UserInfo = z
@@ -325,6 +335,46 @@ export function userRoutes({ app, svc, mode }: RouteCtx) {
       },
     }),
     (c) => c.json(c.get("principal") as never, 200),
+  );
+
+  // ----------------------------------------------------------------------------- my preferences
+  // Any signed-in person (a viewer too) keeps their own: they change what the app shows, never plan data.
+  app.openapi(
+    route(
+      "read",
+      {
+        method: "get",
+        path: "/api/v1/me/preferences",
+        operationId: "getMyPreferences",
+        tags: ["Settings"],
+        summary: "Your own display preferences (not shared with other people in the household)",
+        responses: { 200: json(UserPreferences, "Preferences") },
+      },
+      { allowWhenReadOnly: true },
+    ),
+    (c) => c.json(svc(c).preferences.get(c.get("principal").userId) as never, 200),
+  );
+  app.openapi(
+    route(
+      "read",
+      {
+        method: "patch",
+        path: "/api/v1/me/preferences",
+        operationId: "patchMyPreferences",
+        tags: ["Settings"],
+        summary: "Merge-patch your own display preferences",
+        request: {
+          body: { content: { "application/json": { schema: MergePatchBody } }, required: true },
+        },
+        responses: { 200: json(UserPreferences, "Preferences") },
+      },
+      { allowWhenReadOnly: true },
+    ),
+    (c) =>
+      c.json(
+        svc(c).preferences.patch(c.get("principal").userId, c.req.valid("json")) as never,
+        200,
+      ),
   );
 
   /** Keys of the signed-in person: a viewer may mint a read-only key for their own tools. */

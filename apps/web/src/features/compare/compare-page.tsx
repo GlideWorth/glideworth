@@ -25,7 +25,7 @@ import { Card, CardBody, CardHeader } from "../../components/ui/card";
 import { Select } from "../../components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
 import { cn } from "../../lib/cn";
-import { formatSigned } from "../../lib/format";
+import { formatPoints, formatSigned } from "../../lib/format";
 import { conv } from "../../lib/money";
 import { useResolvedTheme } from "../../lib/theme";
 import { useFormat } from "../../lib/workspace";
@@ -392,7 +392,9 @@ export function CompareView() {
                                 {d > 0 ? "+" : "−"}
                                 {row.kind === "year"
                                   ? `${Math.abs(d)} yr`
-                                  : fmt(row.kind, Math.abs(d))}
+                                  : row.kind === "percent"
+                                    ? formatPoints(Math.abs(d), f.locale)
+                                    : fmt(row.kind, Math.abs(d))}
                               </div>
                             ) : null}
                           </TD>

@@ -578,7 +578,7 @@ export function ProgressView() {
             <Stat
               label="Values in"
               value={basis === "real" ? "Today's" : "Actual"}
-              sub={basis === "real" ? "Deflated with plan inflation" : "As recorded"}
+              sub={basis === "real" ? "This month's prices, by plan inflation" : "As recorded"}
             />
           </div>
           {drifted.length ? (

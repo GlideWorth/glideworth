@@ -295,4 +295,13 @@ describe("Canada: legislated provincial indexation pauses", () => {
     expect(nl(2026)).toBeCloseTo(0.087 * (30_000 - 13_094), 6);
     expect(nl(2027)).toBeCloseTo(0.087 * (30_000 - 15_000), 6);
   });
+
+  it("Newfoundland and Labrador 2027: 15,000 is indexed for 2027 (Income Tax Act, 2000, s. 9(6), Bill 16, SNL 2026 c. 14)", () => {
+    // s. 9(6): 15,000 + 15,000 x the prescribed CPI amount; the plan's price index stands in for it.
+    const nl = (priceIndex: number) =>
+      prov(
+        ca("NL", { year: 2027, priceIndex, income: [{ character: "interest", amount: 30_000 }] }),
+      );
+    expect(nl(1.02)).toBeCloseTo(0.087 * (30_000 - 15_000 * 1.02), 6);
+  });
 });

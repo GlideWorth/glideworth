@@ -13,7 +13,6 @@ import { runGuardrails } from "./guardrails";
 import { runHistoricalBacktest } from "./historical-backtest";
 import { runHowLong } from "./how-long";
 import { runIrmaa } from "./irmaa";
-import { runIsaVsPension } from "./isa-vs-pension";
 import { runMonteCarloTool } from "./monte-carlo";
 import { runRmd } from "./rmd";
 import { runRuleOf55 } from "./rule-of-55";
@@ -51,7 +50,6 @@ const RUNNERS: Record<ToolId, (v: Values, opts: RunOptions) => Promise<ViewModel
   "retirement-spending": runRetirementSpending,
   "historical-backtest": runHistoricalBacktest,
   "uk-drawdown": runUkDrawdown,
-  "isa-vs-pension": runIsaVsPension,
   "social-security": runSocialSecurity,
 };
 

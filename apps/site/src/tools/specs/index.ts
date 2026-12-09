@@ -1394,42 +1394,6 @@ export const ukDrawdownSpec: ToolSpec = {
   ],
 };
 
-export const isaVsPensionSpec: ToolSpec = {
-  id: "isa-vs-pension",
-  path: "/tools/isa-vs-pension-calculator/",
-  mode: "instant",
-  currency: "GBP",
-  fields: [
-    money(
-      "save",
-      "Saved a year from take-home pay",
-      3_000,
-      "The same money into each: the pension adds basic-rate relief on top.",
-    ),
-    money(
-      "salary",
-      "Salary before tax",
-      40_000,
-      "A year, today’s money. Sets your tax band while working.",
-    ),
-    age("age", "Your age now", 35, "Saving starts now.", 18, 75),
-    age("retire", "Retirement age", 67, "Saving stops and drawing starts.", 50, 85),
-    age("planTo", "Income lasts to age", 95, "Each pot is drawn evenly until this age.", 60, 110),
-    statePensionField(),
-    realReturnField(4, "The same steady growth after inflation and charges for both."),
-    regionField(),
-    inflationField(),
-    timingField(),
-  ],
-  validate: (v) => {
-    const e: Record<string, string> = {};
-    if (n(v, "retire") <= n(v, "age")) e.retire = "Retirement age must be after your age now.";
-    else if (n(v, "planTo") <= n(v, "retire"))
-      e.planTo = "The income must last beyond the retirement age.";
-    return e;
-  },
-};
-
 export const socialSecuritySpec: ToolSpec = {
   id: "social-security",
   path: "/tools/social-security-break-even-calculator/",
@@ -1531,6 +1495,5 @@ export const SPECS: Record<ToolId, ToolSpec> = {
   "retirement-spending": retirementSpendingSpec,
   "historical-backtest": historicalBacktestSpec,
   "uk-drawdown": ukDrawdownSpec,
-  "isa-vs-pension": isaVsPensionSpec,
   "social-security": socialSecuritySpec,
 };

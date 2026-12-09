@@ -222,7 +222,6 @@ export const clusters: { subject: string; paths: string[] }[] = [
     subject: "UK pensions and ISAs",
     paths: [
       "/tools/uk-pension-drawdown-calculator/",
-      "/tools/isa-vs-pension-calculator/",
       "/planning/uk/",
       "/tools/how-long-will-my-money-last/",
       "/features/tax-estimates/",

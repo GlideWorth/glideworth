@@ -276,16 +276,6 @@ export const TOOLS: readonly ToolMeta[] = [
     group: "country",
     article: { href: "/planning/uk/", title: "Retirement planning in the United Kingdom" },
   },
-  {
-    id: "isa-vs-pension",
-    path: "/tools/isa-vs-pension-calculator/",
-    name: "ISA vs pension calculator",
-    summary:
-      "The same take-home pay saved into a pension or an ISA, and the income after tax each pays in retirement.",
-    question: "Should I save into an ISA or a pension?",
-    group: "country",
-    article: { href: "/planning/uk/", title: "Retirement planning in the United Kingdom" },
-  },
 ];
 
 export function toolMeta(id: ToolId): ToolMeta {

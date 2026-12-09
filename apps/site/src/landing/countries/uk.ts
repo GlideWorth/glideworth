@@ -170,7 +170,7 @@ export const uk: LandingEntry = {
       items: [
         {
           label: "ISA and Lifetime ISA",
-          href: "/tools/isa-vs-pension-calculator/",
+          href: "/planning/uk/",
           note: `An allowance of ${gbp(now.isa.overall)} a year, with tax-free growth and withdrawals at any age, so it can pay the years before your pension opens. A Lifetime ISA takes up to ${gbp(now.isa.lisa)} of it, with the government bonus and the charge on early withdrawals.`,
         },
         {
@@ -206,7 +206,6 @@ export const uk: LandingEntry = {
         "Quick answers in your browser, with no sign-up. The UK calculators use the same tax tables as the planner; the others work in any currency (choose pounds under the advanced settings).",
       ids: [
         "uk-fire",
-        "isa-vs-pension",
         "uk-drawdown",
         "uk-pension-age",
         "fire",

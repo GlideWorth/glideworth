@@ -6,7 +6,6 @@
 import { pickYear, UK_PENSION_ACCESS, UK_TAX_YEARS, ukStatePensionAge } from "@glideworth/core";
 import { describe, expect, it } from "vitest";
 import { runTool } from "./engine";
-import { maxIncome, potsByFormula, readIsaPension, runComparison } from "./engine/isa-vs-pension";
 import { START_YEAR } from "./engine/model";
 import {
   type DrawdownInputs,
@@ -25,20 +24,16 @@ import {
 } from "./engine/uk-model";
 import { SPECS } from "./specs";
 import { defaults, fromQuery, toQuery } from "./state";
-import type { Values } from "./types";
 
 const Y = pickYear(UK_TAX_YEARS, START_YEAR);
 const drawdown = (over: Partial<DrawdownInputs> = {}): DrawdownInputs => ({
   ...readDrawdown(defaults(SPECS["uk-drawdown"])),
   ...over,
 });
-const isaPension = (over: Values = {}) =>
-  readIsaPension({ ...defaults(SPECS["isa-vs-pension"]), ...over });
 
 describe("UK data comes from core", () => {
   it("the State Pension default is the full new State Pension of the first tax year", () => {
     expect(defaults(SPECS["uk-drawdown"]).sp).toBe(Y.statePension.fullNewWeekly);
-    expect(defaults(SPECS["isa-vs-pension"]).sp).toBe(Y.statePension.fullNewWeekly);
   });
 
   it("State Pension age is core's, for someone born in January", () => {
@@ -140,86 +135,9 @@ describe("UK pension drawdown", () => {
   });
 });
 
-describe("ISA vs pension", () => {
-  it("each pot equals the future-value formula to the penny (relief grossed up)", () => {
-    for (const timing of ["start", "mid", "end"])
-      for (const infl of [0, 2.5]) {
-        const d = isaPension({ timing, infl });
-        const f = potsByFormula(d);
-        expect(Math.abs(maxIncome(d, "isa").potAtRetirement - f.isa)).toBeLessThan(0.01);
-        expect(Math.abs(maxIncome(d, "pension").potAtRetirement - f.pension)).toBeLessThan(0.01);
-      }
-  });
-
-  it("relief at source adds the basic rate on the gross contribution every working year", () => {
-    const d = isaPension();
-    const ras = Y.pensions.reliefAtSourceRate;
-    const r = maxIncome(d, "pension");
-    expect(r.reliefAdded).toBeCloseTo(((d.save * ras) / (1 - ras)) * (d.retire - d.age), 4);
-    expect(maxIncome(d, "isa").reliefAdded).toBe(0);
-  });
-
-  it("higher-rate relief lowers the tax on pay only above the basic-rate band", () => {
-    const top = Y.income.personalAllowance + Y.income.basicRateBand;
-    const basic = runComparison(isaPension({ salary: top - 5_000, infl: 0 }));
-    expect(Math.abs(basic.isa.taxWorking - basic.pension.taxWorking)).toBeLessThan(0.01);
-    const higher = runComparison(isaPension({ salary: top + 20_000, infl: 0 }));
-    const d = higher.inputs;
-    const gross = d.save / (1 - Y.pensions.reliefAtSourceRate);
-    // The band is widened by the gross contribution: that much moves from the higher to the basic rate.
-    expect(higher.isa.taxWorking - higher.pension.taxWorking).toBeCloseTo(
-      gross * (Y.income.rates.higher - Y.income.rates.basic) * (d.retire - d.age),
-      4,
-    );
-  });
-
-  it("the income found is the most each pot pays in full: a pound more falls short", () => {
-    const d = isaPension();
-    for (const w of ["isa", "pension"] as const) {
-      const r = maxIncome(d, w);
-      for (const p of r.run.periods) {
-        const e = p.expenses.filter((x) => x.sourceId === "income");
-        for (const x of e)
-          expect(x.funded).toBeGreaterThanOrEqual(x.requested - 1e-6 * x.requested);
-      }
-      expect(r.income).toBeGreaterThan(0);
-    }
-  });
-
-  it("nothing saved gives the same income from both, the State Pension alone", () => {
-    const r = runComparison(isaPension({ save: 0 }));
-    expect(r.pension.income).toBe(r.isa.income);
-    expect(r.pension.potAtRetirement).toBe(0);
-  });
-
-  it("the worked example's claims hold: the pension pays more at the default inputs", () => {
-    const r = runComparison(isaPension());
-    expect(r.pension.income).toBeGreaterThan(r.isa.income);
-    expect(r.pension.potAtRetirement).toBeGreaterThan(r.isa.potAtRetirement);
-    expect(r.pension.taxRetired).toBeGreaterThan(r.isa.taxRetired);
-  });
-
-  it("explains, instead of a result, when retiring before pension access", async () => {
-    const v = { ...defaults(SPECS["isa-vs-pension"]), age: 30, retire: 50 };
-    const vm = await runTool("isa-vs-pension", v);
-    expect(vm.figures).toEqual([]);
-    expect(vm.headline).toContain("cannot be drawn");
-  });
-
-  it("warns when saving exceeds the ISA allowance or the pay", async () => {
-    const vm = await runTool("isa-vs-pension", {
-      ...defaults(SPECS["isa-vs-pension"]),
-      save: Y.isa.overall + 1_000,
-      salary: Y.isa.overall,
-    });
-    expect(vm.warnings.join(" ")).toContain("ISA allowance");
-    expect(vm.warnings.join(" ")).toContain("does not cover the saving");
-  });
-});
-
 describe("UK tools' URLs", () => {
   it("round-trip every input, the pence of a weekly State Pension included", () => {
-    for (const id of ["uk-drawdown", "isa-vs-pension"] as const) {
+    for (const id of ["uk-drawdown"] as const) {
       const spec = SPECS[id];
       const v = { ...defaults(spec), sp: 203.85, region: "sct" };
       expect(fromQuery(spec, toQuery(spec, v)).values).toEqual(v);

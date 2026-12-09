@@ -27,7 +27,7 @@ The number in parentheses is the length of that rendered string. The H1 is the v
 collection page the H1 is the frontmatter title, without ` · Glideworth`. Where the H1 and the SEO title
 differ, both are the current source, not a target to rewrite in this file.
 
-139 indexable URLs.
+138 indexable URLs.
 
 ## Rules
 
@@ -172,7 +172,6 @@ primary keyword. `—` means the URL has no secondary.
 | /tools/historical-retirement-calculator/              | historical retirement calculator              | retirement backtest calculator                                              | Historical retirement calculator since 1928 · Glideworth (56)     | Historical retirement calculator: your plan in every start year since 1928              |
 | /tools/how-long-will-my-money-last/                   | how long will my money last calculator        | savings longevity calculator                                                | How long will my money last? Calculator · Glideworth (52)         | How long will my money last?                                                            |
 | /tools/irmaa-calculator/                              | irmaa calculator                              | irmaa brackets                                                              | IRMAA calculator: Medicare IRMAA brackets · Glideworth (54)       | IRMAA calculator                                                                        |
-| /tools/isa-vs-pension-calculator/                     | isa vs pension calculator                     | —                                                                           | ISA vs pension calculator: which pays more? · Glideworth (56)     | ISA vs pension calculator                                                               |
 | /tools/monte-carlo-retirement-calculator/             | monte carlo retirement calculator             | retirement success rate calculator                                          | Monte Carlo retirement calculator · Glideworth (46)               | Monte Carlo retirement calculator                                                       |
 | /tools/retirement-spending-calculator/                | retirement spending calculator                | spend down calculator                                                       | Retirement spending and spend-down calculator · Glideworth (58)   | Retirement spending calculator: how much can I spend?                                   |
 | /tools/retirement-tax-calculator/                     | retirement tax calculator                     | —                                                                           | Retirement tax calculator: US federal estimate · Glideworth (59)  | Retirement tax calculator                                                               |

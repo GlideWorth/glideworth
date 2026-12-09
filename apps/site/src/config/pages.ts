@@ -252,13 +252,7 @@ export const pages = {
     ogTitle: "UK pension drawdown calculator",
     ogEyebrow: "Free calculator",
   },
-  "/tools/isa-vs-pension-calculator/": {
-    title: "ISA vs pension calculator: which pays more?",
-    description:
-      "ISA or pension? Save the same take-home pay into each, with pension tax relief, and compare the income after tax each pays in retirement. Free UK calculator.",
-    ogTitle: "ISA vs pension calculator",
-    ogEyebrow: "Free calculator",
-  },
+
   "/tools/engine-check/": {
     title: "Engine check",
     description: "Internal test page: proves the Glideworth engine runs in the browser bundle.",

@@ -145,6 +145,9 @@ export default defineConfig({
     // Docs pages for moving country and bank-file import (both removed) forward to the nearest topic.
     "/docs/planning/moving-country/": "/docs/planning/tax-and-currency/",
     "/docs/importing/bank-files/": "/docs/importing/csv/",
+    // The ISA vs pension calculator was dropped (2026-12: about 10 UK searches a month); the drawdown
+    // calculator covers taking a pension pot.
+    "/tools/isa-vs-pension-calculator/": "/tools/uk-pension-drawdown-calculator/",
   },
   // No telemetry from the dev toolbar either; the scripts also set ASTRO_TELEMETRY_DISABLED.
   devToolbar: { enabled: false },

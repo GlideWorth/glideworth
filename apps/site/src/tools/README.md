@@ -29,7 +29,7 @@ engine/             the only code that imports @glideworth/core
   retirement-tax.ts roth-conversion.ts aca-subsidy.ts   the US tax calculators
   guardrails.ts retirement-spending.ts historical-backtest.ts                         (solver and backtest tools)
   history-runs.ts   every-start-year replays in today's money; solver-deps.ts  solvers with progress and cancel
-  uk-drawdown.ts isa-vs-pension.ts                                                  (country tools)
+  uk-drawdown.ts                                                                    (country tools)
   index.ts          runTool(id, values, { signal, onProgress }) -> ViewModel
 worker/             engine.worker.ts (Web Worker), handle.ts (shared handler), client.ts (page side)
 ui/mount.ts         page controller: plain DOM, no framework
@@ -64,7 +64,7 @@ ui/mount.ts         page controller: plain DOM, no framework
   bracket and threshold, in results and in page copy, is read from core (`US_FEDERAL_YEARS`, `US_FIXED`,
   `US_ACA_YEARS`), whose sources the pages list; the specs' year and bracket options are checked against
   core in `us-tax.test.ts`. Pages list `TAX_SIMPLIFICATIONS['us-federal']`.
-- **UK tools** (`uk-drawdown`, `isa-vs-pension`, `engine/uk-model.ts`). A GB household with
+- **UK tools** (`uk-drawdown`, `engine/uk-model.ts`). A GB household with
   `tax.mode: 'estimate'` (England or Scotland), so tax is the engine's UK estimate. These run with the
   visitor's inflation (default 2%) and a nominal return of (1 + real)(1 + inflation) − 1, because frozen tax
   thresholds only bite in pounds of each year; results are deflated with `toBasis`. Every UK figure (bands,
@@ -105,7 +105,6 @@ ui/mount.ts         page controller: plain DOM, no framework
 | Retirement spending (`retirement-spending`) | `solveMaxSpending` (objective `successRate`, `spendingScale` of one expense, bounds 0–6 × portfolio ÷ years + income, sensitivity re-solves at ±5 and ±10 points), each candidate a chunked session; then `createMonteCarloSession` at the answer for the spend-down bands                                                                                                                                                                                         | Same seed for every candidate (common random numbers)                                                                                    |
 | Historical backtest (`historical-backtest`) | `createMonteCarloSession` `historical-sequential` on `us-1928` (`engine/history-runs.ts`); constant real spending as an expense, or `withdrawalStrategy` `guyton-klinger` (core defaults), `fixed-percent`, `vpw` at spending ÷ portfolio                                                                                                                                                                                                                          | No random numbers; one line per start year (`ChartSpec.paths`)                                                                           |
 | UK drawdown (`uk-drawdown`)                 | `simulate` of a `uk-sipp` (`ukDrawdownMethod` `ufpls` or `pcls`) paying an after-tax income need to age 100, with the State Pension from State Pension age; PCLS lump sum from a one-year run, taken out as an expense                                                                                                                                                                                                                                             | First-year tax by hand from `UK_TAX_YEARS` equals the engine's                                                                           |
-| ISA vs pension (`isa-vs-pension`)           | Two `simulate` runs: salary to retirement and a mandatory contribution flow into a `uk-sipp` (relief at source) or a `uk-isa`; bisection on a level after-tax income to `planTo` that is paid in full every year                                                                                                                                                                                                                                                   | Pots: future value (pension grossed up at the relief-at-source rate) ÷ (1 + inflation)^(1 − k), agrees to 0.01                           |
 
 Engine behaviour at depletion: since engine 0.5.0 a withdrawal can take only what the account holds at
 the time the timing convention places it (`start`: the opening balance; `mid`: the opening balance
@@ -161,7 +160,7 @@ https://app.glideworth.com/signup?from=tool&tool=<id>&v=1&<key>=<value>&...
 ```
 
 - `from=tool` marks a calculator hand-off; `tool` is one of `coast-fire`, `fire`, `fat-fire`, `barista-fire`,
-  `how-long`, `withdrawal`, `monte-carlo`, `rmd`, `irmaa`, `uk-fire`, `uk-pension-age`, `uae-gratuity`, `retirement-tax`, `roth-conversion`, `aca-subsidy`, `guardrails`, `retirement-spending`, `historical-backtest`, `uk-drawdown`, `isa-vs-pension`, `social-security` (`sepp-72t` and `rule-of-55` have no hand-off box); `v` is the format version (1). Unknown keys must be ignored.
+  `how-long`, `withdrawal`, `monte-carlo`, `rmd`, `irmaa`, `uk-fire`, `uk-pension-age`, `uae-gratuity`, `retirement-tax`, `roth-conversion`, `aca-subsidy`, `guardrails`, `retirement-spending`, `historical-backtest`, `uk-drawdown`, `social-security` (`sepp-72t` and `rule-of-55` have no hand-off box); `v` is the format version (1). Unknown keys must be ignored.
   For `fat-fire`, `spend` is the fat spending level. `lean` and `reg` are comparison levels for the calculator
   only; the planner does not apply them.
 - The keys are exactly the calculator page's own query keys (a shared result URL is the same format
@@ -230,10 +229,9 @@ https://app.glideworth.com/signup?from=tool&tool=<id>&v=1&<key>=<value>&...
 | `income`                          | Income wanted after tax per year, GBP, today's money, the State Pension included once it starts                                                          | uk-drawdown                                                     |
 | `tfc`                             | Tax-free cash: `ufpls` (the tax-free share of each withdrawal) or `pcls` (lump sum at the start)                                                         | uk-drawdown                                                     |
 | `other`                           | Other taxable pension per year (defined benefit, annuity), GBP                                                                                           | uk-drawdown                                                     |
-| `infl`                            | Inflation, % a year (UK tools run in pounds of each year)                                                                                                | uk-drawdown, isa-vs-pension                                     |
-| `salary`                          | Salary before tax per year until `retire`, GBP                                                                                                           | isa-vs-pension                                                  |
-| `sp` (UK drawdown)                | State Pension per week, GBP, today's money, from State Pension age (default: full new State Pension)                                                     | uk-drawdown, isa-vs-pension                                     |
-| `region` (UK drawdown)            | Income tax rates: `ruk` (England, Wales, Northern Ireland) or `sct` (Scotland)                                                                           | uk-drawdown, isa-vs-pension                                     |
+| `infl`                            | Inflation, % a year (UK tools run in pounds of each year)                                                                                                | uk-drawdown                                                     |
+| `sp` (UK drawdown)                | State Pension per week, GBP, today's money, from State Pension age (default: full new State Pension)                                                     | uk-drawdown                                                     |
+| `region` (UK drawdown)            | Income tax rates: `ruk` (England, Wales, Northern Ireland) or `sct` (Scotland)                                                                           | uk-drawdown                                                     |
 | `born`, `pia`, `claim` (SS)       | Year of birth (1955 to 2010); benefit at full retirement age **per month**, today's money; claiming age considered (62 to 70)                            | social-security                                                 |
 | `cola`, `disc`                    | Cost-of-living increase and discount rate, % a year (0 = today's money, undiscounted)                                                                    | social-security                                                 |
 | `spouse`                          | `yes` adds a spouse, `no` does not                                                                                                                       | social-security                                                 |
@@ -251,7 +249,7 @@ retirement milestone at `retire` (or `age` for Barista), part-time pay `pt` unti
 settings from `method`, `trials`, `seed`. Ask the visitor before replacing tax settings: the tools use a
 flat rate, the planner should offer its country estimate.
 
-## Adding a calculator (the country wave: UK take-home pay, UAE gratuity; UK drawdown and ISA vs pension are built)
+## Adding a calculator (the country wave: UK take-home pay, UAE gratuity; UK drawdown is built)
 
 1. Add the id to `ToolId` (`types.ts`), its inputs to `specs/index.ts`, an engine module in `engine/`
    returning a `ViewModel`, and register it in `engine/index.ts` and `registry.ts` (`group: 'country'`

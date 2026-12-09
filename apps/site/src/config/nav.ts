@@ -48,7 +48,6 @@ export const footerNav: { heading: string; links: NavLink[] }[] = [
         href: "/tools/monte-carlo-retirement-calculator/",
       },
       { label: "UK pension drawdown calculator", href: "/tools/uk-pension-drawdown-calculator/" },
-      { label: "ISA vs pension calculator", href: "/tools/isa-vs-pension-calculator/" },
     ],
   },
   {

@@ -126,7 +126,6 @@ describe("tool registration follows scope and the writes flag", () => {
       expect.arrayContaining([
         "list_households",
         "get_household",
-        "list_accounts",
         "list_plans",
         "get_plan",
         "get_plan_summary",
@@ -231,7 +230,6 @@ describe("tool registration follows scope and the writes flag", () => {
       set_plan_archived: [true, false],
       apply_household_change: [true, false],
       set_fx_rate: [true, false],
-      unset_fx_rate: [true, false],
       run_checkin: [false, true],
       mark_notifications_read: [true, false],
       set_checkin_schedule: [true, false],
@@ -279,8 +277,12 @@ describe("read and compute tools", () => {
     const house = await call<Json>(c, "get_household", { householdId: "hh-sample" });
     expect(house.accounts.length).toBe(5);
     expect(house.totals.accounts).toBeGreaterThan(500000);
-    const accts = await call<Json[]>(c, "list_accounts", { householdId: "hh-sample" });
-    expect(accts[0]).toHaveProperty("balance");
+    expect(house.accounts[0]).toHaveProperty("owner");
+    const all = await call<Json>(c, "get_household", {
+      householdId: "hh-sample",
+      includeArchived: true,
+    });
+    expect(all.accounts.length).toBeGreaterThanOrEqual(house.accounts.length);
     const plans = await call<Json[]>(c, "list_plans", {});
     expect(plans.map((p) => p.id).sort()).toEqual(["plan-early", "plan-main"]);
     const compact = await c.callTool({ name: "get_plan", arguments: { planId: "plan-main" } });
@@ -510,7 +512,7 @@ describe("write tools: change-set workflow", () => {
     expect(
       h.services.plans.get("plan-main").expenses.find((e) => e.id === "exp-travel")!.amount.value,
     ).toBe(9000);
-    expect((await call<Json[]>(c, "list_change_sets", { planId: "plan-main" })).length).toBe(3);
+    expect((await call<Json[]>(c, "get_change_set", { planId: "plan-main" })).length).toBe(3);
     expect((await call<Json>(c, "get_change_set", { changeSetId: p.id })).ops).toHaveLength(1);
   });
 

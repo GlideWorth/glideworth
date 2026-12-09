@@ -93,7 +93,7 @@ The server has `GLIDEWORTH_MCP_ALLOW_WRITES=true` and the key has `write`.
 <Callout type="note" title="Other tasks worth trying">
   "Review my assumptions and show what changing the top finding would do" uses `audit_plan`, `preview_changes` with the finding's suggested change,
   `propose_change_set`, and `apply_change_set` after you agree. "Update my balances and record a snapshot" uses
-  `list_accounts` then `update_account_balances` with `recordSnapshot: true`. "What if the market crashes in 2035?" uses
+  `get_household` then `update_account_balances` with `recordSnapshot: true`. "What if the market crashes in 2035?" uses
   `preview_whatif` with the `market-crash` template and `{ "year": 2035, "drop": 0.4 }`.
 </Callout>
 

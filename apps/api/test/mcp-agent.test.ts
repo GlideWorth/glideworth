@@ -50,7 +50,7 @@ describe("minimal inputs", () => {
     const summary = await call(c, "get_plan_summary");
     expect(summary.plan.id).toBe("plan-main");
     expect(summary.finances.netWorth).toBeTypeOf("number");
-    const acc = await call(c, "list_accounts");
+    const acc = (await call(c, "get_household")).accounts;
     expect(acc.length).toBeGreaterThan(0);
     const upd = await call(c, "update_account_balances", {
       accounts: [{ accountId: acc[0].id, balance: 1234 }],
@@ -65,7 +65,7 @@ describe("minimal inputs", () => {
       label: "test",
     });
     const c = await connect();
-    const r = await call(c, "list_accounts");
+    const r = await call(c, "get_household");
     expect(r.isError).toBe(true);
     expect(r.error.code).toBe("VALIDATION");
     expect(r.error.message).toMatch(/hh-sample.*hh-uk-sample|hh-uk-sample.*hh-sample/);
@@ -263,7 +263,7 @@ describe("the six agent tasks, using tools alone", () => {
   it("5. updates balances and records a snapshot", async () => {
     h = setup({ realEngine: true });
     const c = await connect();
-    const accounts = await call(c, "list_accounts");
+    const accounts = (await call(c, "get_household")).accounts;
     const r = await call(c, "update_account_balances", {
       accounts: accounts
         .slice(0, 2)

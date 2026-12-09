@@ -209,12 +209,13 @@ describe("analysis tools backed by core", () => {
       return { isError: !!r.isError, json: JSON.parse(r.content[0]!.text) };
     };
     expect((await call("set_fx_rate", { from: "gbp", to: "usd", rate: 1.3 })).isError).toBe(false);
-    expect((await call("list_fx_rates")).json.items[0]).toMatchObject({
+    expect((await call("get_household")).json.fxRates[0]).toMatchObject({
       from: "GBP",
       to: "USD",
       rate: 1.3,
     });
-    expect((await call("unset_fx_rate", { from: "GBP", to: "USD" })).isError).toBe(false);
+    expect((await call("set_fx_rate", { from: "GBP", to: "USD", rate: null })).isError).toBe(false);
+    expect((await call("get_household")).json.fxRates ?? []).toEqual([]);
     expect((await call("income_by_tax_rate", {})).json.years.length).toBeGreaterThan(1);
     const sm = await call("strategy_matrix", { successRate: false });
     expect(sm.isError).toBe(false);

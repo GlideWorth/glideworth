@@ -217,18 +217,13 @@ describe("current-finance totals in the household currency", () => {
     });
   });
 
-  it("get_household carries the rates and each foreign row converted, agreeing with list_fx_rates", async () => {
+  it("get_household carries the stored rates and each foreign row converted", async () => {
     const householdId = load(multiCurrencyDocument());
     const c = await client();
     const household = await call(c, "get_household", { householdId });
-    const fx = await call(c, "list_fx_rates", { householdId });
     const summary = await call(c, "get_plan_summary", { planId: UK_SAMPLE_PLAN_ID });
 
-    // The stored pairs in the same direction as list_fx_rates (GBP->USD stays GBP->USD), drift only when set.
-    expect(fx.baseCurrency).toBe(household.currency);
-    expect(household.fxRates).toEqual(
-      fx.items.map(({ annualDrift, ...r }: Json) => (annualDrift ? { ...r, annualDrift } : r)),
-    );
+    // The stored pairs in their stored direction (GBP->USD stays GBP->USD), drift only when set.
     expect(household.fxRates).toEqual([
       { from: "AED", to: "GBP", rate: 0.2 },
       { from: "GBP", to: "USD", rate: 1.25 },

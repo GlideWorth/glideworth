@@ -30,7 +30,7 @@ are enabled. See [the tool list](/docs/api-and-mcp/mcp-tools/).
   write directly, because they record actuals, not assumptions, and are atomic. `create_branch` and
   `create_branch_from_template` add a what-if without touching the parent.
 - **No delete tools.** Even "revert to version N" is a proposal. The only undo-style tools are `revoke_share_link` and
-  `unset_fx_rate`; neither deletes plans or household data.
+  `set_fx_rate` with `rate: null`; neither deletes plans or household data.
 - **Compact outputs.** Tools return compact JSON with ids included, money rounded to whole units in today's money, and a
   `detail` of `summary` or `full` where output can be large.
 - **Errors say how to recover.** A failure is an error result with `code`, `message`, `details` and a `hint` saying what

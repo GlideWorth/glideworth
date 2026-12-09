@@ -36,10 +36,10 @@ without a rate is listed in `missingFxRates`) and the deterministic outcome (`su
 `depletionYear`, `endNetWorthReal`, `retirementYear`, milestone dates and a five-yearly table). `planId`
 defaults to the main plan and `householdId` to the only household.
 
-- Copy ids exactly as tools return them (`list_households`, `list_plans`, `get_household`, `list_accounts`, `get_plan`).
+- Copy ids exactly as tools return them (`list_households`, `list_plans`, `get_household`, `get_plan`).
 - For item-level finances call `get_household`: every account, property and debt, foreign ones also in the
-  household currency (`balanceInBase`, `valueInBase`, `loanInBase`), `totals` with `netWorth` and the `fxRates`.
-  You do not need `list_accounts` or `list_fx_rates` first.
+  household currency (`balanceInBase`, `valueInBase`, `loanInBase`), `totals` with `netWorth` and the `fxRates`;
+  `includeArchived: true` adds archived items.
 - `planId is required here` with "0 plans exist" means the household has no plan yet. Ask the user to create
   one in the web app (or import one there) before you analyse anything. With several households or main plans,
   call `list_households` or `list_plans` and pass the id.
@@ -70,7 +70,7 @@ Report money in today's money unless the user asks otherwise, and say so.
 | "What if I retire three years earlier?"                                         | `preview_whatif` with template `early-retirement`, then `compare_plans`                                                                               |
 | "What if markets crash the year I retire?"                                      | `list_whatif_templates`, then `preview_whatif`                                                                                                        |
 | "What if one of us dies early?"                                                 | `survivor_scenarios`                                                                                                                                  |
-| "Where did the money go in 2041?"                                               | `explain_year`; a range with `explain_years`                                                                                                          |
+| "Where did the money go in 2041?"                                               | `explain_year`; a range with `explain_year` and `fromYear`/`toYear`                                                                                   |
 | "Why did the plan end up here?"                                                 | `explain_projection`; `sensitivity` for the assumptions that matter most                                                                              |
 | "What is wrong with my assumptions?"                                            | `audit_plan`; preview a finding's fix with `preview_changes`                                                                                          |
 | "How much tax will I pay? How do I pay less?"                                   | `tax_breakdown`, `income_by_tax_rate`, `optimise_tax_strategy`, `strategy_matrix`                                                                     |

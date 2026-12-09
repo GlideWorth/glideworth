@@ -259,7 +259,7 @@ describe("a read-only workspace (trial ended, never paid)", () => {
       name: string;
       annotations?: { readOnlyHint?: boolean };
     }>;
-    expect(tools.length).toBe(54);
+    expect(tools.length).toBe(50);
     expect(
       tools
         .filter((t) => t.annotations?.readOnlyHint !== true)

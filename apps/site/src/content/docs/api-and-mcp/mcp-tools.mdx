@@ -23,14 +23,12 @@ names the candidates.
 | --- | --- |
 | `list_households` | Households: id, people, currency, location. |
 | `get_household` | Accounts, real assets, debts, totals with net worth and, for a multi-currency household, the FX rates and each foreign item in the household currency (`detail: full` gives the raw documents). |
-| `list_accounts` | Account id, name, type, owner and balance. |
 | `list_plans` | Plans: id, name, version, whether main, status, parent if a branch, in your display order. |
 | `get_plan` | Compact plan (milestones, income, expenses, flows with ids) or `detail: full`. Each flow shows its amount (`40000 real/yearly`, `50% of remaining surplus`, `max`), its dates with fixed dates resolved and the number of months, the account or debt it goes to by name and id, its priority and whether it is mandatory. |
 | `list_plan_versions` | Edit history: version, time, actor, message. |
 | `diff_plans` | Readable differences between two plans. |
 | `list_progress_snapshots` | Recorded actuals over time. |
-| `list_change_sets`, `get_change_set` | Proposals and their previews. |
-| `list_fx_rates` | Exchange-rate pairs the household uses, with drift. |
+| `get_change_set` | One proposal and its preview, or the list without an id. |
 
 ### Exports
 
@@ -79,7 +77,7 @@ names the candidates.
 | Tool | What it does |
 | --- | --- |
 | `explain_projection` | Why the plan ended up here (optional `question`). |
-| `explain_year`, `explain_years` | Where the money went in one year or a range. |
+| `explain_year` | Where the money went in one year or a range. |
 | `explain_difference` | Why two plans end differently; with `attribute`, how much each edit explains. |
 | `audit_plan` | Assumption audit, most severe first; a finding with a fix carries ready-made operations. |
 | `sensitivity` | Which assumptions move the outcome most. |
@@ -155,7 +153,7 @@ assistant calls `get_job`. Clients that send a `progressToken` receive progress 
 | `apply_household_change` | Store those edits in one atomic write, with the household version from the preview. Anything a plan still uses cannot be removed; archive it instead. |
 | `apply_csv_import` | Apply a CSV import atomically (preview first). |
 | `apply_balance_history_import` | Write a balance-history import atomically (preview first; repeating it changes nothing). |
-| `set_fx_rate`, `unset_fx_rate` | Add, update or remove an exchange-rate pair. |
+| `set_fx_rate` | Add or update an exchange-rate pair; `rate: null` removes it. |
 
 ### Check-ins and sharing
 

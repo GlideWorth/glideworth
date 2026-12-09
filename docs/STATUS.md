@@ -360,7 +360,7 @@ instance-wide; a view-only partner gets the plan in brief); onboarding data-qual
 Core plus API, MCP and web. API: `/plans/{id}/cross-border/items`, `insights/explain-taxation`,
 `tax-breakdown/by-country` (and country/basis in `tax-breakdown`), rule tables under `/cross-border/*`; citizenships
 and the US green card are fields of the person routes; the result cache keys on the engine version. MCP:
-`cross_border_rules`, `tax_by_country`, `explain_item_taxation`, `list_fx_rates`, `set_fx_rate`, `unset_fx_rate`.
+`cross_border_rules`, `tax_by_country`, `explain_item_taxation`, `get_household` (rates), `set_fx_rate` (`rate: null` removes).
 Web: see USER-GUIDE.md "Where to find it in the app". Core: `explainItemTaxation`, `crossBorderItems`,
 `taxByCountry`, `CROSS_BORDER_SIMPLIFICATIONS`, country names (not codes) in explanations and person names (not ids)
 in cross-border tax-line labels.

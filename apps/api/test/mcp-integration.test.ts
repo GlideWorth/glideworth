@@ -43,7 +43,6 @@ describe("tool registration follows scopes", () => {
   it("exposes the new compute/data tools to read and simulate keys, and the new write tools only with writes enabled", async () => {
     const compute = [
       "explain_year",
-      "explain_years",
       "explain_difference",
       "guyton_klinger",
       "optimise_tax_strategy",
@@ -75,7 +74,7 @@ describe("insight tools", () => {
     expect(y.sentences.length).toBeGreaterThan(1);
     expect(y.evidence).toBeUndefined();
     expect(y.__text.length).toBeLessThan(6000);
-    const ys = await call(c, "explain_years", {
+    const ys = await call(c, "explain_year", {
       planId: "plan-main",
       fromYear: 2030,
       toYear: 2060,

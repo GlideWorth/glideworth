@@ -147,7 +147,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
     ({ householdId }) =>
       user(
         `Run my monthly check-in${householdId ? ` for household "${householdId}"` : ""}.\n\n` +
-          "1. list_accounts, then ask me for the current balance of each account (or use values I paste).\n" +
+          "1. get_household, then ask me for the current balance of each account (or use values I paste).\n" +
           "2. update_account_balances with the new balances (records a progress snapshot).\n" +
           "3. list_progress_snapshots to compare with previous months, then get_plan_summary / run_monte_carlo to see whether the plan is still on track. Summarise in a few sentences.",
       ),

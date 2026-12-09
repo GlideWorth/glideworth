@@ -61,7 +61,7 @@ curl -s -X POST \
        "rate":1.08,"annualDrift":0}'
 ```
 
-The MCP tools are `list_fx_rates`, and, with writes enabled, `set_fx_rate` and `unset_fx_rate`. Writes honour
+In MCP, `get_household` returns the rates, and, with writes enabled, `set_fx_rate` adds, changes or (with `rate: null`) removes one. Writes honour
 the household's version, so a stale edit is refused.
 
 ## What it does not do

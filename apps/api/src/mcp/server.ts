@@ -91,11 +91,11 @@ export const SERVER_INSTRUCTIONS = [
   "UNITS: money is in MAJOR currency units of the household currency (1234.56). Rates are decimal fractions (0.07 = 7%/yr).",
   'Amounts have a basis: "real" = today\'s money, "nominal" = future money. Tool outputs default to REAL (today\'s money) unless they say otherwise.',
   "START: get_plan_summary (plan, net worth and outcome in one call; planId defaults to the main plan, householdId to the only household). Use ids exactly as returned by list_* tools.",
-  "HOUSEHOLD: get_household is every account, property and debt (foreign rows also in the base currency), totals with netWorth and the FX rates in one call; no need for list_accounts or list_fx_rates first.",
+  "HOUSEHOLD: get_household is every account, property and debt (foreign rows also in the base currency), totals with netWorth and the FX rates in one call (includeArchived=true for archived items).",
   'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve_max_spending; "retire N years earlier" -> preview_whatif early-retirement, create_branch_from_template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
-  "MULTI-CURRENCY: rates and converted totals come with get_household; change a rate with set_fx_rate; move an item into another currency with a convertCurrency operation in preview_household_change (it converts every amount); sync many balances at once, each in its own currency, with update_account_balances.",
+  "MULTI-CURRENCY: rates and converted totals come with get_household; change a rate with set_fx_rate (rate=null removes it); move an item into another currency with a convertCurrency operation in preview_household_change (it converts every amount); sync many balances at once, each in its own currency, with update_account_balances.",
   "CHECK-INS: what_changed_since_checkin, explain_result_change (why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
-  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year(s) / explain_difference, audit_plan, sensitivity, compare_plans, solve_* (max spending, earliest retirement, required savings / portfolio, safe withdrawal rate), optimise_plan (which flow levers best meet a goal), evaluate_guardrails / guyton_klinger, optimise_tax_strategy, strategy_matrix, income_by_tax_rate, plan_roth_conversions (US: a conversion amount per year with the reason).",
+  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year (one year, or a range without year) / explain_difference, audit_plan, sensitivity, compare_plans, solve_* (max spending, earliest retirement, required savings / portfolio, safe withdrawal rate), optimise_plan (which flow levers best meet a goal), evaluate_guardrails / guyton_klinger, optimise_tax_strategy, strategy_matrix, income_by_tax_rate, plan_roth_conversions (US: a conversion amount per year with the reason).",
   "WHAT-IF: list_whatif_templates -> preview_whatif (nothing stored) -> create_branch_from_template; survivor_scenarios for couples.",
   "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_by_country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
   "DATA: export_table / export_report for tables and report data; preview_csv_import (dry run) before apply_csv_import; balance history per account (a spreadsheet of dates x accounts): preview_balance_history_import before apply_balance_history_import.",
@@ -113,7 +113,7 @@ const asText = (value: unknown) => ({
 /** What an agent should do next, by error code: errors that say how to recover get recovered from. */
 const HINTS: Record<string, string> = {
   NOT_FOUND:
-    "Ids must be copied exactly from the list_* tools (list_plans, list_accounts, list_households, get_plan). Call the matching list tool and retry.",
+    "Ids must be copied exactly from the list_* tools (list_plans, list_households, get_household, get_plan). Call the matching list tool and retry.",
   VALIDATION:
     'Fix the field the message names and retry. Money is a plain number in major units; rates are fractions (0.045 = 4.5%); plan and account dates are months "YYYY-MM" (a year: "2027-01"); only snapshot dates take "YYYY-MM-DD".',
   VERSION_CONFLICT:
@@ -386,7 +386,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       .max(5000)
       .optional()
       .describe(
-        'Already-mapped values: [{date:"2026-01-31",values:{"account:<id>":1234.5,"debt:<id>":800,"loan:<realAssetId>":null}}]. Ids from list_accounts. null = blank (replace clears it).',
+        'Already-mapped values: [{date:"2026-01-31",values:{"account:<id>":1234.5,"debt:<id>":800,"loan:<realAssetId>":null}}]. Ids from get_household. null = blank (replace clears it).',
       ),
     // A fresh object without the schema's registry id: an id becomes a JSON Schema $ref, and directory checks
     // (Claude's) read a $ref'd parameter as having no type.
@@ -561,11 +561,11 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Get household",
         description:
-          "Today's finances item by item in one call: accounts, property (with loans) and debts, foreign rows also converted to the base currency, totals with netWorth and the FX rates. Plan and outcome: get_plan_summary. detail='full' = raw documents.",
-        input: { householdId, detail },
+          "Today's finances item by item in one call: accounts (with owner), property (with loans) and debts, foreign rows also converted to the base currency, totals with netWorth and the stored FX rates. includeArchived=true adds archived items (archived: true). Plan and outcome: get_plan_summary. detail='full' = raw documents.",
+        input: { householdId, includeArchived: z.boolean().default(false), detail },
         hint: { readOnly: true },
       },
-      ({ householdId, detail }) => {
+      ({ householdId, includeArchived, detail }) => {
         const rec = services.households.get(householdId);
         if (detail === "full") return rec;
         const f = rec.finances;
@@ -585,9 +585,11 @@ export function createMcpServer(ctx: McpContext): McpServer {
           return out;
         };
         const totals = householdTotals(f, base);
-        const accounts = f.accounts.filter((a) => !a.archived);
-        const realAssets = f.realAssets.filter((r) => !r.archived);
-        const debts = f.debts.filter((d) => !d.archived);
+        const keep = (i: { archived?: boolean }) => includeArchived || !i.archived;
+        const archived = (i: { archived?: boolean }) => (i.archived ? { archived: true } : {});
+        const accounts = f.accounts.filter(keep);
+        const realAssets = f.realAssets.filter(keep);
+        const debts = f.debts.filter(keep);
         const fxRates = f.fxRates ?? [];
         const hasForeign = [...accounts, ...realAssets, ...debts].some(
           (i) => i.currency && i.currency !== base,
@@ -611,6 +613,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             owner: a.owner,
             balance: roundMoney(a.balance),
             ...foreign(a.currency, { balance: a.balance }),
+            ...archived(a),
           })),
           realAssets: realAssets.map((r) => ({
             id: r.id,
@@ -619,6 +622,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             value: roundMoney(r.currentValue),
             loan: r.loan ? roundMoney(r.loan.balance) : 0,
             ...foreign(r.currency, { value: r.currentValue, loan: r.loan?.balance }),
+            ...archived(r),
           })),
           debts: debts.map((d) => ({
             id: d.id,
@@ -626,6 +630,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             type: d.type,
             balance: roundMoney(d.balance),
             ...foreign(d.currency, { balance: d.balance }),
+            ...archived(d),
           })),
           // Totals are in the household currency (foreign items converted with the FX rates).
           totals: {
@@ -634,7 +639,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             liabilities: roundMoney(totals.liabilities),
             netWorth: roundMoney(totals.netWorth),
           },
-          // The stored pairs exactly as list_fx_rates returns them (1 `from` = rate `to`), drift only when set.
+          // The stored pairs as set_fx_rate writes them (1 `from` = rate `to`), drift only when set.
           ...(hasForeign || fxRates.length
             ? {
                 fxRates: fxRates.map(({ from, to, rate, annualDrift }) => ({
@@ -648,26 +653,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
           ...(totals.missingFxRates.length ? { missingFxRates: totals.missingFxRates } : {}),
         };
       },
-    );
-
-    tool(
-      "list_accounts",
-      {
-        title: "List accounts",
-        description:
-          "Accounts only (id, name, type, owner, native balance), optionally with archived ones. get_household has these plus property, debts, totals and FX.",
-        input: { householdId, includeArchived: z.boolean().default(false) },
-        hint: { readOnly: true },
-      },
-      ({ householdId, includeArchived }) =>
-        services.households.listFinance(householdId, "accounts", includeArchived).map((a) => ({
-          id: a.id,
-          name: a.name,
-          type: (a as { type: string }).type,
-          owner: a.owner,
-          balance: roundMoney((a as { balance: number }).balance),
-          ...(a.archived ? { archived: true } : {}),
-        })),
     );
 
     tool(
@@ -788,36 +773,28 @@ export function createMcpServer(ctx: McpContext): McpServer {
     );
 
     tool(
-      "list_change_sets",
+      "get_change_set",
       {
-        title: "List change sets",
-        description: "Proposed/applied/discarded change sets (summary and status only).",
+        title: "Get change set",
+        description:
+          "With changeSetId: one change set with its ops, readable changes and before/after preview. Without it: the change sets (summary and status only), filtered by planId and status.",
         input: {
+          changeSetId: z.string().optional(),
           planId: z.string().optional(),
           status: z.enum(["proposed", "applied", "discarded", "conflict"]).optional(),
         },
         hint: { readOnly: true },
       },
-      ({ planId, status }) =>
-        services.changeSets.list({ planId, status }).map((c) => ({
-          id: c.id,
-          planId: c.planId,
-          baseVersion: c.baseVersion,
-          status: c.status,
-          summary: c.summary,
-          createdAt: c.createdAt,
-        })),
-    );
-
-    tool(
-      "get_change_set",
-      {
-        title: "Get change set",
-        description: "A change set with its ops, readable changes and before/after preview.",
-        input: { changeSetId: z.string() },
-        hint: { readOnly: true },
-      },
-      ({ changeSetId }) => {
+      ({ changeSetId, planId, status }) => {
+        if (changeSetId === undefined)
+          return services.changeSets.list({ planId, status }).map((c) => ({
+            id: c.id,
+            planId: c.planId,
+            baseVersion: c.baseVersion,
+            status: c.status,
+            summary: c.summary,
+            createdAt: c.createdAt,
+          }));
         const c = services.changeSets.get(changeSetId);
         return { ...c, changes: c.changes.map((x) => x.description) };
       },
@@ -1524,36 +1501,12 @@ export function createMcpServer(ctx: McpContext): McpServer {
     tool(
       "explain_year",
       {
-        title: "Explain one year",
+        title: "Explain a year or a range",
         description:
-          "One year in detail: income, outflows, saving, withdrawals by account, return and net-worth change, as a narrative plus top items. Several years: explain_years.",
+          'With year: that year in detail (income, outflows, saving, withdrawals by account, return and net-worth change) as a narrative plus top items. Without year: short narratives for every Nth year from fromYear to toYear ("walk me through retirement").',
         input: {
           planId,
-          year: z.number().int().describe("Calendar year, e.g. 2041."),
-          basis: z.enum(["real", "nominal"]).default("real"),
-          detail,
-        },
-        hint: { readOnly: true },
-      },
-      ({ planId, year, basis, detail }) => {
-        const n = services.sim.explainYear(planId, { year, basis });
-        const text = {
-          planId: n.planId,
-          planVersion: n.planVersion,
-          ...compactYearNarrative(n, detail),
-        };
-        return withWidget(text, () => widgetBuilders.year(widgetEnv, planId, n));
-      },
-    );
-
-    tool(
-      "explain_years",
-      {
-        title: "Explain a range of years",
-        description:
-          'Short narratives for every Nth year ("walk me through retirement"). One year in full: explain_year.',
-        input: {
-          planId,
+          year: z.number().int().optional().describe("Calendar year, e.g. 2041."),
           fromYear: z.number().int().optional(),
           toYear: z.number().int().optional(),
           everyNYears: z.number().int().min(1).max(50).default(5),
@@ -1562,13 +1515,22 @@ export function createMcpServer(ctx: McpContext): McpServer {
         },
         hint: { readOnly: true },
       },
-      ({ planId, detail, ...q }) => {
-        const out = services.sim.explainYears(planId, q);
-        return {
-          planId: out.planId,
-          planVersion: out.planVersion,
-          years: out.years.map((y) => compactYearNarrative(y, detail)),
+      ({ planId, year, fromYear, toYear, everyNYears, basis, detail }) => {
+        if (year === undefined) {
+          const out = services.sim.explainYears(planId, { fromYear, toYear, everyNYears, basis });
+          return {
+            planId: out.planId,
+            planVersion: out.planVersion,
+            years: out.years.map((y) => compactYearNarrative(y, detail)),
+          };
+        }
+        const n = services.sim.explainYear(planId, { year, basis });
+        const text = {
+          planId: n.planId,
+          planVersion: n.planVersion,
+          ...compactYearNarrative(n, detail),
         };
+        return withWidget(text, () => widgetBuilders.year(widgetEnv, planId, n));
       },
     );
 
@@ -2711,18 +2673,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
   // =============================================================================== multi-currency
   if (canRead) {
     tool(
-      "list_fx_rates",
-      {
-        title: "List FX rates",
-        description:
-          "The stored FX pairs with drift, as set_fx_rate writes them (1 `from` = rate `to`, as of the finances date); each foreign currency needs a pair in either direction. get_household includes them with converted totals.",
-        input: { householdId },
-        hint: { readOnly: true },
-      },
-      ({ householdId }) => services.households.listFx(householdId),
-    );
-
-    tool(
       "cross_border_rules",
       {
         title: "Cross-border rule tables",
@@ -2778,42 +2728,33 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Set an FX rate",
         description:
-          "Add or update one FX pair (base units per 1 unit of `from` when `to` is the base currency). annualDrift moves the rate over the plan (e.g. -0.02 = the foreign currency falls 2% a year).",
+          "Add, update or remove one FX pair (base units per 1 unit of `from` when `to` is the base currency). rate=null removes the pair: plans still holding that currency fail to project until one exists again. annualDrift moves the rate over the plan (e.g. -0.02 = the foreign currency falls 2% a year).",
         input: {
           householdId,
           from: z.string().length(3),
           to: z.string().length(3),
-          rate: z.number().positive(),
+          rate: z.number().positive().nullable(),
           annualDrift: z.number().min(-0.5).max(0.5).default(0),
         },
         hint: { readOnly: false, idempotent: true, destructive: true },
       },
       ({ householdId, from, to, rate, annualDrift }) =>
-        services.households.upsertFx(
-          householdId,
-          { from: from.toUpperCase(), to: to.toUpperCase(), rate, annualDrift },
-          undefined,
-          actor,
-        ),
-    );
-    tool(
-      "unset_fx_rate",
-      {
-        title: "Unset an FX rate",
-        description:
-          "Remove one FX pair. Plans that still hold that currency will fail to project until a pair exists again.",
-        input: { householdId, from: z.string().length(3), to: z.string().length(3) },
-        hint: { readOnly: false, idempotent: true, destructive: true },
-      },
-      ({ householdId, from, to }) => ({
-        version: services.households.deleteFx(
-          householdId,
-          from.toUpperCase(),
-          to.toUpperCase(),
-          undefined,
-          actor,
-        ),
-      }),
+        rate === null
+          ? {
+              version: services.households.deleteFx(
+                householdId,
+                from.toUpperCase(),
+                to.toUpperCase(),
+                undefined,
+                actor,
+              ),
+            }
+          : services.households.upsertFx(
+              householdId,
+              { from: from.toUpperCase(), to: to.toUpperCase(), rate, annualDrift },
+              undefined,
+              actor,
+            ),
     );
   }
 

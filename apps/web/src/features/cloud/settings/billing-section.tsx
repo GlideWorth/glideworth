@@ -232,10 +232,11 @@ function BillingBody({ b, returned }: { b: BillingInfo; returned: boolean }) {
             then. The free trial needs no card, so it never turns into a charge by itself.
           </p>
           <p>
-            <span className="font-medium text-ink">14-day refund.</span> Ask within 14 days of any
-            payment, the first one or a renewal, monthly or yearly, and we refund it in full,
-            including tax. You do not need a reason, and using the service does not affect it. After
-            a refund the workspace becomes read-only. To ask, write to{" "}
+            <span className="font-medium text-ink">14-day refund.</span> Ask within 14 days of your
+            first payment, monthly or yearly, or of a yearly renewal, and we refund it in full,
+            including tax. Monthly renewals are not refundable: cancel before the next one instead.
+            You do not need a reason, and using the service does not affect it. After a refund the
+            workspace becomes read-only. To ask, write to{" "}
             <a
               className="text-accent underline underline-offset-2"
               href={`mailto:${SUPPORT_EMAIL}?subject=Refund%20request`}

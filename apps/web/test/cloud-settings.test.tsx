@@ -474,6 +474,9 @@ describe("billing", () => {
     expect(screen.queryByRole("button", { name: /Subscribe/ })).toBeNull();
     expect(screen.getByText(/14-day refund/)).toBeTruthy();
     expect(screen.getByText(/including tax/)).toBeTruthy();
+    // Owner's decision 2026-12-08: the first payment and yearly renewals only, never a monthly renewal.
+    expect(screen.getByText(/or of a yearly renewal/)).toBeTruthy();
+    expect(screen.getByText(/Monthly renewals are not refundable/)).toBeTruthy();
     expect(
       (screen.getByRole("link", { name: "support@glideworth.com" }) as HTMLAnchorElement).href,
     ).toMatch(/^mailto:support@glideworth.com/);

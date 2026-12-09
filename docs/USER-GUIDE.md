@@ -98,6 +98,14 @@ and what you have at the end of it. Milestones are marked on the chart line as w
 years / Whole plan** sets how much time both show, and the arrow next to the chart's title folds it away; both
 choices are saved with your sign-in.
 
+In the timeline each row has one colour (income, spending, saving) and the item's name says which item it is. A
+thicker bar is a larger yearly amount compared with the other items in its row. Anything that lasts a year or less,
+and single payments, appear as labelled dots in the **One-offs** row. Identical items that follow each other (same
+name and amount) are drawn as one bar; clicking it opens the part you clicked. Saving bars show their place in the
+saving order (#1, #2, …) while the Flows section is open, where that order is set. When a plan has amounts in more
+than one currency, every amount names its currency by its code (AED 5,000/mo, GBP 7,600/yr); amounts are never
+converted on the timeline.
+
 After an edit that changes the projection, the chart keeps the line from before your change as a dashed line and a
 short note above it says what you changed (for example "Living expenses: $5,200/mo → $4,500/mo") and what moved:
 when you can stop working, what is left at the end of the plan and the chance it lasts, each as before → after.

@@ -4,7 +4,7 @@
  * edit, and the chart shows what the last edit changed. Edits autosave with optimistic
  * concurrency, undo/redo with Cmd/Ctrl+Z, and Cmd/Ctrl+K jumps anywhere.
  */
-import { Plan, type Plan as PlanT } from "@glideworth/core";
+import { mergeFxRates, Plan, type Plan as PlanT } from "@glideworth/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { AlertTriangle, ChartArea, Command, History, ListTree, RotateCcw } from "lucide-react";
@@ -169,6 +169,13 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
   const addMilestone = useAddMilestone();
   const addFlow = useAddFlow();
   const tctx = useMemo(() => timeContext(doc, plan, result), [doc, plan, result]);
+  const fx = useMemo(
+    () => ({
+      base: doc.household.currency,
+      rates: mergeFxRates(doc.finances.fxRates, plan.assumptions.fxRates),
+    }),
+    [doc.household.currency, doc.finances.fxRates, plan.assumptions.fxRates],
+  );
   const scale = useMemo(
     () => timeScale(visibleRange(tctx.start, tctx.end, canvasPrefs.range), outerWidth),
     [tctx.start, tctx.end, canvasPrefs.range, outerWidth],
@@ -292,6 +299,8 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
             plan={plan}
             tctx={tctx}
             scale={scale}
+            fx={fx}
+            showFlowOrder={section === "flows"}
             onOpen={onTimeline}
             collapsed={timelineCollapsed}
             onToggle={() => setTimelineCollapsed((v) => !v)}

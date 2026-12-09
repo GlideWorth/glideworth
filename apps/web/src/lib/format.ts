@@ -74,7 +74,13 @@ function nf(locale: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
 
 export function formatMoney(
   value: number,
-  o: FormatOptions & { compact?: boolean; decimals?: number; reveal?: boolean },
+  o: FormatOptions & {
+    compact?: boolean;
+    decimals?: number;
+    reveal?: boolean;
+    /** Name the currency by its ISO code ("AED 5,000") instead of its symbol. */
+    code?: boolean;
+  },
 ): string {
   if (!Number.isFinite(value)) return "–";
   if (hidden && !o.reveal) return maskedMoney(o);
@@ -83,6 +89,7 @@ export function formatMoney(
     nf(o.locale, {
       style: "currency",
       currency: o.currency,
+      ...(o.code ? { currencyDisplay: "code" as const } : {}),
       notation: compact ? "compact" : "standard",
       maximumFractionDigits: compact ? (Math.abs(value) >= 1e6 ? 2 : 1) : (o.decimals ?? 0),
       minimumFractionDigits: compact ? 0 : (o.decimals ?? 0),

@@ -113,6 +113,8 @@ describe("one time axis for the chart and the timeline", () => {
           plan,
           tctx,
           scale,
+          fx: { base: doc.household.currency, rates: [] },
+          showFlowOrder: false,
           onOpen: () => {},
           collapsed: false,
           onToggle: () => {},

@@ -1,14 +1,17 @@
 /**
  * The plan timeline: years along the top, each person's age beneath, then milestones, income,
- * spending and saving as bars. Every item is a button that opens its editor. Bars are packed into
- * lanes so nothing overlaps; the retired period is shaded; "now" is marked. It shares its time scale
- * (gutter and month-to-pixel mapping) with the chart above it, and draws the chart's year cursor.
+ * spending, saving and one-offs. Every item is a button that opens its editor. One colour per row
+ * (the item's name says which it is); a bar's thickness follows its yearly amount within its row;
+ * items of a year or less are labelled dots in the One-offs row; labels never overlap. It shares its
+ * time scale (gutter and month-to-pixel mapping) with the chart above it, and draws the chart's year
+ * cursor. Layout rules: timeline-layout.ts.
  */
-import type { Plan } from "@glideworth/core";
+import { type FxRate, FREQUENCY_PER_YEAR, type Frequency, type Plan } from "@glideworth/core";
 import { ChevronDown, ChevronRight, Flag, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
-import { AppearanceDot, appearanceColor } from "../../../components/ui/appearance-picker";
+import type { MouseEvent, ReactNode } from "react";
+import { AppearanceDot } from "../../../components/ui/appearance-picker";
 import { cn } from "../../../lib/cn";
+import { fxRateToBase } from "../../../lib/fx-math";
 import { useFormat } from "../../../lib/workspace";
 import { timelineYearAge } from "../state/finance-math";
 import { amountUnit } from "../state/labels";
@@ -16,47 +19,82 @@ import { formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve
 import { annual, eventFigureRejected } from "../sections/events";
 import { useTimeCursor } from "../preview/plan-canvas";
 import { AXIS_RIGHT, CARD_PAD, type TimeScale, yearTicks } from "../preview/time-axis";
+import {
+  barThickness,
+  besideSide,
+  type Extent,
+  isOneOff,
+  labelExtent,
+  labelWidth,
+  MAX_BAR,
+  mergeAdjacent,
+  packLanes,
+  partAt,
+  ROW_COLOR,
+  type RowKind,
+  type Segment,
+  stackLabels,
+} from "./timeline-layout";
 
 export type TimelineTarget = { kind: "income" | "expense" | "milestone" | "flow"; id: string };
 
-interface Bar {
+interface Item {
   id: string;
   name: string;
+  kind: RowKind;
   start: number;
   end: number;
   open: boolean;
   once: boolean;
   enabled: boolean;
-  color: string;
-  label: string;
+  /** The amount as shown ("$5,200/mo"), or "" when there is none to show. */
+  amount: string;
+  /** Yearly amount in the household currency, for the bar's thickness; null when unknown. */
+  yearly: number | null;
+  /** Items with the same key that follow each other are drawn as one bar. */
+  key: string;
 }
 
-const ROW_H = 22;
+interface DrawnBar extends Item, Extent {
+  parts: Segment[];
+  x0: number;
+  w: number;
+  h: number;
+  /** What fits inside the bar: name and amount, the name only, or nothing (label beside it). */
+  inside: "full" | "name" | "";
+  /** Text beside the bar, and on which side. */
+  beside: { text: string; flip: boolean } | null;
+}
 
-function pack(bars: Bar[]): Bar[][] {
-  const lanes: Bar[][] = [];
-  for (const b of [...bars].sort((a, c) => a.start - c.start || c.end - a.end)) {
-    const lane = lanes.find((l) => l[l.length - 1]!.end + 2 <= b.start);
-    if (lane) lane.push(b);
-    else lanes.push([b]);
-  }
-  return lanes;
+const LANE_GAP = 4;
+const DOT_LINE = 20;
+const MILESTONE_LINE = 20;
+const MILESTONE_LABEL_MAX = 150;
+
+/** Centre a label on its tick, but keep it inside the plot at either end. */
+export function edgeShift(px: number, width: number, half = 15): string {
+  return px < half ? "0" : px > width - half ? "-100%" : "-50%";
 }
 
 /** What an empty row says: nothing at all, or nothing in the years shown. */
-/** Centre a label on its tick, but keep it inside the plot at either end. */
-export function edgeShift(px: number, width: number): string {
-  return px < 16 ? "0" : px > width - 16 ? "-100%" : "-50%";
-}
-
 function emptyText(count: number, none: string): string {
   return count ? "Nothing in these years" : none;
+}
+
+type FlowT = Plan["flows"][number];
+
+/** A flow's fixed amount and how often, when it has one. */
+function flowAmount(fl: FlowT): { value: number; frequency: Frequency } | null {
+  const m = fl.kind === "transfer" ? fl.amount : fl.method;
+  return m.kind === "amount" ? { value: m.amount.value, frequency: m.frequency } : null;
 }
 
 export function Timeline({
   plan,
   tctx,
   scale,
+  fx,
+  showFlowOrder,
   onOpen,
   collapsed,
   onToggle,
@@ -64,6 +102,10 @@ export function Timeline({
   plan: Plan;
   tctx: TimeContext;
   scale: TimeScale;
+  /** The household currency and today's rates, to compare amounts in different currencies. */
+  fx: { base: string; rates: readonly FxRate[] };
+  /** Show each saving flow's place in the order ("#2"): while the Flows section is open. */
+  showFlowOrder: boolean;
   onOpen: (t: TimelineTarget) => void;
   collapsed: boolean;
   onToggle: () => void;
@@ -78,6 +120,20 @@ export function Timeline({
   const x = scale.x;
   const inView = (b: { start: number; end: number }) => b.start < end && b.end > start;
 
+  // A plan with amounts in more than one currency names every currency by its code ("AED 5,000"),
+  // so no amount can be read in the wrong one. Amounts are never converted for display.
+  const currencies = new Set(
+    [...plan.income, ...plan.expenses].map((e) => e.currency ?? fx.base).concat(fx.base),
+  );
+  const mixed = currencies.size > 1;
+  const money = (v: number, currency: string | undefined) =>
+    f.moneyIn(v, currency ?? fx.base, true, mixed);
+  const toBaseYearly = (v: number | null, currency: string | undefined) => {
+    if (v === null) return null;
+    const rate = fxRateToBase(currency ?? fx.base, fx.base, fx.rates);
+    return rate === null ? null : v * rate;
+  };
+
   const amountLabel = (
     e: Plan["income"][number] | Plan["expenses"][number],
     kind: "income" | "expense",
@@ -85,73 +141,130 @@ export function Timeline({
     if (eventFigureRejected(kind, e)) return "Invalid";
     const yr = annual(e, plan.income);
     if (e.type === "bonus" && "percentOfSalary" in e && e.percentOfSalary && yr !== null)
-      return `≈ ${f.money(yr, true)}/yr`;
-    return `${f.moneyIn(e.amount.value, e.currency ?? f.currency, true)}${amountUnit(e)}`;
+      return `≈ ${money(yr, e.currency)}/yr`;
+    return `${money(e.amount.value, e.currency)}${amountUnit(e)}`;
   };
 
-  const toBars = (
+  const eventItems = (
     items: (Plan["income"][number] | Plan["expenses"][number])[],
-    base: number,
     kind: "income" | "expense",
-  ): Bar[] =>
-    items.flatMap((e, i) => {
+  ): Item[] =>
+    items.flatMap((e) => {
       const s = resolveRef(e.range.start, tctx);
       if (s === null) return [];
       const once = e.frequency === "once";
       const en = once ? s + 1 : resolveRef(e.range.end, tctx);
+      const amount = amountLabel(e, kind);
       return [
         {
           id: e.id,
-          name: e.name,
+          name: e.name || "Untitled",
+          kind,
           start: s,
           end: en === null ? planEnd : en,
           open: en === null,
           once,
           enabled: e.enabled,
-          color: appearanceColor(e.appearance?.color, base + i),
-          label: amountLabel(e, kind),
+          amount,
+          yearly: toBaseYearly(once ? e.amount.value : annual(e, plan.income), e.currency),
+          key: `${kind}|${e.name}|${amount}|${e.enabled}`,
         },
       ];
     });
 
-  const income = pack(toBars(plan.income, 0, "income").filter(inView));
-  const expenses = pack(toBars(plan.expenses, 3, "expense").filter(inView));
-  const flows = pack(
-    plan.flows
-      .flatMap((fl, i) => {
-        const s = resolveRef(fl.range.start, tctx);
-        if (s === null) return [];
-        const en = resolveRef(fl.range.end, tctx);
-        return [
-          {
-            id: fl.id,
-            name: fl.name,
-            start: s,
-            end: en ?? planEnd,
-            open: en === null,
-            once: false,
-            enabled: fl.enabled,
-            color: `var(--chart-${(i % 4) + 2})`,
-            label: `#${i + 1}`,
-          },
-        ];
-      })
-      .filter(inView),
-  );
+  const flowItems: Item[] = plan.flows.flatMap((fl, i) => {
+    const s = resolveRef(fl.range.start, tctx);
+    if (s === null) return [];
+    const en = resolveRef(fl.range.end, tctx);
+    const a = flowAmount(fl);
+    const amount = a
+      ? `${money(a.value, undefined)}${amountUnit({ type: "flow", frequency: a.frequency })}`
+      : "";
+    return [
+      {
+        id: fl.id,
+        // Its place in the saving order leads, so it stays visible on a short bar.
+        name: `${showFlowOrder ? `#${i + 1} ` : ""}${fl.name || "Untitled"}`,
+        kind: "flow" as const,
+        start: s,
+        end: en ?? planEnd,
+        open: en === null,
+        once: false,
+        enabled: fl.enabled,
+        amount,
+        yearly: a ? a.value * FREQUENCY_PER_YEAR[a.frequency] : null,
+        // Saving order matters, so flows are never merged.
+        key: `flow|${fl.id}`,
+      },
+    ];
+  });
+
+  const all = [
+    ...eventItems(plan.income, "income"),
+    ...eventItems(plan.expenses, "expense"),
+    ...flowItems,
+  ].filter(inView);
+  const oneOffs = all.filter((b) => isOneOff(b.start, b.end, b.once));
+  const long = all.filter((b) => !isOneOff(b.start, b.end, b.once));
+
+  const lay = (kind: RowKind): DrawnBar[][] => {
+    const items = mergeAdjacent(long.filter((b) => b.kind === kind));
+    const rowMax = Math.max(0, ...items.map((b) => b.yearly ?? 0));
+    const bars = items.map((b): DrawnBar => {
+      const x0 = x(b.start);
+      const w = Math.max(6, x(b.end) - x0);
+      const full = b.amount ? `${b.name} ${b.amount}` : b.name;
+      const h = barThickness(b.yearly, rowMax);
+      if (w >= labelWidth(full) + 14)
+        return { ...b, x0, w, h, inside: "full", beside: null, left: x0, right: x0 + w };
+      if (w >= labelWidth(b.name) + 14)
+        return { ...b, x0, w, h, inside: "name", beside: null, left: x0, right: x0 + w };
+      // Too short for its name: the label goes beside the bar, or (no room either side) inside it,
+      // cut short with the full text in the tooltip.
+      const lw = labelWidth(full);
+      const side = besideSide(x0, w, lw, width, 6);
+      if (!side) return { ...b, x0, w, h, inside: "name", beside: null, left: x0, right: x0 + w };
+      return {
+        ...b,
+        x0,
+        w,
+        h,
+        inside: "",
+        beside: { text: full, flip: side === "left" },
+        left: side === "left" ? x0 - 6 - lw : x0,
+        right: side === "left" ? x0 + w : x0 + w + 6 + lw,
+      };
+    });
+    return packLanes(bars, LANE_GAP);
+  };
+
+  const income = lay("income");
+  const expenses = lay("expense");
+  const flows = lay("flow");
+
+  // One-offs: a dot with its label beside it, stacked onto extra lines rather than overlapping.
+  const dots = oneOffs
+    .map((b) => {
+      const text = b.amount ? `${b.name} ${b.amount}` : b.name;
+      const ext = labelExtent(x(b.start), labelWidth(text) + 8, width, 8);
+      return { b, text, ext };
+    })
+    .sort((a, c) => a.ext.left - c.ext.left);
+  const dotLines = stackLabels(dots.map((d) => d.ext));
+
   const milestones = plan.milestones
     .filter((m) => m.enabled)
-    .map((m, i) => ({ m, at: tctx.milestoneMonth[m.id] ?? null, i }))
+    .map((m) => ({ m, at: tctx.milestoneMonth[m.id] ?? null }))
     .filter(
-      (x): x is { m: Plan["milestones"][number]; at: number; i: number } =>
-        x.at !== null && x.at >= start && x.at <= end,
+      (v): v is { m: Plan["milestones"][number]; at: number } =>
+        v.at !== null && v.at >= start && v.at <= end,
     )
-    .sort((a, b) => a.at - b.at);
-  // Alternate milestone labels over two rows when close together.
-  const msRows: number[] = [];
-  milestones.forEach((ms, k) => {
-    const prev = milestones[k - 1];
-    msRows.push(prev && x(ms.at) - x(prev.at) < 110 ? 1 - (msRows[k - 1] ?? 0) : 0);
-  });
+    .sort((a, b) => a.at - b.at)
+    .map((v) => {
+      const w = Math.min(MILESTONE_LABEL_MAX, labelWidth(v.m.name || "Untitled")) + 14;
+      return { ...v, ext: labelExtent(x(v.at), w, width, 2) };
+    });
+  const msLines = stackLabels(milestones.map((v) => v.ext));
 
   const personRowH = 24;
 
@@ -170,20 +283,39 @@ export function Timeline({
     </div>
   );
 
+  const when = (b: { start: number; end: number; once: boolean; open: boolean }) =>
+    `${formatMonthIndex(b.start, f.locale)}${b.once ? "" : ` to ${b.open ? "the end of the plan" : formatMonthIndex(b.end, f.locale)}`}`;
+
+  const open =
+    (kind: TimelineTarget["kind"], b: DrawnBar) => (e: MouseEvent<HTMLButtonElement>) => {
+      if (b.parts.length === 1) return onOpen({ kind, id: b.id });
+      const r = e.currentTarget.getBoundingClientRect();
+      const month = scale.monthAt(b.x0 + (e.clientX - r.left));
+      onOpen({ kind, id: partAt(b.parts, month).id });
+    };
+
   const lane = (
     title: string,
-    lanes: Bar[][],
-    kind: TimelineTarget["kind"],
+    lanes: DrawnBar[][],
+    kind: RowKind,
     empty: string,
     total: number,
   ) => {
-    const h = Math.max(1, lanes.length) * (ROW_H + 4) + 6;
+    const heights = lanes.map((l) => Math.max(...l.map((b) => b.h)));
+    const tops = heights.map(
+      (_, i) => 4 + heights.slice(0, i).reduce((a, h) => a + h + LANE_GAP, 0),
+    );
+    const h =
+      Math.max(MAX_BAR, tops.length ? tops[tops.length - 1]! + heights[heights.length - 1]! : 0) +
+      6;
+    const color = ROW_COLOR[kind];
     return (
       <div className="flex border-t border-border/70">
         {rowLabel(
-          <span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2 rounded-sm" style={{ background: color }} />
             {title}
-            <span className="ml-1 font-normal text-ink-3">{total || ""}</span>
+            <span className="font-normal text-ink-3">{total || ""}</span>
           </span>,
           h,
         )}
@@ -193,50 +325,105 @@ export function Timeline({
           ) : null}
           {lanes.map((l, li) =>
             l.map((b) => {
-              const left = x(b.start);
-              const w = Math.max(b.once ? 10 : 6, x(b.end) - left);
+              const top = tops[li]! + (heights[li]! - b.h) / 2;
+              const merged = b.parts.length > 1 ? ` (${b.parts.length} items back to back)` : "";
               return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => onOpen({ kind, id: b.id })}
-                  aria-label={`${b.name}: ${formatMonthIndex(b.start, f.locale)}${b.once ? "" : ` to ${b.open ? "never" : formatMonthIndex(b.end, f.locale)}`}, ${b.label}${b.enabled ? "" : " (off)"}`}
-                  title={`${b.name} · ${b.label}\n${formatMonthIndex(b.start, f.locale)}${b.once ? "" : ` → ${b.open ? "…" : formatMonthIndex(b.end, f.locale)}`}`}
-                  className={cn(
-                    "group absolute flex items-center overflow-hidden rounded-[5px] px-1.5 text-left text-[11px] font-medium whitespace-nowrap transition-[filter,box-shadow] hover:brightness-95 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-focus",
-                    !b.enabled && "opacity-45",
-                    b.once && "justify-center rounded-full px-0",
-                  )}
-                  style={{
-                    left,
-                    width: w,
-                    top: 4 + li * (ROW_H + 4),
-                    height: ROW_H,
-                    background: `color-mix(in oklab, ${b.color} ${b.enabled ? 22 : 10}%, var(--surface))`,
-                    boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${b.color} 55%, transparent)`,
-                    borderLeftWidth: b.once ? 0 : 3,
-                    borderLeftStyle: b.enabled ? "solid" : "dashed",
-                    borderLeftColor: b.color,
-                    color: "var(--ink)",
-                  }}
-                >
-                  {b.once ? (
-                    <span className="size-1.5 rounded-full" style={{ background: b.color }} />
-                  ) : w > 60 ? (
-                    <span className="truncate">{b.name}</span>
-                  ) : null}
-                  {!b.once && w > 150 ? (
-                    <span className="num ml-1.5 truncate font-normal text-ink-2">{b.label}</span>
-                  ) : null}
-                  {b.open && !b.once ? (
-                    <span aria-hidden className="ml-auto pl-1 text-ink-2">
-                      ›
+                <div key={b.id}>
+                  <button
+                    type="button"
+                    data-testid="timeline-bar"
+                    data-height={b.h}
+                    onClick={open(kind === "expense" ? "expense" : kind, b)}
+                    aria-label={`${b.name}: ${when(b)}${b.amount ? `, ${b.amount}` : ""}${b.enabled ? "" : " (off)"}${merged}`}
+                    title={`${b.name}${b.amount ? ` · ${b.amount}` : ""}\n${when(b)}${merged}`}
+                    className={cn(
+                      "group absolute flex items-center overflow-hidden rounded-[5px] px-1.5 text-left text-[11px] font-medium whitespace-nowrap transition-[filter,box-shadow] hover:brightness-95 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-focus",
+                      !b.enabled && "opacity-45",
+                    )}
+                    style={{
+                      left: b.x0,
+                      width: b.w,
+                      top,
+                      height: b.h,
+                      background: `color-mix(in oklab, ${color} ${b.enabled ? 24 : 10}%, var(--surface))`,
+                      boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${color} 55%, transparent)`,
+                      borderLeftWidth: 3,
+                      borderLeftStyle: b.enabled ? "solid" : "dashed",
+                      borderLeftColor: color,
+                      color: "var(--ink)",
+                    }}
+                  >
+                    {b.inside ? <span className="truncate">{b.name}</span> : null}
+                    {b.inside === "full" && b.amount ? (
+                      <span className="num ml-1.5 truncate font-normal text-ink-2">{b.amount}</span>
+                    ) : null}
+                    {b.open ? (
+                      <span aria-hidden className="ml-auto pl-1 text-ink-2">
+                        ›
+                      </span>
+                    ) : null}
+                  </button>
+                  {b.beside ? (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute text-[11px] font-medium whitespace-nowrap text-ink"
+                      style={{
+                        top: top + b.h / 2 - 8,
+                        lineHeight: "16px",
+                        ...(b.beside.flip ? { right: width - b.x0 + 6 } : { left: b.x0 + b.w + 6 }),
+                      }}
+                    >
+                      {b.beside.text}
                     </span>
                   ) : null}
-                </button>
+                </div>
               );
             }),
           )}
+        </div>
+      </div>
+    );
+  };
+
+  const oneOffRow = () => {
+    if (!dots.length) return null;
+    const h = dotLines.lines * DOT_LINE + 8;
+    return (
+      <div className="flex border-t border-border/70">
+        {rowLabel(<span>One-offs</span>, h)}
+        <div className="relative" style={{ ...grid, height: h }}>
+          {dots.map(({ b, text, ext }, k) => {
+            const kind = b.kind === "flow" ? "flow" : b.kind;
+            const color = ROW_COLOR[b.kind];
+            return (
+              <button
+                key={b.id}
+                type="button"
+                data-testid="timeline-dot"
+                data-line={dotLines.line[k]}
+                onClick={() => onOpen({ kind, id: b.id })}
+                aria-label={`${b.name}: ${when(b)}${b.amount ? `, ${b.amount}` : ""}${b.enabled ? "" : " (off)"}`}
+                title={`${text}\n${when(b)}`}
+                className={cn(
+                  "group absolute flex items-center gap-1.5 rounded px-0.5 text-[11px] font-medium whitespace-nowrap text-ink focus-visible:ring-2 focus-visible:ring-focus",
+                  ext.flip && "flex-row-reverse",
+                  !b.enabled && "opacity-45",
+                )}
+                style={{
+                  top: 4 + dotLines.line[k]! * DOT_LINE,
+                  height: DOT_LINE - 2,
+                  ...(ext.flip ? { right: width - x(b.start) - 6 } : { left: x(b.start) - 6 }),
+                }}
+              >
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-full ring-2 ring-surface"
+                  style={{ background: color }}
+                />
+                <span className="group-hover:text-accent">{text}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     );
@@ -273,6 +460,7 @@ export function Timeline({
             <span className="inline-flex items-center gap-1">
               <span className="h-3 w-px bg-ochre" /> Today
             </span>
+            <span>Thicker bar = larger amount</span>
             <span>Click anything to edit</span>
           </div>
         ) : null}
@@ -369,7 +557,7 @@ export function Timeline({
                           className="num absolute top-1 rounded bg-surface px-1 text-[10.5px] text-ink-2"
                           style={{
                             left: x(y * 12),
-                            transform: `translateX(${edgeShift(x(y * 12), width)})`,
+                            transform: `translateX(${edgeShift(x(y * 12), width, 10)})`,
                           }}
                         >
                           {age}
@@ -391,37 +579,44 @@ export function Timeline({
 
             {/* milestones */}
             <div className="flex border-t border-border/70">
-              {rowLabel(<span>Milestones</span>, 44)}
-              <div className="relative" style={{ ...grid, height: 44 }}>
-                {milestones.map(({ m, at, i }, k) => (
+              {rowLabel(<span>Milestones</span>, msLines.lines * MILESTONE_LINE + 8)}
+              <div
+                className="relative"
+                style={{ ...grid, height: msLines.lines * MILESTONE_LINE + 8 }}
+              >
+                {milestones.map(({ m, at, ext }, k) => (
                   <button
                     key={m.id}
                     type="button"
+                    data-testid="timeline-milestone"
+                    data-line={msLines.line[k]}
                     onClick={() => onOpen({ kind: "milestone", id: m.id })}
                     aria-label={`${m.name}, ${formatMonthIndex(at, f.locale)}`}
+                    title={`${m.name}\n${formatMonthIndex(at, f.locale)}`}
                     className={cn(
                       "group absolute flex items-center gap-1 rounded focus-visible:ring-2 focus-visible:ring-focus",
-                      x(at) > width - 150 && "flex-row-reverse",
+                      ext.flip && "flex-row-reverse",
                     )}
                     style={{
-                      left: x(at),
-                      top: 4 + msRows[k]! * 19,
-                      transform:
-                        x(at) > width - 150 ? "translateX(calc(-100% + 5px))" : "translateX(-5px)",
+                      top: 4 + msLines.line[k]! * MILESTONE_LINE,
+                      ...(ext.flip ? { right: width - x(at) - 5 } : { left: x(at) - 5 }),
                     }}
                   >
                     <span
-                      className="size-2.5 rotate-45 rounded-[2px] ring-2 ring-surface"
-                      style={{ background: appearanceColor(m.appearance?.color, i + 2) }}
+                      className="size-2.5 shrink-0 rotate-45 rounded-[2px] ring-2 ring-surface"
+                      style={{ background: ROW_COLOR.milestone }}
                     />
-                    <span className="max-w-[140px] truncate rounded bg-surface/90 px-0.5 text-[11px] font-medium text-ink group-hover:text-accent">
+                    <span
+                      className="truncate rounded bg-surface/90 px-0.5 text-[11px] font-medium text-ink group-hover:text-accent"
+                      style={{ maxWidth: MILESTONE_LABEL_MAX }}
+                    >
                       {m.name}
                     </span>
                   </button>
                 ))}
                 {milestones.length === 0 ? (
-                  <div className="absolute top-3 left-2 flex items-center gap-1 text-[11px] text-ink-3">
-                    <Flag className="size-3" /> No milestones resolve in range
+                  <div className="absolute top-1.5 left-2 flex items-center gap-1 text-[11px] text-ink-3">
+                    <Flag className="size-3" /> No milestones in these years
                   </div>
                 ) : null}
               </div>
@@ -448,6 +643,7 @@ export function Timeline({
               emptyText(plan.flows.length, "No flows yet"),
               plan.flows.length,
             )}
+            {oneOffRow()}
           </div>
         </div>
       )}

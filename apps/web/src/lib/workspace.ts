@@ -200,8 +200,8 @@ export function makeFormatter(opts: FormatOptions, hidden = amountsHidden()) {
     money: (v: number, compact = false) => formatMoney(v, { ...opts, compact }),
     percent: (v: number, d = 1) => formatPercent(v, opts.locale, d),
     /** An amount in another currency (original-currency figures of foreign holdings). */
-    moneyIn: (v: number, currency: string, compact = false) =>
-      formatMoney(v, { locale: opts.locale, currency, compact }),
+    moneyIn: (v: number, currency: string, compact = false, code = false) =>
+      formatMoney(v, { locale: opts.locale, currency, compact, code }),
     number: (v: number, d = 0) => formatNumber(v, opts.locale, d),
     /** "+£1,200" / "−£300", or "£0" for nothing. */
     signed: (v: number, compact = false) =>

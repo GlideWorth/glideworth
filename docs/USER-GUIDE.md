@@ -79,6 +79,16 @@ success settings; in Ideas and checks the tax strategy, Roth conversion, strateg
 sensitivity and guardrail panels; and in Settings check-ins, share links, connected apps, the audit log, API keys,
 webhooks and AI & integrations.
 
+**Results in Simple view.** The Results page opens with one sentence on whether every year's spending is covered
+(or the year the money runs short), then a single line of what you have over time, the same chart as the plan
+editor's, with milestones marked and the years after you stop working shaded. **Next 15 years / Whole plan** sets
+how much time it shows. **Show what it's made of** swaps the line for the stacked chart by account type in the
+same place, without switching the app to Detailed; **Show one line** goes back. Point at the line, or click it and
+use the arrow keys, to read a year, and click (or press Enter) to open it. The year-by-year table starts with the
+year, each person's age, money in, spending, tax and what you have; **Columns** adds any other column and **CSV**
+downloads it. Simple and Detailed remember their columns separately. The chart type, series, axis, patterns,
+Annualised and the other zoom ranges are in Detailed.
+
 **Assumptions we made for you.** Guided setup asks only a few questions, so it fills in the rest itself. Straight
 after setup the dashboard shows a card that lists those choices in plain words, read from your plan: how long the
 plan runs (to age 92 unless you said otherwise), the State Pension or Social Security it includes (in the UK, the

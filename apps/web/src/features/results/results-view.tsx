@@ -25,6 +25,9 @@ import { useAnalysis } from "./use-analysis";
 import { YearDetailSheet } from "./year-detail";
 import { YearTable } from "./year-table";
 import { PrivateText } from "../../components/ui/private-text";
+import { useViewMode } from "../../lib/view-mode";
+import { SimpleProjectionCard, VerdictBanner } from "./simple-results";
+import { resultsVerdict } from "./verdict";
 
 export function ChartControls({ people }: { people: { id: string; name: string }[] }) {
   const mode = useChartPrefs((s) => s.projectionMode);
@@ -97,22 +100,51 @@ export function ResultsView() {
   const primary = doc?.household.people.find((p) => p.role === "primary");
   const ewWarn = result?.warnings.filter((w) => w.code === "EARLY_WITHDRAWAL_PENALTY") ?? [];
   const warns = result?.warnings.filter((w) => w.severity !== "info") ?? [];
+  const simple = useViewMode().mode === "simple";
+  const verdict = useMemo(
+    () => (simple && result ? resultsVerdict(result, basis, (v) => f.money(v, true)) : null),
+    [simple, result, basis, f],
+  );
 
   return (
     <Page
       title="Results"
       description={
         plan
-          ? `Deterministic projection of “${plan.name}”. Hover or tap for a breakdown; select any year to open it.`
+          ? simple
+            ? `How “${plan.name}” plays out, year by year. Select any year to see what happens in it.`
+            : `Deterministic projection of “${plan.name}”. Hover or tap for a breakdown; select any year to open it.`
           : undefined
       }
       actions={
-        ms !== undefined && result ? (
+        !simple && ms !== undefined && result ? (
           <Badge>{`${result.periods.length} years · ${ms.toFixed(0)} ms in a worker`}</Badge>
         ) : null
       }
     >
-      {result && last ? (
+      {verdict ? <VerdictBanner verdict={verdict} /> : null}
+      {result && last && simple ? (
+        <div className="grid grid-cols-1 gap-x-4 gap-y-4 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card sm:grid-cols-3 sm:gap-x-6">
+          <Stat
+            label="Stop working"
+            value={result.summary.retirementYear ?? "—"}
+            sub={primary ? `${primary.name}’s retirement milestone` : undefined}
+          />
+          <Stat
+            label={`What you have in ${last.year}`}
+            value={f.money(conv(last, last.totals.netWorth, basis, "netWorth"), true)}
+            sub={basis === "real" ? "Today's money" : "Future money"}
+          />
+          <Stat
+            label="Tax over your lifetime"
+            value={f.money(
+              basis === "real" ? result.summary.lifetimeTaxesReal : result.summary.lifetimeTaxes,
+              true,
+            )}
+            sub={plan?.tax.mode === "flat" ? "Flat-rate estimate" : "Estimated"}
+          />
+        </div>
+      ) : result && last ? (
         <div className="grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-4 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-4">
           <Stat
             label="Plan outcome"
@@ -152,81 +184,95 @@ export function ResultsView() {
         />
       ) : null}
 
-      <Card>
-        <CardHeader
-          eyebrow="Projection"
-          title={MODE_LABEL[mode]}
-          actions={
-            <Badge tone="neutral">{basis === "real" ? "Today's money" : "Future money"}</Badge>
-          }
+      {simple && result && doc && plan ? (
+        <SimpleProjectionCard
+          doc={doc}
+          plan={plan}
+          result={result}
+          basis={basis}
+          index={index}
+          locale={f.locale}
+          currency={f.currency}
+          selected={selected}
+          onSelectYear={setSelected}
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
-          <ChartControls people={index.people} />
-          {result ? <PartialYearToggle periods={result.periods} /> : null}
-          {presets.length > 1 ? (
-            <div className="max-w-full overflow-x-auto">
-              <Segmented
-                aria-label="Display range"
-                size="sm"
-                value={rangeId}
-                onChange={(id) => {
-                  const p = presets.find((x) => x.id === id);
-                  setRangeId(id);
-                  if (p) setRange({ start: p.start, end: p.end });
-                }}
-                options={presets.map((p) => ({ value: p.id, label: p.label }))}
+      ) : (
+        <Card>
+          <CardHeader
+            eyebrow="Projection"
+            title={MODE_LABEL[mode]}
+            actions={
+              <Badge tone="neutral">{basis === "real" ? "Today's money" : "Future money"}</Badge>
+            }
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
+            <ChartControls people={index.people} />
+            {result ? <PartialYearToggle periods={result.periods} /> : null}
+            {presets.length > 1 ? (
+              <div className="max-w-full overflow-x-auto">
+                <Segmented
+                  aria-label="Display range"
+                  size="sm"
+                  value={rangeId}
+                  onChange={(id) => {
+                    const p = presets.find((x) => x.id === id);
+                    setRangeId(id);
+                    if (p) setRange({ start: p.start, end: p.end });
+                  }}
+                  options={presets.map((p) => ({ value: p.id, label: p.label }))}
+                />
+              </div>
+            ) : null}
+          </div>
+          <CardBody className="pt-3">
+            {isLoading ? (
+              <ChartLoading
+                height={400}
+                label={plan ? "Simulating in a background worker…" : "Loading your plan…"}
               />
-            </div>
-          ) : null}
-        </div>
-        <CardBody className="pt-3">
-          {isLoading ? (
-            <ChartLoading
-              height={400}
-              label={plan ? "Simulating in a background worker…" : "Loading your plan…"}
-            />
-          ) : null}
-          {error ? <ErrorState error={error} title="Simulation failed" /> : null}
-          {!isLoading && !error && !result ? (
-            <EmptyState
-              title="No plan to show yet"
-              action={
-                <Button asChild size="sm">
-                  <Link to="/plans">Create a plan</Link>
-                </Button>
-              }
-            />
-          ) : null}
-          {result ? (
-            <ProjectionChart
-              result={result}
-              basis={basis}
-              locale={f.locale}
-              currency={f.currency}
-              index={index}
-              plan={plan}
-              mode={mode}
-              kind={kind}
-              axis={axis}
-              selected={selected}
-              onSelectYear={setSelected}
-              range={range}
-              onRangeChange={() => setRangeId("custom")}
-              height={420}
-              annualise={annualise}
-            />
-          ) : null}
-          {result ? (
-            <p className="mt-1 text-[11.5px] text-ink-3">
-              Drag the slider or hold Shift and scroll to zoom. Flags mark milestones; triangles
-              mark income starting or ending; diamonds mark one-off costs.
-              {hasPartialPeriods(result.periods)
-                ? " Years marked * are partial (the plan starts or ends part-way through them)."
-                : ""}
-            </p>
-          ) : null}
-        </CardBody>
-      </Card>
+            ) : null}
+            {error ? <ErrorState error={error} title="Simulation failed" /> : null}
+            {!isLoading && !error && !result ? (
+              <EmptyState
+                title="No plan to show yet"
+                action={
+                  <Button asChild size="sm">
+                    <Link to="/plans">Create a plan</Link>
+                  </Button>
+                }
+              />
+            ) : null}
+            {result ? (
+              <ProjectionChart
+                result={result}
+                basis={basis}
+                locale={f.locale}
+                currency={f.currency}
+                index={index}
+                plan={plan}
+                mode={mode}
+                kind={kind}
+                axis={axis}
+                selected={selected}
+                onSelectYear={setSelected}
+                range={range}
+                onRangeChange={() => setRangeId("custom")}
+                height={420}
+                annualise={annualise}
+              />
+            ) : null}
+            {result ? (
+              <p className="mt-1 text-[11.5px] text-ink-3">
+                Drag the slider or hold Shift and scroll to zoom. Flags mark milestones; triangles
+                mark income starting or ending; diamonds mark one-off costs.
+                {hasPartialPeriods(result.periods)
+                  ? " Years marked * are partial (the plan starts or ends part-way through them)."
+                  : ""}
+              </p>
+            ) : null}
+          </CardBody>
+        </Card>
+      )}
 
       {result ? (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -301,7 +347,7 @@ export function ResultsView() {
           <Card>
             <CardHeader
               eyebrow="Year by year"
-              title="Data table"
+              title={simple ? "The numbers" : "Data table"}
               actions={<Table2 className="size-4 text-ink-3" aria-hidden />}
             />
             <YearTable
@@ -310,6 +356,7 @@ export function ResultsView() {
               index={index}
               selected={selected}
               onSelect={setSelected}
+              simple={simple}
               fileName={`glideworth-${plan?.name.toLowerCase().replace(/\W+/g, "-") ?? "plan"}`}
             />
           </Card>

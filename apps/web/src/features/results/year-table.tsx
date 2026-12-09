@@ -1,4 +1,8 @@
-/** Year-by-year table with a column chooser and CSV export (respects today's/future money). */
+/**
+ * Year-by-year table with a column chooser and CSV export (respects today's/future money). In
+ * Simple view it starts with fewer columns under plainer names, keeps its own column choice, and
+ * always shows actual months (the Annualised switch is Detailed-only).
+ */
 import type { ProjectionResult, ValueBasis } from "@glideworth/core";
 import { Columns3, Download } from "lucide-react";
 import { Popover } from "radix-ui";
@@ -20,6 +24,38 @@ import {
   yearCell,
 } from "./model";
 
+/** Plainer column names in Simple view. */
+const SIMPLE_LABEL: Record<string, string> = {
+  income: "Money in",
+  spending: "Spending",
+  taxes: "Tax",
+  netWorth: "What you have",
+};
+/** Simple view's default columns, in this order (each person's age goes after the year). */
+const SIMPLE_ORDER = ["year", "age", "income", "spending", "taxes", "netWorth"];
+
+/** The table's columns in a view: Detailed is the full list as it is; Simple relabels and reorders. */
+export function columnsForView(all: ColumnDef[], simple: boolean): ColumnDef[] {
+  if (!simple) return all;
+  const rank = (c: ColumnDef) => {
+    const i = SIMPLE_ORDER.indexOf(c.id.startsWith("age:") ? "age" : c.id);
+    return i < 0 ? SIMPLE_ORDER.length : i;
+  };
+  return all
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+    .map(({ c }) => {
+      if (c.id.startsWith("age:")) return { ...c, label: `${c.label.replace(/ age$/, "")}'s age` };
+      const label = SIMPLE_LABEL[c.id];
+      return label ? { ...c, label } : c;
+    });
+}
+
+/** The columns Simple view shows until the person chooses others. */
+export function simpleDefaultColumns(all: ColumnDef[]): string[] {
+  return all.filter((c) => c.id.startsWith("age:") || SIMPLE_ORDER.includes(c.id)).map((c) => c.id);
+}
+
 export function YearTable({
   result,
   basis,
@@ -28,6 +64,7 @@ export function YearTable({
   onSelect,
   fileName = "glideworth-projection",
   maxHeight = 420,
+  simple = false,
 }: {
   result: ProjectionResult;
   basis: ValueBasis;
@@ -36,18 +73,31 @@ export function YearTable({
   onSelect?: (i: number) => void;
   fileName?: string;
   maxHeight?: number;
+  /** Simple view: fewer, plainer columns and no Annualised switch. */
+  simple?: boolean;
 }) {
   const f = useFormat();
-  const annualise = useAnnualise();
+  const annualiseChoice = useAnnualise();
+  const annualise = simple ? false : annualiseChoice;
   const partial = result.periods.filter(isPartialPeriod);
-  const all = useMemo(() => tableColumns(result, index), [result, index]);
-  const chosen = useChartPrefs((s) => s.tableColumns);
-  const setChosen = useChartPrefs((s) => s.setTableColumns);
+  const all = useMemo(
+    () => columnsForView(tableColumns(result, index), simple),
+    [result, index, simple],
+  );
+  const detailedChosen = useChartPrefs((s) => s.tableColumns);
+  const simpleChosen = useChartPrefs((s) => s.simpleTableColumns);
+  const setDetailed = useChartPrefs((s) => s.setTableColumns);
+  const setSimple = useChartPrefs((s) => s.setSimpleTableColumns);
+  const chosen = simple ? simpleChosen : detailedChosen;
+  const setChosen = simple ? setSimple : setDetailed;
   const cols = useMemo(() => {
-    const ids = chosen ?? all.filter((c) => c.defaultOn).map((c) => c.id);
+    const defaults = simple
+      ? simpleDefaultColumns(all)
+      : all.filter((c) => c.defaultOn).map((c) => c.id);
+    const ids = chosen ?? defaults;
     const picked = all.filter((c) => ids.includes(c.id));
-    return picked.length ? picked : all.filter((c) => c.defaultOn);
-  }, [all, chosen]);
+    return picked.length ? picked : all.filter((c) => defaults.includes(c.id));
+  }, [all, chosen, simple]);
 
   const fmt = (c: ColumnDef, v: number | string | null) => {
     if (v === null || v === undefined) return "—";
@@ -70,7 +120,7 @@ export function YearTable({
           {result.periods.length} years · {cols.length} columns ·{" "}
           {basis === "real" ? "today's money" : "future money"}
         </span>
-        <PartialYearToggle periods={result.periods} />
+        {simple ? null : <PartialYearToggle periods={result.periods} />}
         <Popover.Root>
           <Popover.Trigger asChild>
             <Button size="sm" variant="secondary">
@@ -184,9 +234,11 @@ export function YearTable({
         <p className="border-t border-border px-3 py-2 text-[11.5px] text-ink-3">
           * Partial {partial.length === 1 ? "year" : "years"}:{" "}
           {partial.map((p) => periodLabel(p)).join("; ")}.{" "}
-          {annualise
-            ? "Income, spending, taxes and other money moved are shown scaled to a full year; balances are actual. The CSV has the actual amounts."
-            : "Money moved in those years covers only those months; choose Annualised to compare them with full years."}
+          {simple
+            ? "Money moved in those years covers only those months."
+            : annualise
+              ? "Income, spending, taxes and other money moved are shown scaled to a full year; balances are actual. The CSV has the actual amounts."
+              : "Money moved in those years covers only those months; choose Annualised to compare them with full years."}
         </p>
       ) : null}
     </div>

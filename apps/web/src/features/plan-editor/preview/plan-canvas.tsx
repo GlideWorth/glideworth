@@ -317,7 +317,20 @@ export function valueAt(points: PeriodPoint[], month: number): number | null {
   return points[points.length - 1]!.value;
 }
 
-function CanvasChart({
+/** When the plan's primary person stops working (the engine's retirement year), as a month index. */
+export function retiredFrom(plan: Plan, tctx: TimeContext): number | null {
+  const primary = tctx.people.find((p) => p.role === "primary");
+  const m = plan.milestones.find(
+    (x) => x.enabled && x.kind === "retirement" && (!x.personId || x.personId === primary?.id),
+  );
+  return m ? (tctx.milestoneMonth[m.id] ?? null) : null;
+}
+
+/**
+ * What you have over time as one line, with milestones marked. Shared by the plan editor's pinned
+ * chart and the Results page in Simple view.
+ */
+export function CanvasChart({
   plan,
   tctx,
   scale,
@@ -325,6 +338,8 @@ function CanvasChart({
   change,
   basis,
   height,
+  shadeRetired = false,
+  onPick,
 }: {
   plan: Plan;
   tctx: TimeContext;
@@ -333,6 +348,10 @@ function CanvasChart({
   change: LastChange | null;
   basis: ValueBasis;
   height: number;
+  /** Shade the years after the primary person stops working, labelled "Retired". */
+  shadeRetired?: boolean;
+  /** Called with a period index when a year is clicked, or Enter is pressed on it. */
+  onPick?: (periodIndex: number) => void;
 }) {
   const f = useFormat();
   const points = useMemo(() => periodPoints(result, basis), [result, basis]);
@@ -355,6 +374,7 @@ function CanvasChart({
         }),
     [plan.milestones, tctx, scale.start, scale.end, points],
   );
+  const retired = shadeRetired ? retiredFrom(plan, tctx) : null;
   const build = useCallback(
     (t: ChartTokens) =>
       buildOption(t, {
@@ -365,10 +385,11 @@ function CanvasChart({
           ? points.filter((p) => result.periods[p.index]!.totals.shortfall > 0.5)
           : [],
         marks,
+        retired: retired !== null && retired < scale.end ? Math.max(retired, scale.start) : null,
         locale: f.locale,
         currency: f.currency,
       }),
-    [scale, points, beforePoints, result, marks, f.locale, f.currency],
+    [scale, points, beforePoints, result, marks, retired, f.locale, f.currency],
   );
   if (!result)
     return <div style={{ height }} className="animate-pulse rounded-lg bg-surface-2/60" />;
@@ -386,6 +407,7 @@ function CanvasChart({
         before={showBefore ? beforePoints : null}
         marks={marks}
         height={height}
+        onPick={onPick}
       />
     </div>
   );
@@ -402,6 +424,8 @@ function buildOption(
     before: PeriodPoint[];
     shortfall: PeriodPoint[];
     marks: Mark[];
+    /** Month the retired shading starts at, or null for none. */
+    retired: number | null;
     locale: string;
     currency: string;
   },
@@ -480,6 +504,22 @@ function buildOption(
           },
         },
         data: o.points.map(xy),
+        ...(o.retired !== null
+          ? {
+              markArea: {
+                silent: true,
+                itemStyle: { color: t.ink, opacity: t.theme === "dark" ? 0.06 : 0.045 },
+                label: {
+                  show: true,
+                  position: "insideBottom",
+                  distance: 4,
+                  color: t.ink3,
+                  fontSize: 11,
+                },
+                data: [[{ name: "Retired", xAxis: o.retired }, { xAxis: o.scale.end }]],
+              },
+            }
+          : {}),
         z: 2,
       },
       {
@@ -534,6 +574,7 @@ function Cursor({
   before,
   marks,
   height,
+  onPick,
 }: {
   scale: TimeScale;
   tctx: TimeContext;
@@ -541,6 +582,7 @@ function Cursor({
   before: PeriodPoint[] | null;
   marks: Mark[];
   height: number;
+  onPick?: ((periodIndex: number) => void) | undefined;
 }) {
   const f = useFormat();
   const month = useTimeCursor((s) => s.month);
@@ -559,6 +601,11 @@ function Cursor({
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!visible.length) return;
+    if (onPick && (e.key === "Enter" || e.key === " ") && point) {
+      e.preventDefault();
+      onPick(point.index);
+      return;
+    }
     const i = point ? visible.indexOf(point) : 0;
     const to = {
       ArrowRight: i + 1,
@@ -590,7 +637,11 @@ function Cursor({
         aria-valuemin={visible[0]?.year}
         aria-valuemax={visible[visible.length - 1]?.year}
         aria-valuenow={point?.year ?? visible[0]?.year}
-        aria-valuetext={text?.spoken ?? "Use the arrow keys to move through the years"}
+        aria-valuetext={
+          text
+            ? `${text.spoken}${onPick ? ". Press Enter to open this year" : ""}`
+            : "Use the arrow keys to move through the years"
+        }
         className="absolute rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus"
         style={{
           left: scale.gutter,
@@ -601,6 +652,15 @@ function Cursor({
         }}
         onPointerMove={setFromPointer}
         onPointerDown={setFromPointer}
+        onClick={
+          onPick
+            ? (e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                const p = nearestPoint(visible, scale.monthAt(e.clientX - r.left));
+                if (p) onPick(p.index);
+              }
+            : undefined
+        }
         onPointerLeave={() => {
           if (document.activeElement !== ref.current) useTimeCursor.setState({ month: null });
         }}

@@ -23,12 +23,15 @@ interface ChartPrefs {
   /** 'year' or a person id: what the x axis is labelled with. */
   axis: string;
   tableColumns: string[] | null;
+  /** The Results table's columns in Simple view (kept apart so Detailed's choice is untouched). */
+  simpleTableColumns: string[] | null;
   dashboardWidgets: Record<string, boolean>;
   setPatterns: (v: boolean) => void;
   setProjectionMode: (m: ProjectionMode) => void;
   setChartKind: (k: ChartKind) => void;
   setAxis: (a: string) => void;
   setTableColumns: (c: string[] | null) => void;
+  setSimpleTableColumns: (c: string[] | null) => void;
   setDashboardWidget: (id: string, on: boolean) => void;
 }
 
@@ -40,12 +43,14 @@ export const useChartPrefs = create<ChartPrefs>()(
       chartKind: "bar",
       axis: "year",
       tableColumns: null,
+      simpleTableColumns: null,
       dashboardWidgets: {},
       setPatterns: (patterns) => set({ patterns }),
       setProjectionMode: (projectionMode) => set({ projectionMode }),
       setChartKind: (chartKind) => set({ chartKind }),
       setAxis: (axis) => set({ axis }),
       setTableColumns: (tableColumns) => set({ tableColumns }),
+      setSimpleTableColumns: (simpleTableColumns) => set({ simpleTableColumns }),
       setDashboardWidget: (id, on) =>
         set((s) => ({ dashboardWidgets: { ...s.dashboardWidgets, [id]: on } })),
     }),

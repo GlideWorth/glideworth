@@ -47,9 +47,15 @@ export interface TimeScale {
   monthAt: (px: number) => number;
 }
 
-/** The scale for a card `outerWidth` px wide (padding included). */
-export function timeScale(range: { start: number; end: number }, outerWidth: number): TimeScale {
-  const gutter = gutterFor(outerWidth);
+/**
+ * The scale for a card `outerWidth` px wide (padding included). `gutter` defaults to the timeline's
+ * row-label width; a chart with no timeline under it only needs room for its money axis.
+ */
+export function timeScale(
+  range: { start: number; end: number },
+  outerWidth: number,
+  gutter = gutterFor(outerWidth),
+): TimeScale {
   const width = Math.max(40, outerWidth - 2 * CARD_PAD - gutter - AXIS_RIGHT);
   const span = Math.max(1, range.end - range.start);
   const ppm = width / span;

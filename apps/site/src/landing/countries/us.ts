@@ -5,16 +5,10 @@
  *
  * Every limit and count on the page is read from @glideworth/core at build time: the 2026 contribution
  * limits (US_LIMITS_2026, each figure cited there with its IRS source), the RMD start ages, the state and
- * city tables, the country defaults and the written simplifications. None is typed here, except the
+ * city tables and the bundled market history. None is typed here, except the
  * illustrative tax year below (see its comment).
  */
-import {
-  defaultsForCountry,
-  US_LIMITS_2026,
-  US_LOCALS_2026,
-  US_STATES_2026,
-  usRmdStartAge,
-} from "@glideworth/core";
+import { US_LIMITS_2026, US_LOCALS_2026, US_STATES_2026, usRmdStartAge } from "@glideworth/core";
 import { pages } from "../../config/pages";
 import { yearlyPriceProof } from "../../config/pricing";
 import { facts } from "../../lib/facts";
@@ -26,7 +20,6 @@ const home = pages["/"];
 const money: Money = { currency: "USD", symbol: "$", locale: "en-US" };
 const usd = (n: number) => formatMoney(n, money);
 
-const usDefaults = defaultsForCountry("US");
 const limits = US_LIMITS_2026;
 /** The states in the tax tables, without DC (which the table also holds). */
 const states = US_STATES_2026.filter((s) => s.code !== "DC").length;
@@ -35,10 +28,6 @@ const cities = US_LOCALS_2026.map((l) => l.name);
 const cityList = `${cities.slice(0, -1).join(", ")} and ${cities.at(-1)}`;
 /** RMDs start at 73 for people born 1951-1959 and at 75 from 1960 (SECURE 2.0, in core). */
 const rmdAges = `${usRmdStartAge(1955)} or ${usRmdStartAge(1965)}`;
-const usSimplifications =
-  facts.simplificationCount("us-federal") +
-  facts.simplificationCount("us-payroll") +
-  facts.simplificationCount("us-state");
 
 const QUESTION_BODIES: Record<string, string> = {
   "When can I retire?":
@@ -89,14 +78,13 @@ export const us: LandingEntry = {
       "Ask why the plan runs short, where the money went in a given year, or what changed between two plans.",
       "A Roth conversion plan picks an amount for each year that fills the tax bracket you choose while staying under the IRMAA tier you pick and, with marketplace cover, the ACA subsidy cliff, and says why.",
       "A check of your assumptions flags what looks wrong, such as nothing set aside for care in your 80s.",
-      "The tax estimate lists what it leaves out, next to the result, and the formulas are open, so anyone can check how a number was worked out.",
+      "The formulas are open, so anyone can check how a number was worked out.",
     ],
     /**
      * The 2034 year (future dollars) of the synthetic US sample household (createSampleDocument in
      * packages/core: a married couple filing jointly in Colorado) with its tax switched from flat rates to
      * the full estimate, rounded to the dollar. They move when the engine or the tax tables change, so the
-     * visual calls them illustrative. The "leaves out" lines are real entries from the US simplifications
-     * (packages/core/src/tax/data/anglo.ts).
+     * visual calls them illustrative.
      */
     taxYear: {
       title: "Tax in 2034",
@@ -110,12 +98,6 @@ export const us: LandingEntry = {
         { label: "Medicare tax", level: "Payroll", amount: 3_376 },
         { label: "Colorado income tax", level: "State", amount: 7_720 },
       ],
-      leavesOut: [
-        "The SALT cap and limits on itemized deductions are not applied automatically",
-        "No earned income, education or child and dependent care credits",
-        "Employer payroll taxes are not modeled",
-      ],
-      listed: usSimplifications,
       caption: "One plan year's tax, as Glideworth lays it out. Amounts are illustrative.",
     },
   },
@@ -123,7 +105,7 @@ export const us: LandingEntry = {
     eyebrow: "Tax",
     title: "Federal, state and payroll tax, worked out for every year of your plan.",
     intro: `Glideworth estimates federal income tax with the taxable part of Social Security, long-term gains and qualified dividends, and the net investment income tax; payroll tax while you work; the 10% early-withdrawal penalty on accounts you set it for, with 72(t) payments exempt; Medicare IRMAA surcharges from your income two years earlier; the ACA premium tax credit; and state income tax for all ${states} states${hasDc ? " and DC" : ""}, plus ${cityList}. It also estimates tax in ${facts.taxCountryCount - 1} other countries, for accounts and income you hold abroad.`,
-    foot: `Tax years ${limits.year} and ${limits.year + 1} use the IRS's published figures; later years index the thresholds the law indexes, IRMAA tiers included, rather than freezing them. These are estimates, not tax advice.`,
+    foot: `Tax years ${limits.year} and ${limits.year + 1} use the IRS's published figures; later years index the thresholds the law indexes, IRMAA tiers included, rather than freezing them.`,
     footLink: { label: "US retirement tax, in detail", href: "/planning/us/" },
   },
   local: {
@@ -169,28 +151,6 @@ export const us: LandingEntry = {
         "irmaa",
         "rmd",
         "fire",
-      ],
-    },
-    notes: {
-      title: "Before you rely on a US plan",
-      intro: "What Glideworth itself says about US plans, limits included.",
-      items: [
-        {
-          title: "Set your state",
-          body: `${usDefaults.tax.note} Each state has its own brackets, deductions and treatment of Social Security, pensions and IRA withdrawals.`,
-        },
-        {
-          title: "An estimate with its limits written down",
-          body: `The US tax model lists ${usSimplifications} simplifications next to every result. For example, the SALT cap and limits on itemized deductions are not applied automatically, there is no earned income or education credit, and for the ACA credit you enter the benchmark silver premium yourself.`,
-        },
-        {
-          title: "Roth conversions: a good plan, not a proven best",
-          body: "The Roth conversion plan chooses a bracket for each block of years by trying alternatives and keeping what improves the result. It is not a search of every possible schedule, so treat it as a starting point to compare against.",
-        },
-        {
-          title: "Market history",
-          body: `${usDefaults.monteCarlo.note} Monte Carlo draws from it by default; other methods are under the advanced settings.`,
-        },
       ],
     },
     reading: {

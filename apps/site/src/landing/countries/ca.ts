@@ -2,8 +2,8 @@
  * The Canada version of the home page, at /ca/. Written for a Canadian reader in Canadian English.
  *
  * Every tax and benefit figure on the page is read from @glideworth/core at build time: the 2026 Canadian
- * tables (CA_2026 and CA_PROVINCES_2026, each figure cited there with its CRA or provincial source), the
- * country defaults and the written simplifications. None is typed here.
+ * tables (CA_2026 and CA_PROVINCES_2026, each figure cited there with its CRA or provincial source) and the
+ * country defaults. None is typed here.
  *
  * There is no Canadian sample household in @glideworth/core/samples, so the page draws no tax-year example
  * (`working.taxYear` is left out) rather than invent one.
@@ -11,9 +11,7 @@
  * Positioning (research and reasons in the pull request that introduced this copy): for the Canadian who
  * plans for themselves, often for early retirement, and wants to see and check the workings of each
  * decision (when to stop, which account to draw first, CPP and OAS timing, the OAS clawback) rather than
- * take an optimiser's answer on trust. The page says early, near the top, what a Canadian would otherwise
- * be misled about: CPP and OAS are amounts you enter, and markets are tested against US history unless you
- * set your own returns.
+ * take an optimiser's answer on trust.
  */
 import { CA_2026, CA_PROVINCES_2026, defaultsForCountry } from "@glideworth/core";
 import { yearlyPriceProof } from "../../config/pricing";
@@ -33,8 +31,6 @@ const { limits, oas } = CA_2026;
 const provinces = CA_PROVINCES_2026.length;
 const cppStartAge = caDefaults.statePension?.startAge;
 const cppDefault = cppStartAge ? ` (CPP from ${cppStartAge} unless you change it)` : "";
-const simplifications =
-  facts.simplificationCount("ca-federal") + facts.simplificationCount("ca-province");
 const oasClawback = `${pct(oas.clawbackRate)} of net income above ${cad(oas.clawbackThreshold)} in ${year}`;
 
 const shared = (title: string) => {
@@ -71,8 +67,8 @@ export const ca: LandingEntry = {
   proof: [
     { value: String(provinces), label: "provinces and territories, each with its own tax tables" },
     {
-      value: String(simplifications),
-      label: "things the Canadian tax estimate leaves out, listed next to every result",
+      value: cad(oas.clawbackThreshold),
+      label: `net income where the OAS clawback starts in ${year}, checked in every year of your plan`,
     },
     { value: "0", label: "bank logins: you type in balances or import a file" },
     yearlyPriceProof(),
@@ -117,14 +113,14 @@ export const ca: LandingEntry = {
       "The plan itself uses the steady returns you set. The chance of success is a second view, and you can also replay your plan through every start year of US market history.",
       "Ask why the plan runs short, where the money went in a given year, or what changed between two plans.",
       "A check of your assumptions flags what looks wrong, such as someone in the plan with no CPP or OAS.",
-      "The formulas are open, and the Canadian tax estimate lists what it leaves out next to the result.",
+      "The formulas are open, so anyone can check how a number was worked out.",
     ],
   },
   taxSection: {
     eyebrow: "Tax",
     title: "Federal and provincial tax, worked out for every year of your plan.",
     intro: `Glideworth estimates federal tax and, once you set your province or territory, provincial tax for each person: the basic personal, age and pension income amounts, CPP or QPP contributions and EI premiums while you work, the OAS recovery tax (${oasClawback}), dividends with their gross-up and tax credit, and capital gains at a ${pct(CA_2026.capitalGainsInclusion)} inclusion rate. If you also hold accounts or income abroad, it estimates tax in ${facts.taxCountryCount - 1} other countries, the United States and the UK among them.`,
-    foot: "Each spouse is taxed on their own income, as in Canada, with pension income splitting between you. These are estimates, not tax advice.",
+    foot: "Each spouse is taxed on their own income, as in Canada, with pension income splitting between you.",
     footLink: { label: "Canada retirement tax, in detail", href: "/planning/ca/" },
   },
   local: {
@@ -141,24 +137,24 @@ export const ca: LandingEntry = {
         {
           label: "TFSA and FHSA",
           href: "/planning/ca/",
-          note: `A TFSA limit of ${cad(limits.tfsa)} and an FHSA limit of ${cad(limits.fhsa)} for ${year}, with tax-free growth and withdrawals. TFSA room restored after a withdrawal and the FHSA home-purchase rules are not tracked.`,
+          note: `A TFSA limit of ${cad(limits.tfsa)} and an FHSA limit of ${cad(limits.fhsa)} for ${year}, with tax-free growth and withdrawals.`,
         },
         {
           label: "CPP, OAS, GIS and workplace pensions",
           href: "/blog/oas-clawback-2026/",
-          note: `CPP, OAS and GIS are amounts you enter, with the age each starts${cppDefault}; Glideworth does not estimate them from your contributions, and starting later does not raise them by itself, so enter the amount for the age you choose. OAS is reduced by the recovery tax; GIS is tax-free, and its clawback is not modelled. A defined benefit pension is an income with its start age, indexing and survivor share, and a bridge benefit that stops at 65 is a second income that ends then.`,
+          note: `Enter CPP, OAS and GIS from your Service Canada statement, with the age each starts${cppDefault}, and compare start ages side by side in a what-if. OAS is reduced by the recovery tax each year, and GIS comes in tax-free. A defined benefit pension is an income with its start age, indexing and survivor share, and a bridge benefit that stops at 65 is a second income that ends then.`,
         },
         {
           label: "LIRA, RESP and non-registered",
           href: "/planning/ca/",
-          note: "Non-registered accounts track their cost basis, with eligible and non-eligible dividends, interest and gains taxed each year. There is no LIF account type and no LIF maximum: give a locked-in account the RRIF minimum and check its withdrawals against your province's LIF table.",
+          note: "Non-registered accounts track their cost basis, with eligible and non-eligible dividends, interest and gains taxed each year. For a LIF, set the RRIF minimum withdrawal each year (a LIF has the same minimum) and compare it with your province's maximum in the 2026 LIF tables.",
         },
       ],
     },
     tools: {
       title: "Free calculators to start with",
       intro:
-        "Quick answers in your browser, with no sign-up. They are not specific to Canada: they work in any currency (choose the Canadian dollar under the advanced settings) and leave out tax, CPP and OAS. For those, use the planner.",
+        "Quick answers in your browser, with no sign-up. They work in any currency: choose the Canadian dollar under the advanced settings. For tax, CPP and OAS, use the planner.",
       ids: [
         "fire",
         "coast-fire",
@@ -168,32 +164,6 @@ export const ca: LandingEntry = {
         "guardrails",
         "monte-carlo",
         "historical-backtest",
-      ],
-    },
-    notes: {
-      title: "What to know before you rely on a Canadian plan",
-      intro: "The limits a Canadian should know about, in Glideworth's own words.",
-      items: [
-        {
-          title: "CPP and OAS: you enter the amounts",
-          body: "Glideworth does not estimate CPP or OAS from your contribution or residence history. Take the figures for each start age from your My Service Canada Account, or from the Government of Canada's Canadian Retirement Income Calculator, and enter them. CPP depends on how long and how much you contribute, so if you will stop working years before you take it, check that the figure you enter reflects the years you will actually contribute.",
-        },
-        {
-          title: "Markets: US history, or your own returns",
-          body: `${caDefaults.monteCarlo.note} Its returns and inflation are American, in US dollars. If you would rather use your own assumptions, switch the simulation to random returns and set the average and volatility of stock returns, bond returns and inflation yourself. Canadian history is on the list of data sets to add.`,
-        },
-        {
-          title: "Set your province",
-          body: `${caDefaults.tax.note} All ${provinces} provinces and territories have their own brackets, basic amounts and dividend tax credits, including the legislated pauses in indexation in Manitoba and British Columbia.`,
-        },
-        {
-          title: "Quebec: partly modelled",
-          body: `For a household in Quebec, the federal abatement (${pct(CA_2026.federal.quebecAbatement)}) and QPP contributions are applied and Quebec tax is estimated from Quebec's ${year} brackets. The separate Quebec return's age and pension amounts, QPIP premiums and the work premium are not modelled, and Quebec's three lower rates and its dividend tax credits are not yet confirmed from an official source.`,
-        },
-        {
-          title: "An estimate with its limits written down",
-          body: `The Canadian tax model lists ${simplifications} simplifications next to every result. For example, the GIS and its clawback, the alternative minimum tax and the Canada Workers Benefit are not modelled, and the OAS recovery tax is charged in the same year as the income, not with the one-year lag of real instalments.`,
-        },
       ],
     },
     reading: {
@@ -219,6 +189,6 @@ export const ca: LandingEntry = {
       ],
     },
   },
-  priceNote: "Prices are in US dollars; there is no price in Canadian dollars yet.",
+  priceNote: "Prices are in US dollars.",
   closingPriceNote: "Prices are in US dollars.",
 };

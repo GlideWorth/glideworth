@@ -9,11 +9,11 @@
  * bridge me to my pension, which pot do I draw first, am I in the 60% trap, what about the two of us.
  *
  * Every tax and pension figure on the page is read from @glideworth/core at build time: the 2026/27 row of
- * the UK tax tables (UK_TAX_YEARS, each figure cited there with its gov.uk source), the pension access ages,
- * the country defaults, and a tax year of the synthetic UK sample plan run through the engine. None is
+ * the UK tax tables (UK_TAX_YEARS, each figure cited there with its gov.uk source), the pension access ages
+ * and a tax year of the synthetic UK sample plan run through the engine. None is
  * typed here.
  */
-import { defaultsForCountry, pickYear, UK_PENSION_ACCESS, UK_TAX_YEARS } from "@glideworth/core";
+import { pickYear, UK_PENSION_ACCESS, UK_TAX_YEARS } from "@glideworth/core";
 import { createUkSampleDocument, UK_SAMPLE_PLAN_ID } from "@glideworth/core/samples";
 import { formatPrice, pricing, trialTerms, yearlyPriceProof } from "../../config/pricing";
 import { facts } from "../../lib/facts";
@@ -25,12 +25,10 @@ const gbp = (n: number) => formatMoney(n, money);
 const gbpPence = (n: number) =>
   `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const gb = defaultsForCountry("GB");
 /** The tax year in force as this page is written (2026/27); its figures come from the cited tables. */
 const now = pickYear(UK_TAX_YEARS, 2026);
 const example = richestTaxYear(createUkSampleDocument(), UK_SAMPLE_PLAN_ID);
 const access = UK_PENSION_ACCESS;
-const ukLimits = facts.simplificationCount("uk");
 /** Full new State Pension annual amount for FAQs. */
 const spYearly = Math.round(now.statePension.fullNewWeekly * 52);
 
@@ -78,7 +76,8 @@ export const uk: LandingEntry = {
     lede: `Glideworth plans a UK retirement in one place: when you can stop working, how much you can spend, and how an ISA bridges the gap to a SIPP, a workplace pension and the State Pension. UK tax is worked out for every year, and a Monte Carlo run shows how often the money lasts. For a pension number on its own, try the <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>.`,
     priceNote:
       "Prices are in US dollars. The demo is a US household; the trial offers a UK sample.",
-    figureCaption: `Your plan run through thousands of possible markets, and how often the money lasts. UK plans are tested against US market history by default (see why below). Drawn here from illustrative numbers.`,
+    figureCaption:
+      "Your plan run through thousands of possible markets, and how often the money lasts. Drawn here from illustrative numbers.",
   },
   proof: [
     {
@@ -86,8 +85,8 @@ export const uk: LandingEntry = {
       label: `the minimum pension age, applied from your birth date, so no pension is drawn too early`,
     },
     {
-      value: String(ukLimits),
-      label: "things the UK tax estimate leaves out, listed next to every result",
+      value: String(facts.taxCountryCount),
+      label: "countries with their own tax model, the UK included, for pots and income abroad",
     },
     { value: "0", label: "bank logins needed: type in balances or import a file" },
     yearlyPriceProof(),
@@ -134,7 +133,6 @@ export const uk: LandingEntry = {
     ticks: [
       "Find the tax year and the line behind any surprise: why the money runs short in 2041, or what changed between two plans.",
       "A check of your assumptions flags what looks wrong, such as nothing set aside for care in your 80s.",
-      "The UK tax estimate lists what it leaves out, next to the result.",
       "The formulas are open, so you can check a number the way you would check your own spreadsheet.",
     ],
     taxYear: {
@@ -146,12 +144,6 @@ export const uk: LandingEntry = {
         level: chargedOn(l.kind, l.label),
         amount: l.amount,
       })),
-      leavesOut: [
-        "Unused pension annual allowance is not carried forward from earlier years",
-        "No voluntary Class 2 or Class 3, and no employer National Insurance",
-        "Means-tested benefits such as Universal Credit and Pension Credit are not modelled",
-      ],
-      listed: ukLimits,
       caption: `One tax year of Glideworth's synthetic UK sample plan, worked out by the engine when this page was built. Amounts are illustrative, in ${example.year}'s pounds.`,
     },
   },
@@ -159,7 +151,7 @@ export const uk: LandingEntry = {
     eyebrow: "Tax",
     title: "UK tax, worked out for every year of your plan.",
     intro: `Income tax with the personal allowance (${gbp(now.income.personalAllowance)} in ${now.label}) and its withdrawal above ${gbp(taperStart)}, thresholds frozen until April ${frozenUntil} and indexed after that, the Scottish rates if you live in Scotland, National Insurance until State Pension age, and tax on savings, dividends and gains. Pension withdrawals are taxed as income after the tax-free share. Glideworth also estimates tax in ${facts.taxCountryCount - 1} other countries, for accounts and income you hold abroad.`,
-    foot: "Each person is taxed on their own, as UK law does. These are estimates from planning software, not tax or financial advice, and Glideworth sells no financial products.",
+    foot: "Each person is taxed on their own, as UK law does, with their own allowances and bands.",
     footLink: { label: "UK retirement tax, in detail", href: "/planning/uk/" },
   },
   local: {
@@ -214,24 +206,6 @@ export const uk: LandingEntry = {
         "monte-carlo",
       ],
     },
-    notes: {
-      title: "Before you rely on a UK plan",
-      intro: "What Glideworth itself says about UK plans, limits included.",
-      items: [
-        {
-          title: "Market history: US by default",
-          body: gb.monteCarlo.note,
-        },
-        {
-          title: "An estimate with its limits written down",
-          body: `The UK tax model lists ${ukLimits} simplifications next to every result. For example, unused pension annual allowance is not carried forward from earlier years, and the household is taken to live in the UK for the whole plan: the statutory residence test is not applied.`,
-        },
-        {
-          title: "Guidance software, not advice",
-          body: "Glideworth shows what your own numbers and assumptions lead to. It is not regulated financial advice and does not recommend products. For free, impartial guidance on your pension options, the government's MoneyHelper service runs Pension Wise; for a personal recommendation, see a regulated financial adviser.",
-        },
-      ],
-    },
     reading: {
       title: "Read more about UK plans",
       links: [
@@ -265,7 +239,7 @@ export const uk: LandingEntry = {
       },
       {
         q: "Can I model drawdown versus an annuity?",
-        a: `<p>Glideworth models pension drawdown in detail—your pot shrinks each year as you take income, with income tax worked out. It does not quote annuity rates or tell you what income an annuity would pay from a given pot (annuity rates change daily and depend on your age and health). You can add an annuity you have already bought, or know you will buy, as a fixed income from the date it starts. To compare, <a href="https://www.moneyhelper.org.uk/en/pensions-and-retirement/taking-your-pension/compare-annuity-rates">MoneyHelper</a> lists comparison services.</p>`,
+        a: `<p>Yes. Glideworth models pension drawdown in detail—your pot shrinks each year as you take income, with income tax worked out. Add an annuity you have bought, or plan to buy, as an income from the date it starts, then copy your plan into a what-if and compare the two side by side: the tax, the income and how long the money lasts. For the annuity income a pot would buy today, <a href="https://www.moneyhelper.org.uk/en/pensions-and-retirement/taking-your-pension/compare-annuity-rates">MoneyHelper</a> lists comparison services.</p>`,
       },
       {
         q: "Does the calculator include the State Pension and UK tax?",
@@ -277,5 +251,5 @@ export const uk: LandingEntry = {
       },
     ],
   },
-  priceNote: "Prices are in US dollars; there are no prices in pounds.",
+  priceNote: "Prices are in US dollars.",
 };

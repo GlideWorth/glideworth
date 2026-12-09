@@ -197,16 +197,6 @@ const accounts: FeatureItem[] = (local?.accounts.items ?? []).map((a) => ({
         <Section id="calculators" tone="raised" eyebrow="Free calculators" title={local.tools.title} intro={local.tools.intro}>
           <FeatureGrid items={tools} columns={4} />
         </Section>
-        <Section id="notes" eyebrow="Good to know" title={local.notes.title} intro={local.notes.intro}>
-          <dl class="data-points notes">
-            {local.notes.items.map((item) => (
-              <div>
-                <dt>{item.title}</dt>
-                <dd>{item.body}</dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
         {entry.calculatorSection && (
           <Section
             id={entry.calculatorSection.id}
@@ -518,9 +508,6 @@ const accounts: FeatureItem[] = (local?.accounts.items ?? []).map((a) => ({
     color: var(--ink-3);
   }
 
-  .notes {
-    max-width: 60rem;
-  }
   .reading {
     display: grid;
     gap: var(--space-s);

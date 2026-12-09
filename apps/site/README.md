@@ -135,13 +135,13 @@ redirected, and no URL changes its content by location.
    `code`, `slug`, `hreflang` (`en-CA`), `countryName`, `label` (`Canada` reads well in "Looking for the
    Canada version?"), `lang`, `ogLocale`, `seo` (title, description, OG title and eyebrow, the primary
    keyword), `money`, `hero`, `proof`, `questions`, `working`, `taxSection`, and `local` (accounts,
-   calculators from `src/tools/registry.ts`, notes the product makes about the country, further reading).
+   calculators from `src/tools/registry.ts`, further reading).
 2. Add it to `LANDINGS` in `src/landing/registry.ts`. Nothing else in the template, layout or route changes.
 3. Add a row for `/<slug>/` to `docs/seo-keyword-map.md` with a primary keyword no other URL owns (not the
    country's tax keyword, which `/planning/<slug>/`'s row owns), and link `/planning/<slug>/` to the new page
    with that keyword as the anchor.
 4. **Figures**: type no tax rate, threshold, allowance or pension amount. Read each from `@glideworth/core` at
-   build time (the country's tax tables, `defaultsForCountry`, `TAX_SIMPLIFICATIONS`), as `uk.ts` does. The tax
+   build time (the country's tax tables, `defaultsForCountry`), as `uk.ts` does. The tax
    visual (`working.taxYear`) comes from `richestTaxYear()` (`src/landing/tax-example.ts`) on a synthetic
    document from `@glideworth/core/samples`; if there is no sample for the country, leave `taxYear` out and
    the figure is not drawn. Leave out anything you cannot get this way.

@@ -28,10 +28,6 @@ export interface TaxYearExample {
   /** Heading of the second column ("Level"). */
   levelHeading: string;
   lines: { label: string; level: string; amount: number }[];
-  /** A few real entries from TAX_SIMPLIFICATIONS, in short. */
-  leavesOut: string[];
-  /** How many simplifications the tax models of this example list in all. */
-  listed: number;
   /** The figure's caption. */
   caption: string;
 }
@@ -116,8 +112,6 @@ export interface LandingEntry {
     accounts: { eyebrow: string; title: string; intro: string; items: LandingLink[] };
     /** Calculators: country ones first, then country-neutral ones. */
     tools: { title: string; intro: string; ids: ToolId[] };
-    /** What the product itself says about plans for this country, limits included. */
-    notes: { title: string; intro: string; items: { title: string; body: string }[] };
     /** Further reading: the /planning/ page and articles. */
     reading: { title: string; links: LandingLink[] };
   };
@@ -127,14 +121,14 @@ export interface LandingEntry {
   /** Added after the price sentence of the closing call to action. */
   closingPriceNote?: string;
 
-  /** FAQ with FAQPage JSON-LD; shown between "Good to know" and "Read more" when local is set. */
+  /** FAQ with FAQPage JSON-LD; shown before "Read more" when local is set. */
   faq?: {
     title: string;
     items: { q: string; a: string }[];
   };
 
   /**
-   * A section after the country notes, for a calculator query the page also serves. `body` is simple
+   * A section after the country calculators, for a calculator query the page also serves. `body` is simple
    * trusted HTML (`p`, `a`), the same as an FAQ answer.
    */
   calculatorSection?: {

@@ -1,7 +1,6 @@
 ---
 /**
- * One plan year's tax, as the product lays it out: lines by kind and level, plus the model's own
- * list of what it leaves out. With no props it shows the United States example of the home page
+ * One plan year's tax, as the product lays it out: lines by kind and level, with the total. With no props it shows the United States example of the home page
  * (src/landing/countries/us.ts says where its amounts come from); a country landing page passes its own
  * example (worked out by the engine at build time) and its currency.
  *   <TaxYear />  or  <TaxYear example={entry.working.taxYear} money={entry.money} />
@@ -18,8 +17,6 @@ const { example = us.working.taxYear!, money = us.money } = Astro.props;
 const lines = example.lines;
 const total = lines.reduce((s, l) => s + l.amount, 0);
 const fmt = (n: number) => formatMoney(n, money);
-const leavesOut = example.leavesOut;
-const listed = example.listed;
 ---
 
 <div class="taxyear">
@@ -47,12 +44,6 @@ const listed = example.listed;
       <tr><th scope="row" colspan="2">Total</th><td class="r num">{fmt(total)}</td></tr>
     </tfoot>
   </table>
-  <div class="leaves">
-    <p class="leaves-title">What this estimate leaves out <span class="muted">({leavesOut.length} of {listed} shown)</span></p>
-    <ul>
-      {leavesOut.map((t) => <li>{t}</li>)}
-    </ul>
-  </div>
 </div>
 
 <style>
@@ -105,25 +96,5 @@ const listed = example.listed;
   .r {
     text-align: right;
     padding-right: 0;
-  }
-  .leaves {
-    border-radius: var(--radius-m);
-    background: var(--ochre-soft);
-    padding: 0.75rem 0.9rem;
-    font-size: var(--text-xs);
-    color: var(--ink);
-  }
-  .leaves-title {
-    font-weight: 650;
-    margin-bottom: 0.35rem;
-  }
-  .leaves-title .muted {
-    color: var(--ink-2);
-    font-weight: 400;
-  }
-  .leaves ul {
-    padding-left: 1.1em;
-    display: grid;
-    gap: 0.2rem;
   }
 </style>

@@ -3,13 +3,11 @@
  *
  * Every tax and super figure on the page is read from @glideworth/core at build time: the 2026-27 row of the
  * Australian tables (AU_YEARS, each figure cited there with its legislation or ATO source), the minimum
- * pension drawdown rates (auMinimumDrawdownRate), the country defaults and TAX_SIMPLIFICATIONS. None is typed
- * here.
+ * pension drawdown rates (auMinimumDrawdownRate) and the country defaults. None is typed here.
  *
  * There is no Australian sample plan in @glideworth/core/samples, so the page draws no tax-year example
- * (`working.taxYear` is left out). The Age Pension is not modelled (defaultsForCountry("AU").statePension is
- * null), so the page says so instead of describing it, and frames the page for plans that live mainly on
- * their own savings (the evidence and the positioning are in the pull request that rewrote this copy).
+ * (`working.taxYear` is left out). The Age Pension has no built-in model (defaultsForCountry("AU").statePension
+ * is null), so the page describes it only as an income you enter.
  */
 import { auMinimumDrawdownRate, AU_YEARS, defaultsForCountry, pickYear } from "@glideworth/core";
 import { yearlyPriceProof } from "../../config/pricing";
@@ -38,9 +36,6 @@ const firstBand = drawdownBands[0]!;
 const secondBand = drawdownBands[1] ?? firstBand;
 const lastBand = drawdownBands.at(-1)!;
 
-/** How many simplifications the Australian tax model lists (TAX_SIMPLIFICATIONS.au). */
-const auSimplifications = facts.simplificationCount("au");
-
 export const au: LandingEntry = {
   code: "AU",
   slug: "au",
@@ -64,9 +59,10 @@ export const au: LandingEntry = {
       "when you can retire",
       `, and how you bridge the gap to super at ${S.preservationAge}.`,
     ],
-    lede: "For Australians who plan to live mainly on their own savings. Enter your super, your ETFs and shares outside super, and what you spend: Glideworth finds the earliest year you can stop work and the most you can spend, with income tax, the Medicare levy, super contributions tax and franking credits worked out for every financial year, in Australian dollars. You plan it yourself, with no bank login. It does not estimate the Age Pension.",
+    lede: "Enter your super, your ETFs and shares outside super, and what you spend: Glideworth finds the earliest year you can stop work and the most you can spend, with income tax, the Medicare levy, super contributions tax and franking credits worked out for every financial year, in Australian dollars. You plan it yourself, with no bank login.",
     priceNote: "Prices are in US dollars.",
-    figureCaption: `Your plan run through a thousand possible markets (US history ${facts.usHistoryFirstYear}–${facts.usHistoryLastYear} by default, or returns you set), and how often it lasts. Illustrative numbers.`,
+    figureCaption:
+      "Your plan run through a thousand possible markets, and how often the money lasts. Drawn here from illustrative numbers.",
   },
   proof: [
     {
@@ -78,8 +74,8 @@ export const au: LandingEntry = {
       label: `to ${yearEnd}: each plan year follows the Australian financial year`,
     },
     {
-      value: `${auSimplifications}`,
-      label: "simplifications in the Australian tax estimate, listed next to your results",
+      value: aud(S.concessionalCap),
+      label: `concessional cap in ${now.label}, with salary sacrifice and Division 293 tax worked out`,
     },
     yearlyPriceProof(),
   ],
@@ -117,14 +113,14 @@ export const au: LandingEntry = {
       "A FIRE number that counts tax: withdrawals, franked dividends and capital gains outside super are taxed each year; pension-phase earnings are not.",
       "Ask why the plan runs short, where the money went in a given financial year, or what changed between two plans.",
       "A check of your assumptions flags what looks wrong, such as nothing set aside for aged care in your 80s.",
-      "The Australian tax estimate lists what it leaves out next to the result, and the formulas are open, so anyone can check how a number was worked out.",
+      "The formulas are open, so anyone can check how a number was worked out.",
     ],
   },
   taxSection: {
     eyebrow: "Tax",
     title: "Australian tax, worked out for every year of your plan.",
     intro: `Glideworth estimates resident income tax with the tax-free threshold and the low income tax offset (up to ${aud(now.lito.max)} in ${now.label}), the Medicare levy (${pct(now.medicare.rate)}, with the low-income shade-in), franking credits on Australian dividends, and capital gains with the ${pct(now.cgtDiscount)} discount. Rates follow the legislated changes year by year. It also estimates tax in ${facts.taxCountryCount - 1} other countries, for accounts and income you hold abroad.`,
-    foot: "Each person is taxed on their own, as Australian law does. These are estimates and general information, not tax or financial advice.",
+    foot: "Each person is taxed on their own, as Australian law does.",
     footLink: { label: "Australian retirement tax, in detail", href: "/planning/au/" },
   },
   local: {
@@ -141,7 +137,7 @@ export const au: LandingEntry = {
         {
           label: "Account-based pension",
           href: "/blog/minimum-pension-drawdown-rates-australia/",
-          note: `Super in the pension phase: earnings untaxed, and at least the minimum drawn each year, from ${pct(firstBand.rate)} of the balance before ${secondBand.from} to ${pct(lastBand.rate)} from ${lastBand.from}. The transfer balance cap is not modelled.`,
+          note: `Super in the pension phase: earnings untaxed, and at least the minimum drawn each year, from ${pct(firstBand.rate)} of the balance before ${secondBand.from} to ${pct(lastBand.rate)} from ${lastBand.from}.`,
         },
         {
           label: "Shares and ETFs outside super",
@@ -151,14 +147,14 @@ export const au: LandingEntry = {
         {
           label: "Age Pension",
           href: "/planning/au/",
-          note: "Not estimated: Glideworth does not apply the income and assets tests. If you expect a part pension, enter the amount you expect as income from the age you qualify; it will not change as your assets do.",
+          note: "Add the part pension you expect as an income from the age you qualify, and see it next to your super and savings in every year of the plan.",
         },
       ],
     },
     tools: {
       title: "Free calculators for Australian plans",
       intro:
-        "Quick answers in your browser, with no sign-up. They have no Australian tax or super rules built in and work in any currency (choose Australian dollars under the advanced settings); the historical ones replay US markets. The planner applies the Australian rules.",
+        "Quick answers in your browser, with no sign-up. They work in any currency: choose Australian dollars under the advanced settings. For Australian tax and super rules, use the planner.",
       ids: [
         "fire",
         "coast-fire",
@@ -168,28 +164,6 @@ export const au: LandingEntry = {
         "guardrails",
         "monte-carlo",
         "historical-backtest",
-      ],
-    },
-    notes: {
-      title: "Before you rely on an Australian plan",
-      intro: "What Glideworth itself says about Australian plans, limits first.",
-      items: [
-        {
-          title: "No Age Pension model",
-          body: "Glideworth does not estimate the Age Pension or apply its income and assets tests, so it does not raise the pension as your savings run down or cut it as they grow. It suits plans that live mainly on savings, with the pension at most a backstop late in life. If a part pension will be a large share of your income, Moneysmart's free retirement planner estimates it; you can enter the amount you expect here as income.",
-        },
-        {
-          title: "Market history: US by default",
-          body: `${auDefaults.monteCarlo.note} You can test against random returns instead, with the expected return and volatility you choose, in the chance-of-success settings.`,
-        },
-        {
-          title: "An estimate with its limits written down",
-          body: `The Australian tax model lists ${auSimplifications} simplifications next to every result. For example, SAPTO (the seniors and pensioners tax offset), HELP repayments, the Medicare levy surcharge and family Medicare thresholds are not modelled, nor carry-forward of unused concessional cap, the transfer balance cap or Division 296 tax on large super balances. The household is taken to live in Australia for the whole plan.`,
-        },
-        {
-          title: "General information, not advice",
-          body: "Glideworth works out where your own numbers and assumptions lead. It does not know your objectives or your whole situation, and it does not recommend a fund, product or strategy. For personal advice, see a licensed financial adviser.",
-        },
       ],
     },
     reading: {
@@ -221,6 +195,6 @@ export const au: LandingEntry = {
     },
   },
   priceNote:
-    "Glideworth's prices are in US dollars; there is no price in Australian dollars yet. Boldin plans for US tax only; ProjectionLab also covers Australia.",
+    "Glideworth's prices are in US dollars. Boldin plans for US tax only; ProjectionLab also covers Australia.",
   closingPriceNote: "Prices are in US dollars.",
 };

@@ -241,15 +241,11 @@ export const WIDGET_TOOLS = {
   preview_whatif: ["compare"],
   preview_changes: ["compare"],
   compare_plans: ["compare"],
-  solve_max_spending: ["answer", "pending"],
-  solve_retirement_date: ["answer", "pending"],
-  solve_required_savings: ["answer", "pending"],
-  solve_required_portfolio: ["answer", "pending"],
-  solve_safe_withdrawal_rate: ["answer", "pending"],
+  solve: ["answer", "pending"],
   propose_change_set: ["review"],
   propose_revert: ["review"],
   explain_year: ["year"],
-  tax_breakdown: ["tax"],
+  tax_report: ["tax"],
 } as const satisfies Record<string, readonly WidgetViewName[]>;
 
 /**

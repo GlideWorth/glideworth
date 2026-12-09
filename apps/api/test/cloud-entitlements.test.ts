@@ -28,13 +28,8 @@ const CALCULATION_TOOLS = [
   "run_monte_carlo",
   "run_historical_backtest",
   "sensitivity",
-  "solve_max_spending",
-  "solve_retirement_date",
-  "solve_required_savings",
-  "solve_required_portfolio",
-  "solve_safe_withdrawal_rate",
-  "goal_seek",
-  "evaluate_guardrails",
+  "solve",
+  "guardrails",
   "explain_difference",
   "optimise_tax_strategy",
   "strategy_matrix",
@@ -259,7 +254,7 @@ describe("a read-only workspace (trial ended, never paid)", () => {
       name: string;
       annotations?: { readOnlyHint?: boolean };
     }>;
-    expect(tools.length).toBe(50);
+    expect(tools.length).toBe(42);
     expect(
       tools
         .filter((t) => t.annotations?.readOnlyHint !== true)

@@ -52,8 +52,8 @@ earliest-retirement solver gives a month and an age (August 2040, when Avery is 
 earlier than planned). These are illustrative results for a made-up household and one set of assumptions; yours
 will differ.
 
-The same questions work over MCP. A prompt named `how_much_can_i_spend` runs `solve_max_spending` and quotes the
-figure per year; `can_i_retire_earlier` runs `solve_retirement_date`, explains the trade-off and offers a
+The same questions work over MCP. A prompt named `how_much_can_i_spend` runs `solve` (`kind: max-spending`) and quotes the
+figure per year; `can_i_retire_earlier` runs `solve` with `kind: earliest-retirement`, explains the trade-off and offers a
 branch. Over the REST API they are `POST /api/v1/plans/{id}/solve/max-spending`, `/earliest-retirement`,
 `/required-savings`, `/required-portfolio`, `/safe-withdrawal-rate` and `/goal-seek`.
 

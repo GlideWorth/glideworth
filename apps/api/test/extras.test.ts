@@ -216,7 +216,7 @@ describe("analysis tools backed by core", () => {
     });
     expect((await call("set_fx_rate", { from: "GBP", to: "USD", rate: null })).isError).toBe(false);
     expect((await call("get_household")).json.fxRates ?? []).toEqual([]);
-    expect((await call("income_by_tax_rate", {})).json.years.length).toBeGreaterThan(1);
+    expect((await call("tax_report", { view: "by-rate" })).json.years.length).toBeGreaterThan(1);
     const sm = await call("strategy_matrix", { successRate: false });
     expect(sm.isError).toBe(false);
     expect(sm.json.rows.length).toBeGreaterThan(1);

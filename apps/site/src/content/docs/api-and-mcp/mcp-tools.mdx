@@ -87,30 +87,22 @@ names the candidates.
 
 | Tool | What it does |
 | --- | --- |
-| `solve_max_spending` | The most you can spend at a target success rate. |
-| `solve_retirement_date` | The earliest retirement month. |
-| `solve_required_savings` | The savings a contribution flow needs. |
-| `solve_required_portfolio` | The portfolio needed to meet the target. |
-| `solve_safe_withdrawal_rate` | The highest constant withdrawal rate over `years`. |
-| `goal_seek` | Any variable against any objective. |
+| `solve` | Solves at a target success rate. `kind` picks the question: `max-spending` (the most you can spend), `earliest-retirement` (the earliest retirement month), `required-savings` (the savings a contribution flow needs), `required-portfolio` (the portfolio needed), `safe-withdrawal-rate` (the highest constant withdrawal rate over `years`) or `goal-seek` (any variable against any objective). |
 
-Each solver returns an `answer` sentence in money or dates, the `details`, the same answer at nearby targets and the `ops`
+Each kind returns an `answer` sentence in money or dates, the `details`, the same answer at nearby targets and the `ops`
 that apply it. `trials` and `maxEvaluations` trade accuracy for speed.
 
 ### Spending and tax
 
 | Tool | What it does |
 | --- | --- |
-| `evaluate_guardrails` | What to spend this year under the plan's risk-based guardrails. |
-| `guyton_klinger` | Guyton-Klinger guardrails in money terms: when to cut or raise, and the action now. |
+| `guardrails` | What to spend this year and why: `method: risk` uses the plan's risk-based guardrails (a job), `method: guyton-klinger` gives Guyton-Klinger guardrails in money terms, when to cut or raise and the action now. |
 | `optimise_tax_strategy` | Compare tax strategies or your own candidates; the highest-scoring comes back as operations. |
 | `plan_roth_conversions` | US: a Roth conversion amount for each year and person, with what bound it, the room left and the tax, compared with no conversions. A job; apply its operations through a change set. |
 | `optimise_plan` | Which settings of the flow levers you list (switch a flow off or on, scale its amount, redirect a mortgage overpayment into an account or the other way round) give the earliest retirement, the earliest financial independence or the most money at the end, with no shortfall in the deterministic projection. A heuristic search over those levers only, not a global optimiser, and without Monte Carlo. A job; returns the best candidate's operations, the plan as it is and the alternatives. |
-| `tax_breakdown` | Taxes by year, jurisdiction and kind. |
-| `tax_by_country` | Tax by country and basis, with the simplifications that apply. |
+| `tax_report` | Tax over time. `view: breakdown` by year, jurisdiction and kind; `view: by-country` by country and basis, with the simplifications that apply; `view: by-rate` the income taxed at each marginal rate per year. |
 | `explain_item_taxation` | How one account, property, debt or income is taxed in a year, and why. |
 | `strategy_matrix` | Strategies against metrics (lifetime tax, net legacy, chance of success, final net worth). A job. |
-| `income_by_tax_rate` | Income taxed at each marginal rate per year. |
 
 ### What-ifs
 

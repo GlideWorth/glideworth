@@ -58,13 +58,8 @@ const CALCULATION_TOOLS = [
   "run_monte_carlo",
   "run_historical_backtest",
   "sensitivity",
-  "solve_max_spending",
-  "solve_retirement_date",
-  "solve_required_savings",
-  "solve_required_portfolio",
-  "solve_safe_withdrawal_rate",
-  "goal_seek",
-  "evaluate_guardrails",
+  "solve",
+  "guardrails",
   "explain_difference",
   "optimise_tax_strategy",
   "strategy_matrix",
@@ -134,9 +129,7 @@ describe("tool registration follows scope and the writes flag", () => {
         "compare_plans",
         "explain_projection",
         "audit_plan",
-        "solve_max_spending",
-        "solve_retirement_date",
-        "solve_required_savings",
+        "solve",
         "preview_changes",
         "get_job",
       ]),
@@ -401,17 +394,22 @@ describe("read and compute tools", () => {
       "endNetWorthReal",
     );
     expect(
-      await call<Json>(c, "solve_max_spending", { planId: "plan-main", targetSuccessRate: 0.85 }),
+      await call<Json>(c, "solve", {
+        kind: "max-spending",
+        planId: "plan-main",
+        targetSuccessRate: 0.85,
+      }),
     ).toMatchObject({ status: "succeeded", value: 1.2 });
     expect(
       (
-        await call<Json>(c, "solve_retirement_date", {
+        await call<Json>(c, "solve", {
+          kind: "earliest-retirement",
           planId: "plan-main",
           milestoneId: "ms-retire",
         })
       ).value,
     ).toBe(12);
-    const tax = await call<Json>(c, "tax_breakdown", { planId: "plan-main" });
+    const tax = await call<Json>(c, "tax_report", { planId: "plan-main" });
     expect(tax.totals.byJurisdiction["us-federal"]).toBeGreaterThan(0);
     const prev = await call<Json>(c, "preview_changes", {
       planId: "plan-main",
@@ -649,7 +647,7 @@ describe("resources and prompts", () => {
       arguments: { planId: "plan-early", targetSuccessRate: "0.9" },
     });
     const rt = (retire.messages[0]!.content as { text: string }).text;
-    expect(rt).toContain("solve_retirement_date");
+    expect(rt).toContain("earliest-retirement");
     expect(rt).toContain("0.9");
   });
 

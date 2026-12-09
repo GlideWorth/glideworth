@@ -44,13 +44,12 @@ describe("tool registration follows scopes", () => {
     const compute = [
       "explain_year",
       "explain_difference",
-      "guyton_klinger",
+      "guardrails",
       "optimise_tax_strategy",
       "list_whatif_templates",
       "preview_whatif",
       "survivor_scenarios",
-      "solve_required_portfolio",
-      "solve_safe_withdrawal_rate",
+      "solve",
     ];
     const read = (await (await connect(READ_KEY)).listTools()).tools.map((t) => t.name);
     for (const t of [...compute, "export_table", "export_report", "preview_csv_import"])
@@ -100,21 +99,27 @@ describe("insight tools", () => {
       delta: expect.any(Number),
     });
     expect(d.attribution.contributions[0].changes).toBeUndefined(); // summary form
-    const gk = await call(c, "guyton_klinger", {
+    const gk = await call(c, "guardrails", {
+      method: "guyton-klinger",
       planId: "plan-main",
       portfolio: 1_000_000,
       spending: 40_000,
     });
     expect(gk.action).toBe("hold");
-    const g = await call(c, "evaluate_guardrails", { planId: "plan-main", trials: 100 });
+    const g = await call(c, "guardrails", {
+      planId: "plan-main",
+      method: "risk",
+      trials: 100,
+    });
     expect(g.error?.code ?? g.status).toMatch(/VALIDATION|succeeded/); // sample plan has no riskGuardrails: a clear 400-style error
   });
 });
 
 describe("solver tools", () => {
-  it("solve_required_portfolio and solve_safe_withdrawal_rate return solver results", async () => {
+  it("solve: required-portfolio and safe-withdrawal-rate return solver results", async () => {
     const c = await connect(READ_KEY);
-    const p = await call(c, "solve_required_portfolio", {
+    const p = await call(c, "solve", {
+      kind: "required-portfolio",
       planId: "plan-main",
       targetSuccessRate: 0.8,
       trials: 100,
@@ -123,7 +128,8 @@ describe("solver tools", () => {
     });
     expect(p.status).toBe("succeeded");
     expect(p.value).toEqual(expect.any(Number));
-    const w = await call(c, "solve_safe_withdrawal_rate", {
+    const w = await call(c, "solve", {
+      kind: "safe-withdrawal-rate",
       planId: "plan-main",
       targetSuccessRate: 0.8,
       years: 30,

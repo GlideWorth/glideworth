@@ -68,7 +68,7 @@ export interface McpContext {
   webUrl?: string | null | undefined;
 }
 
-/** Solver jobs that have an answer widget (the solve_* tools; goal_seek has none). */
+/** Solver jobs that have an answer widget (solve; its goal-seek kind has none). */
 const WIDGET_SOLVER_KINDS = new Set([
   "max-spending",
   "earliest-retirement",
@@ -92,12 +92,12 @@ export const SERVER_INSTRUCTIONS = [
   'Amounts have a basis: "real" = today\'s money, "nominal" = future money. Tool outputs default to REAL (today\'s money) unless they say otherwise.',
   "START: get_plan_summary (plan, net worth and outcome in one call; planId defaults to the main plan, householdId to the only household). Use ids exactly as returned by list_* tools.",
   "HOUSEHOLD: get_household is every account, property and debt (foreign rows also in the base currency), totals with netWorth and the FX rates in one call (includeArchived=true for archived items).",
-  'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve_max_spending; "retire N years earlier" -> preview_whatif early-retirement, create_branch_from_template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
+  'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve kind=max-spending; "retire N years earlier" -> preview_whatif early-retirement, create_branch_from_template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
   "MULTI-CURRENCY: rates and converted totals come with get_household; change a rate with set_fx_rate (rate=null removes it); move an item into another currency with a convertCurrency operation in preview_household_change (it converts every amount); sync many balances at once, each in its own currency, with update_account_balances.",
   "CHECK-INS: what_changed_since_checkin, explain_result_change (why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
-  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year (one year, or a range without year) / explain_difference, audit_plan, sensitivity, compare_plans, solve_* (max spending, earliest retirement, required savings / portfolio, safe withdrawal rate), optimise_plan (which flow levers best meet a goal), evaluate_guardrails / guyton_klinger, optimise_tax_strategy, strategy_matrix, income_by_tax_rate, plan_roth_conversions (US: a conversion amount per year with the reason).",
+  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year (one year, or a range without year) / explain_difference, audit_plan, sensitivity, compare_plans, solve (kind: max spending, earliest retirement, required savings / portfolio, safe withdrawal rate, goal-seek), optimise_plan (which flow levers best meet a goal), guardrails (method risk / guyton-klinger), optimise_tax_strategy, strategy_matrix, tax_report (view breakdown / by-rate), plan_roth_conversions (US: a conversion amount per year with the reason).",
   "WHAT-IF: list_whatif_templates -> preview_whatif (nothing stored) -> create_branch_from_template; survivor_scenarios for couples.",
-  "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_by_country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
+  "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_report view=by-country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
   "DATA: export_table / export_report for tables and report data; preview_csv_import (dry run) before apply_csv_import; balance history per account (a spreadsheet of dates x accounts): preview_balance_history_import before apply_balance_history_import.",
   "EDITS: plan changes are never overwrites. Use preview_changes for what-ifs, then propose_change_set -> show the user the diff + before/after -> apply_change_set only after they agree. Same edit in all plans: propose_change_set allPlans=true (or planIds), then apply_change_set groupId. Edits are RFC 6902 ops; address list items by id: /income/[id=salary]/amount/value. Plans themselves: duplicate_plan, rename_plan, set_main_plan, set_plan_archived.",
   "Household data (balances, snapshots, CSV imports) is written directly by update_account_balances / record_progress_snapshot / apply_csv_import; other household edits (accounts, property, debts, people) by preview_household_change -> apply_household_change; plan edits always go through change sets or branches.",
@@ -1219,198 +1219,151 @@ export function createMcpServer(ctx: McpContext): McpServer {
       .describe(
         "Monte Carlo trials per evaluation (default: the plan's setting). Fewer = faster, noisier.",
       );
-    for (const [name, kind, title, description, extraShape] of [
-      [
-        "solve_max_spending",
-        "max-spending",
-        "Solve max sustainable spending",
-        "How much can I spend? The largest spending level that still meets the target success rate (default 85%; pass 0.9 for 90%). `answer` says it in money per year; `ops` apply it to the plan expenses.",
-        {},
-      ],
-      [
-        "solve_retirement_date",
-        "earliest-retirement",
-        "Solve earliest retirement",
-        "Earliest retirement month that still meets the target success rate (give the retirement milestone id). `answer` and details give the date, age and months earlier than planned.",
-        { milestoneId: z.string().describe("Milestone id from get_plan.") },
-      ],
-      [
-        "solve_required_savings",
-        "required-savings",
-        "Solve required savings",
-        "How much must I save? Smallest scale on a contribution flow (one with a fixed amount or percentage) that reaches the target success rate (give the flow id from get_plan).",
-        { flowId: z.string().describe("Flow id from get_plan.") },
-      ],
-      [
-        "solve_required_portfolio",
-        "required-portfolio",
-        "Solve required portfolio",
-        "How much do I need to have saved? Smallest invested portfolio that still meets the target success rate; details give the required and current amounts and the gap.",
-        { accountIds: z.array(z.string()).optional().describe("Only scale these accounts.") },
-      ],
-      [
-        "solve_safe_withdrawal_rate",
-        "safe-withdrawal-rate",
-        "Solve safe withdrawal rate",
-        "Highest constant withdrawal rate (share of the invested portfolio) that still meets the target success rate over `years`; details give the rate and the money per year.",
-        {
+    const SOLVE_KINDS = [
+      "max-spending",
+      "earliest-retirement",
+      "required-savings",
+      "required-portfolio",
+      "safe-withdrawal-rate",
+      "goal-seek",
+    ] as const;
+    tool(
+      "solve",
+      {
+        title: "Solve for a target",
+        description:
+          "Solves against the target success rate (default 0.85; 0.9 = 90%). kind: max-spending (how much can I spend; `answer` per year, `ops` apply it), earliest-retirement (milestoneId), required-savings (flowId of a fixed or percentage contribution), required-portfolio (optional accountIds), safe-withdrawal-rate (optional years, default 30, accountIds), goal-seek (any variable: variable, objective, direction, bounds). A job; changes nothing until you apply its ops.",
+        input: {
+          planId,
+          kind: z.enum(SOLVE_KINDS),
+          targetSuccessRate,
+          trials: solverTrials,
+          maxEvaluations: z
+            .number()
+            .int()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe("Search budget (default ~30)."),
+          milestoneId: z
+            .string()
+            .optional()
+            .describe("earliest-retirement: milestone id from get_plan."),
+          flowId: z.string().optional().describe("required-savings: flow id from get_plan."),
+          accountIds: z.array(z.string()).optional().describe("Only scale these accounts."),
           years: z
             .number()
             .int()
             .min(1)
             .max(80)
             .optional()
-            .describe("Retirement length (default 30)."),
-          accountIds: z.array(z.string()).optional(),
-        },
-      ],
-    ] as const) {
-      tool(
-        name,
-        {
-          title,
-          description,
-          input: {
-            planId,
-            targetSuccessRate,
-            trials: solverTrials,
-            maxEvaluations: z
-              .number()
-              .int()
-              .min(1)
-              .max(200)
-              .optional()
-              .describe("Search budget (default ~30)."),
-            detail,
-            wait: waitSeconds,
-            ...extraShape,
-          } as z.ZodRawShape,
-          hint: CALCULATION,
-        },
-        async (args, extra) => {
-          const { planId, wait, trials, detail, ...body } = args as {
-            planId: string;
-            wait: number;
-            trials?: number;
-            detail: "summary" | "full";
-          } & Record<string, unknown>;
-          if (kind === "required-savings") assertScalableFlow(planId, body.flowId as string);
-          const job = services.sim.startSolver(
-            kind,
-            planId,
-            { ...body, ...(trials ? { monteCarlo: { trials } } : {}) },
-            actor,
-          );
-          const done = await awaitJob(job, wait, extra);
-          return jobWidget(
-            done,
-            jobOut(done, (r) => compactSolver(r as never, detail)),
-          );
-        },
-      );
-    }
-
-    tool(
-      "goal_seek",
-      {
-        title: "Generic goal seek",
-        description:
-          "Find the value of any plan variable (spendingScale, milestoneMonth, flowScale, path) that just meets an objective. Prefer the solve_* tools for common cases.",
-        input: {
-          planId,
+            .describe("safe-withdrawal-rate: retirement length."),
           variable: z
             .record(z.string(), z.unknown())
+            .optional()
             .describe(
-              'e.g. {"kind":"spendingScale"} | {"kind":"path","path":"/expenses/[id=rent]/amount/value"}',
+              'goal-seek: {"kind":"spendingScale"} | {"kind":"path","path":"/expenses/[id=rent]/amount/value"}',
             ),
           objective: z
             .record(z.string(), z.unknown())
-            .describe('e.g. {"kind":"successRate","target":0.85}'),
-          direction: z.enum(["maximize", "minimize"]),
-          bounds: z.object({ min: z.number(), max: z.number() }),
+            .optional()
+            .describe('goal-seek: {"kind":"successRate","target":0.85}'),
+          direction: z.enum(["maximize", "minimize"]).optional(),
+          bounds: z.object({ min: z.number(), max: z.number() }).optional(),
           detail,
           wait: waitSeconds,
         },
         hint: CALCULATION,
       },
-      async ({ planId, wait, detail, ...req }, extra) => {
-        const parsed = GoalSeekRequest.parse(req);
-        const job = services.sim.startSolver("goal-seek", planId, parsed, actor);
-        return jobOut(await awaitJob(job, wait, extra), (r) => compactSolver(r as never, detail));
+      async (args, extra) => {
+        const { planId, kind, wait, trials, detail, ...rest } = args;
+        const need = (k: keyof typeof rest, why: string) => {
+          if (rest[k] === undefined)
+            throw new ApiError(400, "VALIDATION", `${String(k)} is required when kind is ${why}`);
+        };
+        let body: Record<string, unknown>;
+        if (kind === "goal-seek") {
+          for (const k of ["variable", "objective", "direction", "bounds"] as const)
+            need(k, "goal-seek");
+          const { variable, objective, direction, bounds, maxEvaluations } = rest;
+          body = GoalSeekRequest.parse({ variable, objective, direction, bounds, maxEvaluations });
+        } else {
+          const { targetSuccessRate, maxEvaluations, milestoneId, flowId, accountIds, years } =
+            rest;
+          body = { targetSuccessRate, maxEvaluations };
+          if (kind === "earliest-retirement") {
+            need("milestoneId", kind);
+            body.milestoneId = milestoneId;
+          }
+          if (kind === "required-savings") {
+            need("flowId", kind);
+            assertScalableFlow(planId, flowId!);
+            body.flowId = flowId;
+          }
+          if ((kind === "required-portfolio" || kind === "safe-withdrawal-rate") && accountIds)
+            body.accountIds = accountIds;
+          if (kind === "safe-withdrawal-rate" && years !== undefined) body.years = years;
+          for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
+          if (trials) body.monteCarlo = { trials };
+        }
+        const job = services.sim.startSolver(kind, planId, body as never, actor);
+        const done = await awaitJob(job, wait, extra);
+        const text = jobOut(done, (r) => compactSolver(r as never, detail));
+        return kind === "goal-seek" ? text : jobWidget(done, text);
       },
     );
 
     tool(
-      "evaluate_guardrails",
+      "guardrails",
       {
-        title: "Evaluate spending guardrails",
+        title: "Spending guardrails",
         description:
-          "Chance-of-success guardrails: this year's spending action (hold / cut / raise) and why, from the plan's riskGuardrails. Money-terms rules: guyton_klinger.",
+          "This year's spending action (hold / cut / raise) and why. method=risk: chance-of-success guardrails from the plan's riskGuardrails (a Monte Carlo job; trials, wait). method=guyton-klinger: money-terms bands, the spending above which to cut (and portfolio below which) and the mirror raise rule, instant; defaults from the plan, override with portfolio, spending (today's money), initialRate, guardrail (band, default 0.2), adjustment (cut/raise, default 0.1).",
         input: {
           planId,
+          method: z.enum(["risk", "guyton-klinger"]),
           trials: z
             .number()
             .int()
             .min(50)
             .max(10_000)
             .optional()
-            .describe(
-              "Monte Carlo trials per evaluation (guardrails run many simulations; fewer = faster).",
-            ),
+            .describe("risk: Monte Carlo trials per evaluation (fewer = faster)."),
           wait: waitSeconds,
+          portfolio: z.number().positive().optional(),
+          spending: z.number().positive().optional(),
+          initialRate: z.number().positive().optional(),
+          guardrail: z.number().positive().max(1).optional(),
+          adjustment: z.number().positive().max(1).optional(),
         },
         hint: CALCULATION,
       },
-      async ({ planId, trials, wait }, extra) =>
-        jobOut(
-          await awaitJob(
-            services.sim.startGuardrails(planId, trials ? { monteCarlo: { trials } } : {}, actor),
-            wait,
-            extra,
-          ),
-          (r) => r,
-        ),
+      async ({ planId, method, trials, wait, ...q }, extra) =>
+        method === "guyton-klinger"
+          ? services.sim.guytonKlinger(planId, q)
+          : jobOut(
+              await awaitJob(
+                services.sim.startGuardrails(
+                  planId,
+                  trials ? { monteCarlo: { trials } } : {},
+                  actor,
+                ),
+                wait,
+                extra,
+              ),
+              (r) => r,
+            ),
     );
 
     tool(
-      "tax_breakdown",
+      "tax_report",
       {
-        title: "Tax breakdown",
+        title: "Tax report",
         description:
-          "Taxes per year by jurisdiction and kind, with effective and marginal rates. By source/residence country: tax_by_country; income per rate band: income_by_tax_rate.",
+          "view=breakdown: taxes per year by jurisdiction and kind, with effective and marginal rates (detail=lines for the lines). view=by-country: per country and basis, lifetime and per year, for plans with items abroad (residence, source = another country's non-resident tax, citizenship = US citizens abroad, relief = foreign tax credit, negative), with the simplifications; one item: explain_item_taxation. view=by-rate: income in each marginal rate band per year (bracket filling, Roth conversions; optional jurisdictionId).",
         input: {
           planId,
-          fromYear: z.number().int().optional(),
-          toYear: z.number().int().optional(),
-          basis: z.enum(["real", "nominal"]).default("real"),
-          detail: z.enum(["summary", "lines"]).default("summary"),
-        },
-        hint: { readOnly: true },
-      },
-      ({ planId, ...q }) => {
-        const text = services.sim.taxBreakdown(planId, q);
-        return withWidget(text, () =>
-          widgetBuilders.tax(
-            widgetEnv,
-            planId,
-            text,
-            q.detail === "lines"
-              ? text
-              : services.sim.taxBreakdown(planId, { ...q, detail: "lines" }),
-          ),
-        );
-      },
-    );
-
-    tool(
-      "tax_by_country",
-      {
-        title: "Tax by country and basis",
-        description:
-          "Tax per country and basis, lifetime and per year, for plans with items abroad (residence = the household's country, source = another country's non-resident tax, citizenship = US citizens abroad, relief = credit for foreign tax, negative); otherwise one residence row. With the simplifications that apply. One item's rules: explain_item_taxation.",
-        input: {
-          planId,
-          basis: z.enum(["real", "nominal"]).default("real"),
+          view: z.enum(["breakdown", "by-country", "by-rate"]).default("breakdown"),
           fromYear: z.number().int().optional(),
           toYear: z.number().int().optional(),
           everyNYears: z
@@ -1418,18 +1371,50 @@ export function createMcpServer(ctx: McpContext): McpServer {
             .int()
             .min(1)
             .max(50)
-            .default(5)
-            .describe("Thin the per-year rows."),
+            .optional()
+            .describe("Thin the per-year rows (by-country and by-rate; default 5)."),
+          basis: z.enum(["real", "nominal"]).default("real"),
+          detail: z.enum(["summary", "lines"]).default("summary"),
+          jurisdictionId: z.string().optional(),
         },
         hint: { readOnly: true },
       },
-      ({ planId, everyNYears, ...q }) => {
-        const out = services.crossBorder.taxByCountry(planId, q);
-        const { bases: _bases, ...rest } = out;
-        return {
-          ...rest,
-          years: out.years.filter((_, i) => i % everyNYears === 0 || i === out.years.length - 1),
-        };
+      ({ planId, view, fromYear, toYear, everyNYears, basis, detail, jurisdictionId }) => {
+        const every = everyNYears ?? 5;
+        const thin = <T>(rows: T[]) =>
+          rows.filter((_, i) => i % every === 0 || i === rows.length - 1);
+        if (view === "by-country") {
+          const out = services.crossBorder.taxByCountry(planId, { basis, fromYear, toYear });
+          const { bases: _bases, ...rest } = out;
+          return { ...rest, years: thin(out.years) };
+        }
+        if (view === "by-rate") {
+          const m = services.sim.incomeByTaxRate(planId, { jurisdictionId, basis });
+          const keep = thin(m.years.map((_, i) => i)).filter((i) => {
+            const y = m.years[i]!;
+            return (
+              (fromYear === undefined || y >= fromYear) && (toYear === undefined || y <= toYear)
+            );
+          });
+          return {
+            jurisdictionId: m.jurisdictionId,
+            basis: m.basis,
+            columns: m.columns,
+            years: keep.map((i) => ({ year: m.years[i], cells: m.cells[i]!.map(roundMoney) })),
+          };
+        }
+        const q = { fromYear, toYear, basis, detail };
+        const text = services.sim.taxBreakdown(planId, q);
+        return withWidget(text, () =>
+          widgetBuilders.tax(
+            widgetEnv,
+            planId,
+            text,
+            detail === "lines"
+              ? text
+              : services.sim.taxBreakdown(planId, { ...q, detail: "lines" }),
+          ),
+        );
       },
     );
 
@@ -1578,30 +1563,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
     );
 
     tool(
-      "guyton_klinger",
-      {
-        title: "Guyton-Klinger guardrails",
-        description:
-          "Money-terms guardrails: spending above which to cut (and portfolio below which), and the mirror raise rule, plus the action now. Defaults come from the plan. For success-rate based guardrails use evaluate_guardrails.",
-        input: {
-          planId,
-          portfolio: z.number().positive().optional(),
-          spending: z.number().positive().optional().describe("Annual spending, today's money."),
-          initialRate: z.number().positive().optional(),
-          guardrail: z.number().positive().max(1).optional().describe("Band width, default 0.2."),
-          adjustment: z
-            .number()
-            .positive()
-            .max(1)
-            .optional()
-            .describe("Cut/raise size, default 0.1."),
-        },
-        hint: { readOnly: true },
-      },
-      ({ planId, ...q }) => services.sim.guytonKlinger(planId, q),
-    );
-
-    tool(
       "optimise_tax_strategy",
       {
         title: "Compare tax strategies",
@@ -1709,7 +1670,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Optimise plan levers",
         description:
-          "Which settings of the flows you list best meet a goal while the deterministic projection never runs short (one spending or savings figure: solve_*). It only models what-ifs in the plan's projection: nothing is paid, moved or invested, and no account is touched. Goals: earliest-retirement, earliest-fi (the FI milestone or one you name) or max-end-net-worth (today's money). Levers per flow: toggle (on and off), scale (amount or share times factors between min and max), redirect (a debt paydown modelled as a contribution to accountId, or a contribution as a paydown of targetId: 'overpay the mortgage or invest?'). Small spaces are searched exhaustively, larger ones one lever at a time, up to maxEvaluations runs; deterministic only (no Monte Carlo), not a global optimiser. Returns the best candidate's RFC 6902 ops (for preview_changes or propose_change_set), the baseline, alternatives and, for earliest-retirement, milestoneOps that also move the retirement milestone. A job; changes nothing in the plan. Estimates, not advice.",
+          "Which settings of the flows you list best meet a goal while the deterministic projection never runs short (one spending or savings figure: solve). It only models what-ifs in the plan's projection: nothing is paid, moved or invested, and no account is touched. Goals: earliest-retirement, earliest-fi (the FI milestone or one you name) or max-end-net-worth (today's money). Levers per flow: toggle (on and off), scale (amount or share times factors between min and max), redirect (a debt paydown modelled as a contribution to accountId, or a contribution as a paydown of targetId: 'overpay the mortgage or invest?'). Small spaces are searched exhaustively, larger ones one lever at a time, up to maxEvaluations runs; deterministic only (no Monte Carlo), not a global optimiser. Returns the best candidate's RFC 6902 ops (for preview_changes or propose_change_set), the baseline, alternatives and, for earliest-retirement, milestoneOps that also move the retirement milestone. A job; changes nothing in the plan. Estimates, not advice.",
         input: {
           planId,
           goal: z.enum(["earliest-retirement", "earliest-fi", "max-end-net-worth"]),
@@ -1799,34 +1760,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
             rows: m.rows.map((x) => ({ ...x, deltas: undefined })),
           };
         });
-      },
-    );
-
-    tool(
-      "income_by_tax_rate",
-      {
-        title: "Income by tax rate",
-        description:
-          "How much income falls in each marginal tax-rate band, per year (columns = rates, cells = income taxed at that rate). Useful for bracket filling and Roth conversion planning.",
-        input: {
-          planId,
-          jurisdictionId: z.string().optional(),
-          basis: z.enum(["real", "nominal"]).default("real"),
-          everyNYears: z.number().int().min(1).max(50).default(5),
-        },
-        hint: { readOnly: true, idempotent: true },
-      },
-      ({ planId, jurisdictionId, basis, everyNYears }) => {
-        const m = services.sim.incomeByTaxRate(planId, { jurisdictionId, basis });
-        const keep = m.years
-          .map((_, i) => i)
-          .filter((i) => i % everyNYears === 0 || i === m.years.length - 1);
-        return {
-          jurisdictionId: m.jurisdictionId,
-          basis: m.basis,
-          columns: m.columns,
-          years: keep.map((i) => ({ year: m.years[i], cells: m.cells[i]!.map(roundMoney) })),
-        };
       },
     );
 

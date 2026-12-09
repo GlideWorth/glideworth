@@ -62,15 +62,11 @@ const INVOCATION: Record<keyof typeof WIDGET_TOOLS, [invoking: string, invoked: 
   preview_whatif: ["Previewing the what-if", "Previewed the what-if"],
   preview_changes: ["Previewing changes", "Previewed changes"],
   compare_plans: ["Comparing plans", "Compared plans"],
-  solve_max_spending: ["Solving for spending", "Solved for spending"],
-  solve_retirement_date: ["Solving for retirement date", "Solved for retirement date"],
-  solve_required_savings: ["Solving for savings", "Solved for savings"],
-  solve_required_portfolio: ["Solving for portfolio", "Solved for portfolio"],
-  solve_safe_withdrawal_rate: ["Solving for withdrawal rate", "Solved for withdrawal rate"],
+  solve: ["Solving", "Solved"],
   propose_change_set: ["Proposing changes", "Proposed changes"],
   propose_revert: ["Proposing a revert", "Proposed a revert"],
   explain_year: ["Explaining the year", "Explained the year"],
-  tax_breakdown: ["Breaking down taxes", "Broke down taxes"],
+  tax_report: ["Breaking down taxes", "Broke down taxes"],
 };
 
 /** Tool `_meta` for a widget tool or a tool the widget calls; undefined for every other tool. */
@@ -522,7 +518,7 @@ export const widgetBuilders = {
     };
   },
 
-  /** solve_*: `text` is the compact solver result the model reads. */
+  /** solve: `text` is the compact solver result the model reads. */
   answer(
     env: WidgetEnv,
     planId: string,
@@ -617,7 +613,7 @@ export const widgetBuilders = {
     };
   },
 
-  /** tax_breakdown: `text` is the result the model reads; `lines` the same years with tax lines. */
+  /** tax_report (breakdown): `text` is the result the model reads; `lines` the same years with tax lines. */
   tax(env: WidgetEnv, planId: string, text: TaxBreakdownLike, lines: TaxBreakdownLike): TaxView {
     const plan = planRef(env, planId, VIEW_ROUTE.tax);
     const years = text.years.map((y) => y.year);

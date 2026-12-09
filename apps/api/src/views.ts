@@ -264,7 +264,7 @@ function failureAnalysis(r: MonteCarloResult) {
             },
           }
         : {}),
-      next: "Use explain_year on the earliest failure year (or explain_projection) for the mechanics, sensitivity for what moves it, and solve_max_spending / run_monte_carlo on a branch for fixes.",
+      next: "Use explain_year on the earliest failure year (or explain_projection) for the mechanics, sensitivity for what moves it, and solve (kind max-spending) / run_monte_carlo on a branch for fixes.",
     },
   };
 }

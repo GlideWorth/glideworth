@@ -49,7 +49,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
       return user(
         `Can I retire earlier? Plan "${id}", target success rate ${targetSuccessRate ?? "0.85"}.\n\n` +
           "1. get_plan_summary: find the retirement milestone id and the current retirement date.\n" +
-          "2. solve_retirement_date with that milestoneId and the target success rate; quote `answer`.\n" +
+          "2. solve kind=earliest-retirement with that milestoneId and the target success rate; quote `answer`.\n" +
           "3. Explain the trade-off (what the plan gives up) with run_monte_carlo on a branch or sensitivity.\n" +
           "4. If the answer is earlier than today's plan, offer to save it: preview_whatif early-retirement with params {years: N} then create_branch_from_template, so the user can explore it without touching the main plan. Do not change the main plan without asking.",
       );
@@ -84,7 +84,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
     ({ planId, targetSuccessRate }) =>
       user(
         `What is the most I can spend, keeping a ${targetSuccessRate ?? "0.85"} chance of success? Plan "${pick(planId)}".\n\n` +
-          "1. solve_max_spending with targetSuccessRate; quote `answer` (money per year) and details.currentAnnualSpending.\n" +
+          "1. solve kind=max-spending with targetSuccessRate; quote `answer` (money per year) and details.currentAnnualSpending.\n" +
           "2. If asked to apply it: preview_changes with the returned `ops`, then propose_change_set; apply only after the user agrees.",
       ),
   );

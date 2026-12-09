@@ -249,7 +249,8 @@ describe("the six agent tasks, using tools alone", () => {
   it("4. finds the most it can spend at 90% success, in money", async () => {
     h = setup({ realEngine: true });
     const c = await connect(false);
-    const r = await call(c, "solve_max_spending", {
+    const r = await call(c, "solve", {
+      kind: "max-spending",
       targetSuccessRate: 0.9,
       trials: 100,
       maxEvaluations: 12,

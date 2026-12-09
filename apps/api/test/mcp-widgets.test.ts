@@ -196,7 +196,8 @@ describe("payloads", { timeout: 60_000 }, () => {
   });
 
   it("solver not finished: pending, then get_job finishes the answer", async () => {
-    const solving = await call(c, "solve_safe_withdrawal_rate", {
+    const solving = await call(c, "solve", {
+      kind: "safe-withdrawal-rate",
       planId: "plan-main",
       targetSuccessRate: 0.77,
       trials: 100,
@@ -332,8 +333,9 @@ describe("payloads", { timeout: 60_000 }, () => {
     expect(widget.plan.appUrl).toBe(`${WEB}/compare`);
   });
 
-  it("solve_max_spending: the answer with the solver's figure, current value and ops", async () => {
-    const { out, widget } = await call(c, "solve_max_spending", {
+  it("solve max-spending: the answer with the solver's figure, current value and ops", async () => {
+    const { out, widget } = await call(c, "solve", {
+      kind: "max-spending",
       planId: "plan-main",
       trials: 100,
       maxEvaluations: 8,
@@ -356,8 +358,9 @@ describe("payloads", { timeout: 60_000 }, () => {
     expect(widget.ops).toEqual(out.ops ?? null);
   });
 
-  it("solve_retirement_date: the answer as a month, with the planned month", async () => {
-    const { out, widget } = await call(c, "solve_retirement_date", {
+  it("solve earliest-retirement: the answer as a month, with the planned month", async () => {
+    const { out, widget } = await call(c, "solve", {
+      kind: "earliest-retirement",
       planId: "plan-main",
       milestoneId: "ms-retire",
       trials: 100,
@@ -369,12 +372,16 @@ describe("payloads", { timeout: 60_000 }, () => {
     expect(widget.targetSuccessRate).toBe(0.85);
   });
 
-  it("solve_required_savings, solve_required_portfolio, solve_safe_withdrawal_rate: answers", async () => {
+  it("solve required-savings, required-portfolio, safe-withdrawal-rate: answers", async () => {
     const args = { planId: "plan-main", trials: 100, maxEvaluations: 6, wait: 110 };
-    const savings = await call(c, "solve_required_savings", { ...args, flowId: "fl-401k" });
+    const savings = await call(c, "solve", {
+      kind: "required-savings",
+      ...args,
+      flowId: "fl-401k",
+    });
     expect(savings.widget).toMatchObject({ view: "answer", solver: "required-savings" });
     expect(savings.widget.figure.value).toBe(savings.out.details?.annualContribution ?? null);
-    const portfolio = await call(c, "solve_required_portfolio", args);
+    const portfolio = await call(c, "solve", { ...args, kind: "required-portfolio" });
     expect(portfolio.widget.figure).toMatchObject({
       value: portfolio.out.details?.requiredPortfolio ?? null,
       format: "money",
@@ -382,7 +389,7 @@ describe("payloads", { timeout: 60_000 }, () => {
     expect(portfolio.widget.current?.value ?? null).toBe(
       portfolio.out.details?.currentPortfolio ?? null,
     );
-    const swr = await call(c, "solve_safe_withdrawal_rate", args);
+    const swr = await call(c, "solve", { ...args, kind: "safe-withdrawal-rate" });
     expect(swr.widget.figure).toMatchObject({
       value: swr.out.details?.rate ?? null,
       format: "percent",
@@ -466,8 +473,8 @@ describe("payloads", { timeout: 60_000 }, () => {
     ).toBe(nominal.endNetWorth);
   });
 
-  it("tax_breakdown: per-year tax by kind adds up to the text's year totals and lifetime total", async () => {
-    const { out, text, widget } = await call(c, "tax_breakdown", { planId: "plan-main" });
+  it("tax_report breakdown: per-year tax by kind adds up to the text's year totals and lifetime total", async () => {
+    const { out, text, widget } = await call(c, "tax_report", { planId: "plan-main" });
     expect(text).toBe(
       JSON.stringify(
         h.services.sim.taxBreakdown("plan-main", { basis: "real", detail: "summary" }),
@@ -503,11 +510,11 @@ describe("plan reference", () => {
 
 describe("failures", () => {
   it("a payload builder that throws leaves the tool's result intact, without _meta", async () => {
-    const good = await call(c, "tax_breakdown", { planId: "plan-main" });
+    const good = await call(c, "tax_report", { planId: "plan-main" });
     vi.spyOn(widgetBuilders, "tax").mockImplementation(() => {
       throw new Error("widget broke");
     });
-    const bad = await call(c, "tax_breakdown", { planId: "plan-main" });
+    const bad = await call(c, "tax_report", { planId: "plan-main" });
     expect(bad.raw.isError ?? false).toBe(false);
     expect(bad.raw._meta).toBeUndefined();
     expect(bad.text).toBe(good.text);

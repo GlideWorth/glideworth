@@ -230,7 +230,7 @@ curl -s -X POST $GLIDEWORTH/api/v1/change-sets/<id>/apply -H "Authorization: Bea
     </ol>
     <p class="note">
       Other tasks use other tools: <code>run_monte_carlo</code> and <code>explain_year</code> for "why does it fail?",
-      <code>solve_max_spending</code> for "the most I can spend at 90%", <code>solve_retirement_date</code> for "how
+      <code>solve</code> with <code>kind: max-spending</code> for "the most I can spend at 90%", <code>kind: earliest-retirement</code> for "how
       early can I retire?", <code>audit_plan</code> for "find problems with my assumptions", and
       <code>survivor_scenarios</code> for "what happens if one of us dies?".
     </p>

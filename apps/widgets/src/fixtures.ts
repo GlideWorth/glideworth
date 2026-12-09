@@ -226,7 +226,7 @@ export const compareOps: CompareView = {
 export const answerSpending: AnswerView = {
   view: "answer",
   plan: PLAN,
-  solver: "solve_max_spending",
+  solver: "max-spending",
   answer: "You can spend about $104,600 a year in retirement and keep a 85% chance of success.",
   figure: { label: "Safe spending", value: 104_600, format: "money" },
   current: { label: "You plan to spend", value: 96_000 },
@@ -237,7 +237,7 @@ export const answerSpending: AnswerView = {
 export const answerRetireDate: AnswerView = {
   view: "answer",
   plan: PLAN,
-  solver: "solve_retirement_date",
+  solver: "earliest-retirement",
   answer: "The earliest you can retire with an 85% chance of success is June 2034.",
   figure: { label: "Earliest retirement", value: "2034-06", format: "month" },
   current: { label: "You plan to retire", value: "2036-01" },

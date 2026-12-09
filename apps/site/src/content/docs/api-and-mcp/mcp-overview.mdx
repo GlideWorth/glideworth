@@ -59,8 +59,8 @@ Eight prompts guide common tasks. Each asks the assistant to use specific tools.
 | --- | --- | --- |
 | `review_my_plan` | `planId?` | Outcome, Monte Carlo, audit and sensitivity, then the three most valuable changes. Changes nothing. |
 | `why_might_my_plan_fail` | `planId?` | Chance of success, then the failure analysis and `explain_year` on the earliest failure year. |
-| `how_much_can_i_spend` | `planId?`, `targetSuccessRate?` | `solve_max_spending`, quote the money per year, offer the edits. |
-| `can_i_retire_earlier` | `planId?`, `targetSuccessRate?` | `solve_retirement_date`, explain the trade-off, offer a branch. |
+| `how_much_can_i_spend` | `planId?`, `targetSuccessRate?` | `solve` with `kind: max-spending`, quote the money per year, offer the edits. |
+| `can_i_retire_earlier` | `planId?`, `targetSuccessRate?` | `solve` with `kind: earliest-retirement`, explain the trade-off, offer a branch. |
 | `retire_earlier_as_branch` | `planId?`, `years` | Preview, create a branch, run Monte Carlo on both, compare. |
 | `check_my_assumptions` | `planId?` | `audit_plan`, preview then propose the top fix, apply only after approval. |
 | `what_if_spending` | `planId?`, `change` | Turn "+500 a month on dining" into operations, preview, report before and after. |

@@ -44,7 +44,7 @@ The `retire_earlier_as_branch` prompt does these steps for you.
 
 ## 4. "What is the most I can spend at 90% success?"
 
-1. `solve_max_spending { "targetSuccessRate": 0.9 }` waits for the job and returns an `answer` sentence in money per
+1. `solve { "kind": "max-spending", "targetSuccessRate": 0.9 }` waits for the job and returns an `answer` sentence in money per
    year, the `details`, the same answer at nearby targets, and the `ops` that apply it. If it is not ready within `wait`
    seconds it returns a `jobId`, and the assistant calls `get_job { "jobId": "...", "wait": 60 }`.
 2. To see the effect before applying, `preview_changes { "ops": [...] }` with the returned `ops`.

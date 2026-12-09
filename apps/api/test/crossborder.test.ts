@@ -173,7 +173,7 @@ describe("MCP cross-border tools", () => {
   it("read tools: rules, explain, tax by country", async () => {
     const c = await client(false);
     const tools = (await c.listTools()).tools.map((t) => t.name);
-    for (const n of ["cross_border_rules", "explain_item_taxation", "tax_by_country"])
+    for (const n of ["cross_border_rules", "explain_item_taxation", "tax_report"])
       expect(tools).toContain(n);
     const tr = await call(c, "cross_border_rules", {
       kind: "treaty",
@@ -184,7 +184,7 @@ describe("MCP cross-border tools", () => {
     const need = await call(c, "cross_border_rules", { kind: "treaty" });
     expect(need.isError).toBe(true);
     expect(need.error.message).toMatch(/needs country/);
-    const tax = await call(c, "tax_by_country", { planId: AE_PLAN });
+    const tax = await call(c, "tax_report", { planId: AE_PLAN, view: "by-country" });
     expect(tax.totals.rows.length).toBeGreaterThan(0);
     const ex = await call(c, "explain_item_taxation", {
       planId: AE_PLAN,

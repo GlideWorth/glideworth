@@ -11,6 +11,13 @@ const ex1 = coastNumbers({ ...base, age: 30, retire: 60, balance: 0, save: 0 });
 const ex2 = coastNumbers({ ...base, age: 35, retire: 60, balance: 100_000, save: 30_000 });
 const t2 = ex2.coastYears ?? 0;
 const g30 = growthFactor(0.05, 30);
+// Coast numbers by age: the same 1,000,000 target at 60, from the engine, for a few returns after inflation.
+const tableAges = [25, 30, 35, 40, 45, 50, 55];
+const tableReturns = [4, 5, 6, 7];
+const byAge = tableAges.map((age) => [
+  String(age),
+  ...tableReturns.map((ret) => m(coastNumbers({ ...base, ret, age, retire: 60, balance: 0, save: 0 }).coastToday)),
+]);
 
 const faq = [
   {
@@ -98,6 +105,25 @@ const faq = [
     against {m(ex2.coastByAge[t2] ?? 0)}, so the coast age is {35 + t2}. Stopping all saving then, growth alone takes
     the portfolio to {m(ex2.atRetirementStopAtCoast ?? 0)} at 60. (The example uses end-of-year savings, as the formula
     does; the calculator’s default, savings in the middle of the year, gives them half a year of growth.)
+  </p>
+
+  <h2>Coast FIRE numbers by age</h2>
+  <p>
+    How much you need invested at each age for growth alone to reach {m(ex1.target)} at 60, that is {m(40_000)} a year
+    at a 4% withdrawal rate. Returns are after inflation and compounded once a year; the figures come from the
+    calculator’s engine when this page is built. Enter your own spending, retirement age and return above for your
+    number.
+  </p>
+  <div class="table-scroll" tabindex="0" role="group" aria-label="Table, scrolls sideways if it does not fit">
+  <table>
+    <caption>Coast number for {m(ex1.target)} at 60, by current age and return after inflation</caption>
+    <thead><tr><th>Age now</th>{tableReturns.map((r) => <th>{r}% return</th>)}</tr></thead>
+    <tbody>{byAge.map((r) => <tr>{r.map((c) => <td>{c}</td>)}</tr>)}</tbody>
+  </table>
+  </div>
+  <p>
+    The spread is the point: at 30, the coast number at 7% is less than half the one at 4%. Pick a return you would be
+    content to be wrong about.
   </p>
 
   <h2>Why the engine and the formula can differ</h2>

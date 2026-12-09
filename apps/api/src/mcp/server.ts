@@ -119,7 +119,7 @@ const HINTS: Record<string, string> = {
   VERSION_CONFLICT:
     "It changed since you read it. For a plan, call get_plan_summary for the current version and try again; for a household, run preview_household_change again for the current householdVersion.",
   CHANGESET_CONFLICT:
-    "The plan changed after this proposal. Call get_plan_summary, then propose_change_set again against the new version (for a group: discard_change_set the groupId first).",
+    "The plan changed after this proposal. When details.followsPlanId is set, the plan is a branch that took its parent's change: check get_plan before proposing again, so the edit is not made twice. Otherwise call get_plan_summary, then propose_change_set again against the new version (for a group: discard_change_set the groupId first). To edit several plans at once, propose once with planIds or allPlans.",
   CHANGESET_PLANS_FAILED:
     "Nothing was proposed. details.failures gives each failing plan and why: leave those out of planIds, or fix the ops, and propose again.",
   CHANGESET_NOT_PROPOSED:

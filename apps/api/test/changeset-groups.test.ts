@@ -14,7 +14,7 @@ import { type Harness, READ_KEY, setup } from "./helpers.js";
 const actor = { kind: "user" as const, label: "test" };
 const HH = "hh-sample";
 const REFUND = {
-  op: "add",
+  op: "add" as const,
   path: "/income/-",
   value: {
     id: "inc-deposit-refund",
@@ -26,7 +26,11 @@ const REFUND = {
     range: { start: { kind: "date", date: "2027-01" }, end: { kind: "never" } },
   },
 };
-const MORE_TRAVEL = { op: "replace", path: "/expenses/[id=exp-travel]/amount/value", value: 20000 };
+const MORE_TRAVEL = {
+  op: "replace" as const,
+  path: "/expenses/[id=exp-travel]/amount/value",
+  value: 20000,
+};
 
 let h: Harness;
 let mcp: Client | undefined;
@@ -299,6 +303,62 @@ describe("applying and discarding a group (REST)", () => {
         p.get(id).income.filter((i) => i.id === "inc-deposit-refund"),
         id,
       ).toHaveLength(1);
+  });
+});
+
+describe("one change set per plan, applied one by one (the pre-group pattern)", () => {
+  it("a branch that already took the edit from its parent says so instead of 'propose it again'", async () => {
+    const p = h.services.plans;
+    const follows = p.createBranch("plan-main", { name: "Follows main" }, actor);
+    const cs = h.services.changeSets;
+    const onMain = cs.propose(
+      "plan-main",
+      { ops: [REFUND], summary: "Deposit refund", preview: false },
+      actor,
+    );
+    const onBranch = cs.propose(
+      follows.id,
+      { ops: [REFUND], summary: "Deposit refund", preview: false },
+      actor,
+    );
+    cs.apply(onMain.id, actor);
+    let err: any;
+    try {
+      cs.apply(onBranch.id, actor);
+    } catch (e) {
+      err = e;
+    }
+    expect(err?.code).toBe("CHANGESET_CONFLICT");
+    expect(err.details).toMatchObject({ followsPlanId: "plan-main" });
+    expect(err.message).toMatch(/branch that follows plan plan-main/);
+    expect(err.message).toMatch(/already has it/);
+    // The branch got the edit once, through its parent.
+    expect(p.get(follows.id).income.filter((i) => i.id === "inc-deposit-refund")).toHaveLength(1);
+    expect(cs.get(onBranch.id).status).toBe("conflict");
+  });
+
+  it("a plan someone else edited keeps the plain 'propose it again' conflict", async () => {
+    const cs = h.services.changeSets;
+    const first = cs.propose(
+      "plan-main",
+      { ops: [REFUND], summary: "Deposit refund", preview: false },
+      actor,
+    );
+    const second = cs.propose(
+      "plan-main",
+      { ops: [MORE_TRAVEL], summary: "Travel", preview: false },
+      actor,
+    );
+    cs.apply(first.id, actor);
+    let err: any;
+    try {
+      cs.apply(second.id, actor);
+    } catch (e) {
+      err = e;
+    }
+    expect(err?.code).toBe("CHANGESET_CONFLICT");
+    expect(err.details?.followsPlanId).toBeUndefined();
+    expect(err.message).toMatch(/propose it again/);
   });
 });
 

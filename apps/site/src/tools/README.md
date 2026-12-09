@@ -146,6 +146,12 @@ only after they click the confirmation link in that email (double opt-in); its w
   `calculator_email_form_viewed` (once per page load, when the form is half in view) and
   `calculator_email_form_submitted`, with the calculator id as the only property (`src/lib/posthog-client.ts`).
 
+- **Calculator use.** In the hosted build the page sends `calculator_used` with two properties only: `tool` (the
+  calculator id) and `action`. `calculated` is sent the first time a calculator shows a result for the visitor's
+  inputs in a page load; `planner_clicked` is sent on each click of the planner box's link. It reads only the tool
+  id from the result event, never the query string or the figures (`trackCalculatorUse` in
+  `src/lib/posthog-client.ts`). A self-hosted build, which has no PostHog config, does not listen at all.
+
 ## Hand-off into the planner (for the app team)
 
 The planner box links to sign-up with the calculator's inputs, so the app can pre-fill a plan:

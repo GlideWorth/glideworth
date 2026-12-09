@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CALCULATOR_EMAIL_EVENTS, trackCalculatorEmail } from "./posthog-client";
+import { RESULT_EVENT } from "../tools/ui/result-event";
+import {
+  CALCULATOR_EMAIL_EVENTS,
+  CALCULATOR_USED_EVENT,
+  startSitePostHog,
+  trackCalculatorEmail,
+  trackCalculatorUse,
+} from "./posthog-client";
 import { sitePostHog } from "./posthog";
 
 const TOKEN = "phc_testprojecttoken1234567890";
@@ -97,6 +104,81 @@ describe("trackCalculatorEmail", () => {
     const t = setup(null);
     t.see(true);
     t.submit();
+    expect(t.sent).toEqual([]);
+  });
+});
+
+describe("trackCalculatorUse", () => {
+  type Handler = (e: unknown) => void;
+  function setup(firstTool: string | null) {
+    const handlers: Record<string, Handler[]> = {};
+    const doc = {
+      addEventListener: (type: string, fn: Handler) => (handlers[type] ??= []).push(fn),
+      querySelector: () => (firstTool === null ? null : { dataset: { tool: firstTool } }),
+    } as unknown as Document;
+    const sent: [string, unknown][] = [];
+    trackCalculatorUse(doc, (e, p) => sent.push([e, p]));
+    const fire = (type: string, e: unknown) => handlers[type]?.forEach((h) => h(e));
+    return {
+      sent,
+      result: (detail: unknown) => fire(RESULT_EVENT, { detail }),
+      click: (planner: boolean) =>
+        fire("click", { target: { closest: () => (planner ? { tagName: "A" } : null) } }),
+    };
+  }
+
+  it("counts the first result per calculator, with the tool and the action as the only properties", () => {
+    const t = setup("withdrawal");
+    t.result({
+      tool: "withdrawal",
+      query: "balance=1000000&rate=4",
+      figures: [["Income", "$40,000"]],
+    });
+    t.result({ tool: "withdrawal", query: "balance=2000000", figures: [["Income", "$80,000"]] });
+    t.result({ tool: "guardrails", query: "spend=40000", figures: [["Spend now", "$40,000"]] });
+    expect(t.sent).toEqual([
+      [CALCULATOR_USED_EVENT, { tool: "withdrawal", action: "calculated" }],
+      [CALCULATOR_USED_EVENT, { tool: "guardrails", action: "calculated" }],
+    ]);
+    expect(JSON.stringify(t.sent)).not.toMatch(/1000000|40,000|balance/);
+  });
+
+  it("does not count Reset or invalid input as a result", () => {
+    const t = setup("fire");
+    t.result({ tool: "fire", query: null, figures: null });
+    t.result({ tool: "fire", query: "age=30", figures: null });
+    expect(t.sent).toEqual([]);
+  });
+
+  it("sends every planner-link click for the page's first calculator, and nothing for other clicks", () => {
+    const t = setup("coast-fire");
+    t.click(false);
+    t.click(true);
+    t.click(true);
+    expect(t.sent).toEqual([
+      [CALCULATOR_USED_EVENT, { tool: "coast-fire", action: "planner_clicked" }],
+      [CALCULATOR_USED_EVENT, { tool: "coast-fire", action: "planner_clicked" }],
+    ]);
+  });
+
+  it("is not even listened for in a build without PostHog (self-hosted: no config meta tag)", () => {
+    let listeners = 0;
+    const doc = {
+      querySelector: () => null,
+      addEventListener: () => listeners++,
+      readyState: "complete",
+    } as unknown as Document;
+    const win = {
+      addEventListener: () => listeners++,
+      location: { pathname: "/tools/fire-calculator/" },
+    };
+    expect(startSitePostHog(doc, win as unknown as Window)).toBe(false);
+    expect(listeners).toBe(0);
+  });
+
+  it("sends nothing for a planner click on a page without a calculator", () => {
+    const t = setup(null);
+    t.click(true);
     expect(t.sent).toEqual([]);
   });
 });

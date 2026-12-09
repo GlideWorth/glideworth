@@ -16,6 +16,7 @@
  *    never captured (no `capture_value_css_selector_allowlist`), copied text is not captured, and there are no
  *    session recordings.
  */
+import { RESULT_EVENT, type ResultDetail } from "../tools/ui/result-event";
 import { isCalculatorPath, scrubSiteEvent } from "./posthog-scrub";
 
 export const SITE_POSTHOG_META = "glideworth-posthog";
@@ -27,6 +28,18 @@ export const CALCULATOR_EMAIL_EVENTS = {
 } as const;
 
 /**
+ * One event for calculator use, `calculator_used`, with two properties only: `tool` (the calculator id) and
+ * `action`. Never the inputs, the figures or the link's query string.
+ */
+export const CALCULATOR_USED_EVENT = "calculator_used";
+export const CALCULATOR_ACTIONS = {
+  /** The visitor's inputs gave a result (the first in a page load, per calculator). */
+  calculated: "calculated",
+  /** The visitor followed the planner box's link, to sign-up with the inputs. */
+  plannerClicked: "planner_clicked",
+} as const;
+
+/**
  * Reads the config and, once the page has loaded and the browser is idle, fetches posthog-js (a separate
  * same-origin chunk) and starts it, so the SDK never competes with the page's own text, styles and fonts.
  */
@@ -35,10 +48,20 @@ export function startSitePostHog(doc: Document = document, win: Window = window)
   const token = meta?.content;
   const uiHost = meta?.dataset.uiHost;
   if (!token || !uiHost) return false;
+  // Calculator use is listened for at once and held until the SDK has loaded, so a calculation made before the
+  // page went idle still counts.
+  const held: [string, Record<string, string>][] = [];
+  let send = (event: string, properties: Record<string, string>) => {
+    held.push([event, properties]);
+  };
+  trackCalculatorUse(doc, (event, properties) => send(event, properties));
   const load = () => {
     void import("posthog-js").then(({ default: posthog }) => {
       init(posthog, token, uiHost, isCalculatorPath(win.location.pathname));
       trackCalculatorEmail(doc, win, (event, properties) => posthog.capture(event, properties));
+      // send_instantly: a planner click leaves the page straight after.
+      send = (event, properties) => posthog.capture(event, properties, { send_instantly: true });
+      for (const [event, properties] of held.splice(0)) send(event, properties);
     });
   };
   const whenIdle = () => {
@@ -104,4 +127,33 @@ export function trackCalculatorEmail(doc: Document, win: Window, capture: Captur
     );
     observer.observe(form);
   }
+}
+
+type UseCapture = (event: string, properties: { tool: string; action: string }) => void;
+
+/**
+ * `calculator_used` when a calculator first shows a result for the visitor's inputs (once per calculator per page
+ * load: later edits do not count again, and Reset or invalid input is not a result), and on every click of the
+ * planner box's link. A calculator's result arrives as the page's own DOM event (tools/ui/result-event.ts); only
+ * its tool id is read, never `query` or `figures`.
+ */
+export function trackCalculatorUse(doc: Document, capture: UseCapture): void {
+  const counted = new Set<string>();
+  doc.addEventListener(RESULT_EVENT, (e) => {
+    const detail = (e as CustomEvent<ResultDetail>).detail;
+    if (!detail?.tool || detail.figures === null || counted.has(detail.tool)) return;
+    counted.add(detail.tool);
+    capture(CALCULATOR_USED_EVENT, { tool: detail.tool, action: CALCULATOR_ACTIONS.calculated });
+  });
+  doc.addEventListener(
+    "click",
+    (e) => {
+      const link = (e.target as Element | null)?.closest?.("a[data-planner-link]");
+      if (!link) return;
+      // The planner box belongs to the page's first calculator.
+      const tool = doc.querySelector<HTMLElement>("[data-tool]")?.dataset.tool;
+      if (tool) capture(CALCULATOR_USED_EVENT, { tool, action: CALCULATOR_ACTIONS.plannerClicked });
+    },
+    true,
+  );
 }

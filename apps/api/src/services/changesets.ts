@@ -226,6 +226,17 @@ export class ChangeSetsService {
     const current = this.plans.get(cs.planId);
     if (current.version !== cs.baseVersion) {
       this.save({ ...cs, status: "conflict" });
+      const parentId = this.onlyRematerialisedSince(current, cs.baseVersion);
+      if (parentId)
+        throw conflict(
+          `plan moved from version ${cs.baseVersion} to ${current.version} only because it is a branch that follows plan ${parentId}, which changed. If that change was this same edit, this plan already has it: check with get_plan and leave this change set (it is now marked conflict). Otherwise propose it again`,
+          {
+            baseVersion: cs.baseVersion,
+            currentVersion: current.version,
+            followsPlanId: parentId,
+          },
+          "CHANGESET_CONFLICT",
+        );
       throw conflict(
         `plan moved from version ${cs.baseVersion} to ${current.version} since this change set was proposed; propose it again`,
         { baseVersion: cs.baseVersion, currentVersion: current.version },
@@ -361,6 +372,23 @@ export class ChangeSetsService {
   }
 
   /** The nearest plan in `targets` that `plan` follows (latest version, through following branches only). */
+  /**
+   * The parent plan id when every version a branch gained after `since` was written by re-materialisation (its
+   * parent changed), so a conflict there usually means the same edit already reached it through the parent.
+   */
+  private onlyRematerialisedSince(plan: Plan, since: number): string | undefined {
+    if (!plan.lineage || plan.lineage.parentVersion !== null) return undefined;
+    const newer = this.plans.listVersions(plan.id).filter((v) => v.version > since);
+    const bySystem = (a: unknown) =>
+      typeof a === "object" &&
+      a !== null &&
+      (a as { kind?: unknown }).kind === "system" &&
+      (a as { label?: unknown }).label === "branch re-materialised";
+    return newer.length && newer.every((v) => bySystem(v.actor))
+      ? plan.lineage.parentPlanId
+      : undefined;
+  }
+
   private followedTarget(
     plan: Plan,
     targets: Set<string>,

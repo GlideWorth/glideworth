@@ -201,7 +201,12 @@ export const clusters: { subject: string; paths: string[] }[] = [
   },
   {
     subject: "72(t) payments",
-    paths: ["/tools/72t-calculator/", "/tools/rmd-calculator/", "/tools/rule-of-55/"],
+    paths: [
+      "/tools/72t-calculator/",
+      "/tools/rmd-calculator/",
+      "/tools/rule-of-55/",
+      "/tools/401k-withdrawal-calculator/",
+    ],
   },
   {
     subject: "UK pensions and early retirement",
@@ -266,6 +271,7 @@ export const clusters: { subject: string; paths: string[] }[] = [
     subject: "US retirement tax calculators",
     paths: [
       "/tools/retirement-tax-calculator/",
+      "/tools/401k-withdrawal-calculator/",
       "/tools/roth-conversion-calculator/",
       "/tools/aca-subsidy-calculator/",
       "/planning/us/",

@@ -161,6 +161,13 @@ export const pages = {
     ogTitle: "72(t) SEPP calculator",
     ogEyebrow: "Free calculator",
   },
+  "/tools/401k-withdrawal-calculator/": {
+    title: "401(k) withdrawal calculator: tax and penalty",
+    description:
+      "Free 401(k) withdrawal calculator: the federal income tax and 10% penalty on a withdrawal, the 20% the plan withholds, and how much to take out to net a sum.",
+    ogTitle: "401(k) withdrawal calculator",
+    ogEyebrow: "Free calculator",
+  },
   "/tools/rule-of-55/": {
     title: "Rule of 55: 401(k) withdrawals before 59½",
     description:

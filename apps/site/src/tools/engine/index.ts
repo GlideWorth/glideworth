@@ -16,6 +16,7 @@ import { runIrmaa } from "./irmaa";
 import { runMonteCarloTool } from "./monte-carlo";
 import { runRmd } from "./rmd";
 import { runRuleOf55 } from "./rule-of-55";
+import { runK401Withdrawal } from "./k401-withdrawal";
 import { runSepp } from "./sepp";
 import { runUaeGratuity } from "./uae-gratuity";
 import { runUkFire } from "./uk-fire";
@@ -39,6 +40,7 @@ const RUNNERS: Record<ToolId, (v: Values, opts: RunOptions) => Promise<ViewModel
   rmd: runRmd,
   "sepp-72t": runSepp,
   "rule-of-55": runRuleOf55,
+  "k401-withdrawal": runK401Withdrawal,
   irmaa: runIrmaa,
   "uk-fire": runUkFire,
   "uk-pension-age": runUkPensionAge,

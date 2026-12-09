@@ -130,6 +130,15 @@ export const TOOLS: readonly ToolMeta[] = [
     group: "tax",
   },
   {
+    id: "k401-withdrawal",
+    path: "/tools/401k-withdrawal-calculator/",
+    name: "401(k) withdrawal calculator",
+    summary:
+      "What a 401(k) withdrawal costs in federal tax and the 10% before 59½, what the plan withholds, and how much to take out to have a sum in hand.",
+    question: "How much tax will I pay on a 401(k) withdrawal?",
+    group: "tax",
+  },
+  {
     id: "rule-of-55",
     path: "/tools/rule-of-55/",
     name: "Rule of 55 check",

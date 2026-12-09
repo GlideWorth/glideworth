@@ -1,0 +1,185 @@
+---
+import ToolPage from '../../components/tools/ToolPage.astro';
+import { externalLinkProps } from '../../lib/links';
+import {
+  accessLabel,
+  costOf,
+  k401Withdrawal,
+  PENALTY_RATE,
+  readInputs,
+  READ_ON,
+  SOURCES,
+  WITHHOLDING_RATE,
+} from '../../tools/engine/k401-withdrawal';
+import { money, pct } from '../../tools/format';
+import { SPECS } from '../../tools/specs';
+import { defaults } from '../../tools/state';
+
+const m = (x: number) => money(x, 'USD');
+const pen = pct(PENALTY_RATE, 0);
+const wh = pct(WITHHOLDING_RATE, 0);
+
+// Worked examples: the calculator's defaults and its own code, run when the page is built.
+const ex = defaults(SPECS['k401-withdrawal']);
+const { inputs: i, r } = k401Withdrawal(ex);
+const over = costOf(i, r.gross, 'over');
+const net = k401Withdrawal({ ...ex, mode: 'net', amount: 20_000 });
+
+// The IRS example in Publication 575: a $10,000 eligible rollover distribution paid to you.
+const pub575 = costOf(readInputs(ex), 10_000);
+
+// Same person, withdrawals of different sizes, under 59½.
+const bySize = [10_000, 25_000, 50_000, 100_000].map((g) => {
+  const c = costOf(i, g);
+  return [m(g), m(c.withheld), m(c.incomeTax), m(c.penalty), m(c.keep), pct((c.incomeTax + c.penalty) / g)];
+});
+
+const faq = [
+  {
+    q: 'How much tax do I pay on a 401(k) withdrawal?',
+    a: `<p>A withdrawal from a traditional 401(k) is ordinary income, taxed at your federal bracket on top of your other income for the year. Before ${accessLabel} there is usually a ${pen} additional tax as well. With ${m(i.other)} of other income, married filing jointly, ${m(r.gross)} taken out before ${accessLabel} costs ${m(r.incomeTax)} of federal income tax and ${m(r.penalty)} of additional tax.</p>`,
+  },
+  {
+    q: 'Why did the plan only withhold 20%?',
+    a: `<p>The law sets withholding on a one-off payment to you at ${wh} of it, whatever your bracket. It is a payment towards your tax, not the tax itself. If your bracket plus the ${pen} additional tax comes to more than ${wh}, you owe the rest when you file; if less, you get it back.</p>`,
+  },
+  {
+    q: 'How do I avoid the 10% penalty?',
+    a: `<p>Wait until ${accessLabel}, or use an exception. The one most people can use is the rule of 55: leave the employer in or after the year you turn 55 and take the money from that employer’s plan. Others include 72(t) payments, disability and some medical costs. The additional tax is the only part an exception removes: income tax still applies.</p>`,
+  },
+  {
+    q: 'Does a rollover to an IRA count as a withdrawal?',
+    a: `<p>Not if it goes straight from the plan to the IRA (a direct rollover): nothing is withheld and nothing is taxed. If the money is paid to you, ${wh} is withheld, and to roll over the full amount within 60 days you have to make up the withheld part from other money.</p>`,
+  },
+  {
+    q: 'Does this include state tax?',
+    a: '<p>No. It is federal tax only. State rules differ, so check your own state’s treatment of retirement plan withdrawals.</p>',
+  },
+];
+---
+
+<ToolPage
+  id="k401-withdrawal"
+  heading="401(k) withdrawal calculator"
+  lede={`What a withdrawal from your 401(k) costs in federal income tax and the ${pen} additional tax before ${accessLabel}, what the plan withholds, and what you keep. Or start from the sum you need and see how much to take out. It runs the Glideworth tax engine in your browser; nothing you type is sent anywhere.`}
+  faq={faq}
+  adds=""
+  planner={false}
+  related={[
+    { href: '/tools/rule-of-55/', label: 'Rule of 55: take money from your 401(k) before 59½' },
+    { href: '/tools/72t-calculator/', label: '72(t) calculator: payments before 59½ without the 10%' },
+    { href: '/tools/retirement-tax-calculator/', label: 'Retirement tax calculator: a whole year of income' },
+  ]}
+>
+  <h2>How the calculator works</h2>
+  <ol>
+    <li>
+      <strong>Income tax.</strong> The withdrawal is added to your other income for the year, and the engine’s US federal
+      tax model, the same code the planner runs every year, works out the tax with and without it. The difference is the
+      income tax the withdrawal adds: it can reach more than one bracket.
+    </li>
+    <li>
+      <strong>The {pen} additional tax.</strong> Taken before {accessLabel}, a withdrawal also owes {pen} of the amount,
+      unless an exception applies. The calculator offers the rule of 55, the common one for people who leave work early.
+    </li>
+    <li>
+      <strong>Withholding.</strong> Paid to you, a one-off withdrawal has {wh} withheld for federal tax. The calculator
+      compares that with the tax the withdrawal adds, so you see what is left to pay, or to come back, when you file.
+    </li>
+    <li>
+      <strong>Working back from what you need.</strong> Choose “How much I need after tax” and the calculator finds the
+      withdrawal that leaves that sum once both taxes are paid.
+    </li>
+  </ol>
+
+  <h2>Worked example</h2>
+  <p>
+    These numbers are produced by the calculator’s own code when this page is built. A couple filing jointly, aged 50,
+    with {m(i.other)} of other income in {i.year}, take {m(r.gross)} out of a 401(k):
+  </p>
+  <ul>
+    <li>The plan withholds {wh}, {m(r.withheld)}, and pays them {m(r.cheque)}.</li>
+    <li>The withdrawal adds {m(r.incomeTax)} of federal income tax, {pct(r.incomeTax / r.gross)} of it.</li>
+    <li>Taken before {accessLabel} with no exception, the additional tax is {pen} of {m(r.gross)}: {m(r.penalty)}.</li>
+    <li>
+      Together that is {m(r.incomeTax + r.penalty)}, so {m(r.dueAtFiling)} more than was withheld is due when they file.
+      They keep {m(r.keep)}.
+    </li>
+  </ul>
+  <p>
+    Under the rule of 55, or at {accessLabel}, the same withdrawal keeps {m(over.keep)}, {m(over.keep - r.keep)} more,
+    and the {wh} withheld ({m(over.withheld)}) is {over.dueAtFiling >= 0 ? `${m(over.dueAtFiling)} short of` : `${m(-over.dueAtFiling)} more than`} the
+    income tax.
+  </p>
+  <p>
+    Working back: to have {m(20_000)} in hand after federal tax, the same couple under {accessLabel} would take out
+    {' '}{m(net.r.gross)}.
+  </p>
+  <p>
+    The IRS gives a withholding example in Publication 575: “You receive an eligible rollover distribution of $10,000
+    ... The payer withholds $2,000, so you actually receive $8,000.” The calculator gives the same: {m(pub575.withheld)}
+    {' '}withheld and {m(pub575.cheque)} paid out.
+  </p>
+
+  <div class="table-scroll" tabindex="0" role="group" aria-label="Table, scrolls sideways if it does not fit">
+  <table>
+    <caption>The same couple, withdrawals of different sizes before {accessLabel}, {i.year}</caption>
+    <thead><tr><th>Withdrawal</th><th>Withheld</th><th>Income tax</th><th>{pen} additional tax</th><th>You keep</th><th>Lost to tax</th></tr></thead>
+    <tbody>{bySize.map((row) => <tr>{row.map((c) => <td>{c}</td>)}</tr>)}</tbody>
+  </table>
+  </div>
+
+  <h2>Before {accessLabel}: other ways to reach the money</h2>
+  <ul>
+    <li>
+      <strong>The rule of 55.</strong> Leave the employer in or after the calendar year you turn 55 and you can take
+      money from that employer’s plan without the {pen}. It does not cover IRAs, so rolling the 401(k) into an IRA loses
+      it. The <a href="/tools/rule-of-55/">rule of 55 check</a> tells you whether it applies.
+    </li>
+    <li>
+      <strong>72(t) payments.</strong> A series of substantially equal payments, from an IRA or from the plan after you
+      leave, avoids the {pen} if you keep it going for five years or until {accessLabel}, whichever is later. The
+      <a href="/tools/72t-calculator/">72(t) calculator</a> works out the payment.
+    </li>
+    <li>
+      <strong>A loan instead of a withdrawal.</strong> Many plans let you borrow from your 401(k). A loan repaid on time is
+      not taxed, but your plan’s rules decide whether you can and how much.
+    </li>
+  </ul>
+
+  <h2>What this leaves out</h2>
+  <ul>
+    <li><strong>State and local tax</strong>, which differs from state to state.</li>
+    <li>
+      <strong>Roth 401(k) money and after-tax contributions.</strong> The calculator treats the whole withdrawal as pre-tax
+      money, all of it taxable.
+    </li>
+    <li>
+      <strong>Other kinds of payment.</strong> Hardship withdrawals, required minimum distributions and periodic payments
+      are not eligible rollover distributions: they are withheld under different rules, and you can often choose a
+      different amount.
+    </li>
+    <li>
+      <strong>Exceptions to the {pen} other than the rule of 55</strong>, such as disability, some medical costs or a
+      qualified domestic relations order.
+    </li>
+    <li>
+      <strong>Your other withholding.</strong> The figure due at filing compares the {wh} with the tax this withdrawal
+      adds; tax withheld from your pay counts towards your bill too.
+    </li>
+  </ul>
+
+  <h2>Sources</h2>
+  <ul>
+    <li>
+      Withholding of {wh} on an eligible rollover distribution: <a href={SOURCES.usc3405} {...externalLinkProps(SOURCES.usc3405)}>26 U.S.C.
+      3405(c)</a>; the IRS example: <a href={SOURCES.pub575} {...externalLinkProps(SOURCES.pub575)}>IRS Publication 575</a>, “Rollovers”;
+      <a href={SOURCES.topic413} {...externalLinkProps(SOURCES.topic413)}>IRS Topic no. 413</a>. Read {READ_ON}.
+    </li>
+    <li>
+      The {pen} additional tax before {accessLabel} and the rule of 55: 26 U.S.C. 72(t), with the sources on the
+      <a href="/tools/rule-of-55/">rule of 55 page</a>.
+    </li>
+    <li>Brackets and deductions: the engine’s US federal tables, listed under “How this was worked out” in the results.</li>
+  </ul>
+</ToolPage>

@@ -15,6 +15,7 @@ export type ToolId =
   | "rmd"
   | "sepp-72t"
   | "rule-of-55"
+  | "k401-withdrawal"
   | "irmaa"
   | "uk-fire"
   | "uk-pension-age"

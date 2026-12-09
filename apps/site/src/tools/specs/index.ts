@@ -964,6 +964,63 @@ export const retirementTaxSpec: ToolSpec = {
   ],
 };
 
+export const k401WithdrawalSpec: ToolSpec = {
+  id: "k401-withdrawal",
+  path: "/tools/401k-withdrawal-calculator/",
+  mode: "instant",
+  fields: [
+    {
+      kind: "select",
+      key: "mode",
+      label: "What you know",
+      help: "The amount to take out, or the amount you need in hand after federal tax.",
+      options: [
+        { value: "gross", label: "How much I will take out" },
+        { value: "net", label: "How much I need after tax" },
+      ],
+      default: "gross",
+    },
+    money(
+      "amount",
+      "Amount",
+      30_000,
+      "Before tax if you take it out; after federal tax if you need it.",
+    ),
+    {
+      kind: "select",
+      key: "access",
+      label: "Your age when you take it",
+      help: "Before 59½ a 10% additional tax applies unless an exception fits, such as the rule of 55.",
+      options: [
+        { value: "under", label: "Under 59½" },
+        {
+          value: "rule55",
+          label: "Under 59½, left this employer in or after the year I turned 55",
+        },
+        { value: "over", label: "59½ or older" },
+      ],
+      default: "under",
+    },
+    money(
+      "other",
+      "Other taxable income this year",
+      60_000,
+      "Wages, pensions and interest: the withdrawal is taxed on top of them.",
+    ),
+    US_TAX_YEAR("Tax year", "The IRS figures published for that year."),
+    FILING_STATUS,
+    age(
+      "age",
+      "Your age at the end of the year",
+      50,
+      "Used for the age-related deductions.",
+      18,
+      110,
+    ),
+    SPOUSE_AGE(50),
+  ],
+};
+
 export const rothConversionSpec: ToolSpec = {
   id: "roth-conversion",
   path: "/tools/roth-conversion-calculator/",
@@ -1490,6 +1547,7 @@ export const SPECS: Record<ToolId, ToolSpec> = {
   "uk-pension-age": ukPensionAgeSpec,
   "uae-gratuity": uaeGratuitySpec,
   "retirement-tax": retirementTaxSpec,
+  "k401-withdrawal": k401WithdrawalSpec,
   "roth-conversion": rothConversionSpec,
   "aca-subsidy": acaSubsidySpec,
   guardrails: guardrailsSpec,

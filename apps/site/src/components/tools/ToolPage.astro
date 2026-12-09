@@ -3,7 +3,8 @@
  * The page shell every calculator uses: header, the calculator (with build-time results for the default
  * inputs), the path into the full planner, the explanation (default slot), FAQ with FAQPage data,
  * related reading and the not-advice note. A page whose readers search for a term rather than a
- * calculator puts the answer in the `answer` slot, shown before the calculator. Structured data: WebApplication + BreadcrumbList (via
+ * calculator puts the answer in the `answer` slot, shown before the calculator. A page that carries a second
+ * calculator puts it, with its own explanation, in the `more` slot, after the main explanation. Structured data: WebApplication + BreadcrumbList (via
  * crumbs) + FAQPage (via FAQ).
  *
  *   <ToolPage id="coast-fire" heading="…" lede="…" faq={[…]} adds="…">…explanation…</ToolPage>
@@ -82,6 +83,9 @@ const others = TOOLS.filter((t) => t.id !== id);
         <slot />
       </Prose>
     </div>
+
+    {/* A second calculator and its explanation (the page writes its own Prose around the text parts). */}
+    {Astro.slots.has('more') && <slot name="more" />}
 
     <section class="tool-faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Questions</h2>

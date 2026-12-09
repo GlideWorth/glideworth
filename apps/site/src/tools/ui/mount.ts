@@ -27,6 +27,9 @@ export function mountCalculator(spec: ToolSpec): void {
   if (!found) return;
   const root: HTMLElement = found;
   const form = root.querySelector<HTMLFormElement>("[data-tool-form]")!;
+  // A second calculator on the page has prefixed ids and leaves the address to the first one.
+  const idPrefix = root.dataset.idPrefix ?? "f";
+  const urlSync = root.dataset.urlSync !== "false";
   const results = root.querySelector<HTMLElement>("[data-results]")!;
   const announce = root.querySelector<HTMLElement>("[data-announce]")!;
   const status = root.querySelector<HTMLElement>("[data-status]")!;
@@ -110,6 +113,8 @@ export function mountCalculator(spec: ToolSpec): void {
 
   /** The planner box sits beside the calculator, not inside it, so look in the whole page. */
   function updateLinks() {
+    // The planner links on the page carry the first calculator's inputs.
+    if (!urlSync) return;
     const href = plannerUrl(spec, values);
     for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-planner-link]"))
       a.href = href;
@@ -129,7 +134,7 @@ export function mountCalculator(spec: ToolSpec): void {
   function showErrors(errors: Record<string, string>) {
     for (const f of spec.fields) {
       const el = input(f.key);
-      const msg = form.querySelector<HTMLElement>(`#f-${f.key}-error`);
+      const msg = form.querySelector<HTMLElement>(`#${idPrefix}-${f.key}-error`);
       if (!el || !msg) continue;
       const m = errors[f.key];
       el.setAttribute("aria-invalid", m ? "true" : "false");
@@ -215,7 +220,12 @@ export function mountCalculator(spec: ToolSpec): void {
       return;
     }
     invalid = false;
-    history.replaceState(null, "", `${location.pathname}?${toQuery(spec, values)}${location.hash}`);
+    if (urlSync)
+      history.replaceState(
+        null,
+        "",
+        `${location.pathname}?${toQuery(spec, values)}${location.hash}`,
+      );
     updateLinks();
     schedule(immediate ? 0 : spec.mode === "simulation" ? 600 : 250);
   }
@@ -259,7 +269,7 @@ export function mountCalculator(spec: ToolSpec): void {
     updateVisibility();
     updateCurrency();
     updateLinks();
-    history.replaceState(null, "", `${location.pathname}${location.hash}`);
+    if (urlSync) history.replaceState(null, "", `${location.pathname}${location.hash}`);
     // The default results were rendered at build time: put them back without running anything.
     results.innerHTML = staticHtml;
     publish(toQuery(spec, values), null);
@@ -280,7 +290,7 @@ export function mountCalculator(spec: ToolSpec): void {
   });
 
   // --- start: a shared link opens with its inputs; otherwise the static results already show the defaults.
-  const fromUrl = fromQuery(spec, location.search);
+  const fromUrl = urlSync ? fromQuery(spec, location.search) : fromQuery(spec, "");
   root.classList.add("is-live");
   if (fromUrl.present) {
     values = fromUrl.values;

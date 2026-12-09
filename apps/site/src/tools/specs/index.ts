@@ -1104,7 +1104,8 @@ export const acaSubsidySpec: ToolSpec = {
 
 export const guardrailsSpec: ToolSpec = {
   id: "guardrails",
-  path: "/tools/guardrails-retirement-calculator/",
+  // Since 2026-12 on the withdrawal calculator's page, as its second calculator.
+  path: "/tools/retirement-withdrawal-calculator/#guardrails-calculator",
   mode: "simulation",
   fields: [
     money("balance", "Portfolio today", 1_000_000, "Invested savings, in today’s money."),

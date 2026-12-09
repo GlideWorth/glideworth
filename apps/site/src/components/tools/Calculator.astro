@@ -16,8 +16,15 @@ interface Props {
   spec: ToolSpec;
   vm: ViewModel;
   name: string;
+  /**
+   * A second calculator on a page whose own calculator comes first: its ids are prefixed with its id, it
+   * neither reads nor writes the page's address (the first calculator owns the query string), and it has no
+   * copy-link or email form.
+   */
+  secondary?: boolean;
 }
-const { spec, vm, name } = Astro.props;
+const { spec, vm, name, secondary = false } = Astro.props;
+const idPrefix = secondary ? `f-${spec.id}` : 'f';
 const values = defaults(spec);
 const main = spec.fields.filter((f) => !f.advanced);
 const more = spec.fields.filter((f) => f.advanced);
@@ -25,15 +32,22 @@ const symbol = currencySymbol(String(values.cur ?? spec.currency ?? 'USD'));
 const simulation = spec.mode === 'simulation';
 ---
 
-<section class="tool" data-tool={spec.id} data-mode={spec.mode} aria-label={name}>
+<section
+  class="tool"
+  data-tool={spec.id}
+  data-mode={spec.mode}
+  data-id-prefix={idPrefix}
+  data-url-sync={secondary ? 'false' : undefined}
+  aria-label={name}
+>
   <form class="tool-form" data-tool-form novalidate>
     <p class="tool-form-intro">
       Amounts are in today’s money. Your inputs stay in this browser{
-        site.calculatorEmail ? ' unless you email the result to yourself' : ''
+        site.calculatorEmail && !secondary ? ' unless you email the result to yourself' : ''
       }.
     </p>
     <div class="tool-fields">
-      {main.map((f) => <FieldInput field={f} hidden={!isActive(f, values)} symbol={symbol} />)}
+      {main.map((f) => <FieldInput field={f} hidden={!isActive(f, values)} symbol={symbol} idPrefix={idPrefix} />)}
     </div>
     {
       more.length > 0 && (
@@ -41,7 +55,7 @@ const simulation = spec.mode === 'simulation';
           <summary>More options</summary>
           <div class="tool-fields">
             {more.map((f) => (
-              <FieldInput field={f} hidden={!isActive(f, values)} symbol={symbol} />
+              <FieldInput field={f} hidden={!isActive(f, values)} symbol={symbol} idPrefix={idPrefix} />
             ))}
           </div>
         </details>
@@ -50,7 +64,7 @@ const simulation = spec.mode === 'simulation';
     <div class="tool-actions js-only">
       <button type="submit" class="tool-btn tool-btn-primary">{simulation ? 'Run simulation' : 'Calculate'}</button>
       <button type="button" class="tool-btn" data-action="reset">Reset</button>
-      <button type="button" class="tool-btn" data-action="copy">Copy link to these results</button>
+      {!secondary && <button type="button" class="tool-btn" data-action="copy">Copy link to these results</button>}
     </div>
     <noscript>
       <p class="tool-noscript">
@@ -73,7 +87,7 @@ const simulation = spec.mode === 'simulation';
       Results update as you type{simulation ? ' (simulations run in the background and can be cancelled)' : ''}. The first
       result shown is for the default inputs, calculated when this page was built.
     </p>
-    {site.calculatorEmail && <CalculatorEmail spec={spec} vm={vm} />}
+    {site.calculatorEmail && !secondary && <CalculatorEmail spec={spec} vm={vm} />}
   </div>
 </section>
 

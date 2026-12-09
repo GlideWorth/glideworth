@@ -229,7 +229,7 @@ export const TOOLS: readonly ToolMeta[] = [
   },
   {
     id: "guardrails",
-    path: "/tools/guardrails-retirement-calculator/",
+    path: "/tools/retirement-withdrawal-calculator/#guardrails-calculator",
     name: "Guardrails retirement calculator",
     summary:
       "Guyton-Klinger and risk-based guardrails in money: what to spend now, the portfolio values that trigger a cut or a raise, and both rules through a bad and a typical stretch of history.",

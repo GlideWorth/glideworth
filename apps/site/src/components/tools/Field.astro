@@ -7,15 +7,18 @@ interface Props {
   field: Field;
   hidden: boolean;
   symbol: string;
+  /** Prefix of the element ids, so two calculators on one page do not share ids. */
+  idPrefix?: string;
 }
-const { field: f, hidden, symbol } = Astro.props;
+const { field: f, hidden, symbol, idPrefix = 'f' } = Astro.props;
+const fid = `${idPrefix}-${f.key}`;
 const suffix =
   f.kind !== 'number' ? '' : f.unit === 'percent' ? '%' : f.unit === 'years' ? 'years' : f.unit === 'age' ? 'years old' : '';
-const describedBy = `f-${f.key}-help f-${f.key}-error`;
+const describedBy = `${fid}-help ${fid}-error`;
 ---
 
 <div class="tool-field" data-field={f.key} hidden={hidden}>
-  <label for={`f-${f.key}`}>{f.label}</label>
+  <label for={fid}>{f.label}</label>
   {
     f.kind === 'number' ? (
       <div class="tool-input">
@@ -25,7 +28,7 @@ const describedBy = `f-${f.key}-help f-${f.key}-error`;
           </span>
         )}
         <input
-          id={`f-${f.key}`}
+          id={fid}
           name={f.key}
           type="text"
           inputmode={f.min < 0 ? 'text' : 'decimal'}
@@ -42,7 +45,7 @@ const describedBy = `f-${f.key}-help f-${f.key}-error`;
         )}
       </div>
     ) : (
-      <select id={`f-${f.key}`} name={f.key} aria-describedby={describedBy}>
+      <select id={fid} name={f.key} aria-describedby={describedBy}>
         {f.options.map((o) => (
           <option value={o.value} selected={o.value === f.default}>
             {o.label}
@@ -51,6 +54,6 @@ const describedBy = `f-${f.key}-help f-${f.key}-error`;
       </select>
     )
   }
-  <p class="tool-help" id={`f-${f.key}-help`}>{f.help}</p>
-  <p class="tool-error" id={`f-${f.key}-error`} hidden></p>
+  <p class="tool-help" id={`${fid}-help`}>{f.help}</p>
+  <p class="tool-error" id={`${fid}-error`} hidden></p>
 </div>

@@ -1823,7 +1823,7 @@ export const CALCULATORS: Readonly<Record<string, CalculatorEntry>> = {
   },
   guardrails: {
     name: "Guardrails retirement calculator",
-    path: "/tools/guardrails-retirement-calculator/",
+    path: "/tools/retirement-withdrawal-calculator/#guardrails-calculator",
     fields: [
       {
         key: "balance",

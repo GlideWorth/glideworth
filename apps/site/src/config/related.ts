@@ -149,9 +149,8 @@ export const clusters: { subject: string; paths: string[] }[] = [
   {
     subject: "Guardrails",
     paths: [
-      "/tools/guardrails-retirement-calculator/",
-      "/blog/withdrawal-strategies-compared/",
       "/tools/retirement-withdrawal-calculator/",
+      "/blog/withdrawal-strategies-compared/",
       "/features/withdrawal-strategies/",
       "/docs/planning/solvers-and-guardrails/",
     ],
@@ -163,7 +162,7 @@ export const clusters: { subject: string; paths: string[] }[] = [
       "/features/solvers/",
       "/tools/monte-carlo-retirement-calculator/",
       "/blog/monte-carlo-retirement-simulations/",
-      "/tools/guardrails-retirement-calculator/",
+      "/tools/retirement-withdrawal-calculator/",
     ],
   },
   {

@@ -135,9 +135,9 @@ export const pages = {
     ogEyebrow: "Free calculator",
   },
   "/tools/retirement-withdrawal-calculator/": {
-    title: "Retirement withdrawal calculator: SWR, 4% rule",
+    title: "Retirement withdrawal calculator and guardrails",
     description:
-      "Free retirement withdrawal calculator: a safe withdrawal rate and the 4% rule, with Guyton-Klinger guardrails, a fixed percentage and VPW.",
+      "Free retirement withdrawal calculator: the 4% rule and a safe withdrawal rate beside a fixed percentage, VPW and Guyton-Klinger and risk-based guardrails.",
     ogTitle: "Retirement withdrawal calculator",
     ogEyebrow: "Free calculator",
   },
@@ -224,13 +224,7 @@ export const pages = {
     ogTitle: "ACA subsidy calculator",
     ogEyebrow: "Free calculator",
   },
-  "/tools/guardrails-retirement-calculator/": {
-    title: "Guyton-Klinger retirement guardrails calculator",
-    description:
-      "Free retirement guardrails calculator: Guyton-Klinger and risk-based guardrails in money, the portfolio values that trigger a cut or raise, tested on history.",
-    ogTitle: "Guardrails retirement calculator",
-    ogEyebrow: "Free calculator",
-  },
+
   "/tools/retirement-spending-calculator/": {
     title: "Retirement spending and spend-down calculator",
     description:

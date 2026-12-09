@@ -1,6 +1,15 @@
 ---
+import { MARKET_DATASETS } from '@glideworth/core';
+import Prose from '../../components/Prose.astro';
+import Calculator from '../../components/tools/Calculator.astro';
 import ToolPage from '../../components/tools/ToolPage.astro';
+import { runTool } from '../../tools/engine';
+import { guardrails as runGuardrails, RISK_DEFAULTS, RISK_TRIALS } from '../../tools/engine/guardrails';
+import { HISTORY_DATASET } from '../../tools/engine/model';
 import { pct, pctInput, money, whole } from '../../tools/format';
+import { SPECS } from '../../tools/specs';
+import { defaults } from '../../tools/state';
+import type { Values } from '../../tools/types';
 import {
   compareRules,
   constantRealSurvival,
@@ -55,6 +64,28 @@ const y50 = cell(4, 50);
 const low50 = cell(3, 50);
 const high50 = cell(5, 50);
 
+// The guardrails calculator in the `more` slot (it had its own page until 2026-12), and its worked example from its
+// own engine code at build time.
+const ds = MARKET_DATASETS[HISTORY_DATASET];
+const gvm = await runTool('guardrails', defaults(SPECS.guardrails));
+const gex: Values = { ...defaults(SPECS.guardrails), spend: 40_000 };
+const ga = await runGuardrails(gex);
+const gk = ga.gk;
+const gt = ga.risk.thresholds!;
+const gs0 = ga.risk.currentSuccessRate ?? ga.risk.current.successRate;
+const gAction = ga.risk.current.action;
+const gn = ga.history.constant.length;
+const histRow = (runs: typeof ga.history.gk) => ({
+  low: Math.min(...runs.map((r) => r.minSpending)),
+  short: runs.filter((r) => r.firstShortYear !== null).length,
+});
+const gkH = histRow(ga.history.gk);
+const riskH = histRow(ga.history.risk);
+const conH = histRow(ga.history.constant);
+const badGk = ga.history.gk.find((r) => r.startYear === ga.bad)!;
+const badRisk = ga.history.risk.find((r) => r.startYear === ga.bad)!;
+const badCon = ga.history.constant.find((r) => r.startYear === ga.bad)!;
+
 const ext = { rel: 'noopener noreferrer' };
 const bengen =
   'https://www.financialplanningassociation.org/sites/default/files/2021-04/MAR04%20Determining%20Withdrawal%20Rates%20Using%20Historical%20Data.pdf';
@@ -85,11 +116,31 @@ const faq = [
   },
   {
     q: 'Is Guyton-Klinger the same as guardrails?',
-    a: '<p>Guyton and Klinger described two of their rules as guardrails, and the name is now used for any rule that changes spending when a trigger is crossed. The full planner also has risk-based guardrails that react to the plan’s chance of success instead of its withdrawal rate.</p>',
+    a: '<p>Guyton and Klinger described two of their rules as guardrails, and the name is now used for any rule that changes spending when a trigger is crossed. Risk-based guardrails, in the guardrails calculator on this page and in the full planner, react to the plan’s chance of success instead of its withdrawal rate.</p>',
   },
   {
     q: 'How do Guyton-Klinger guardrails change the withdrawal?',
-    a: `<p>They start like the constant-real rule. Spending then skips its inflation raise after a losing year when the withdrawal rate is already above the rate you started with. If the rate rises more than 20% above that initial rate, spending is cut by 10% (not in the last 15 years); if it falls more than 20% below, spending is raised by 10%. In this page’s worked example the median largest one-year cut is ${pct(guardrails.medianLargestCut, 1)}, and a year went unpaid in ${pct(guardrails.shortAny, 1)} of simulations, against ${pct(constant.shortAny, 1)} for constant real withdrawals of the same 4%. Here the band and the adjustment are fixed at those 2006 figures; the <a href="/tools/guardrails-retirement-calculator/">guardrails calculator</a> lets you change them and shows the portfolio values at which spending would be cut or raised.</p>`,
+    a: `<p>They start like the constant-real rule. Spending then skips its inflation raise after a losing year when the withdrawal rate is already above the rate you started with. If the rate rises more than 20% above that initial rate, spending is cut by 10% (not in the last 15 years); if it falls more than 20% below, spending is raised by 10%. In this page’s worked example the median largest one-year cut is ${pct(guardrails.medianLargestCut, 1)}, and a year went unpaid in ${pct(guardrails.shortAny, 1)} of simulations, against ${pct(constant.shortAny, 1)} for constant real withdrawals of the same 4%. Here the band and the adjustment are fixed at those 2006 figures; the <a href="#guardrails-calculator">guardrails calculator</a> further down this page lets you change them and shows the portfolio values at which spending would be cut or raised.</p>`,
+  },
+  {
+    q: 'What are risk-based guardrails?',
+    a: `<p>Guardrails that watch the plan’s chance of success instead of its withdrawal rate. You choose a target (the engine’s default is ${pct(RISK_DEFAULTS.targetSuccess, 0)}) and a band around it (${pct(RISK_DEFAULTS.lowerGuardrail, 0)} to ${pct(RISK_DEFAULTS.upperGuardrail, 0)}). While the chance stays inside the band, spending holds. When it leaves the band, spending is reset to the level that brings the chance back to the target. The guardrails calculator on this page turns that into portfolio values, so you know in advance where a cut or a raise would come.</p>`,
+  },
+  {
+    q: 'Guyton-Klinger or risk-based guardrails: which is better?',
+    a: `<p>Neither is better in general. Guyton-Klinger reacts only to the withdrawal rate, so it is simple to apply and does not depend on a model. Risk-based guardrails react to a chance of success, which accounts for the years left and for the market model, but the thresholds move with those assumptions. In the guardrails worked example on this page, across ${gn} historical start years, the lowest year under Guyton-Klinger was ${m(gkH.low)} and under risk-based guardrails ${m(riskH.low)}.</p>`,
+  },
+  {
+    q: 'Do guardrails stop the money running out?',
+    a: `<p>They make it less likely, at the price of cuts. In the guardrails worked example a year went unpaid in ${gkH.short} of ${gn} start years under Guyton-Klinger and in ${riskH.short} under risk-based guardrails, against ${conH.short} for constant spending. A rule that cuts by a fixed share can still run short in a long enough fall, and Guyton-Klinger makes no cuts in the last 15 years.</p>`,
+  },
+  {
+    q: 'Why no Guyton-Klinger cuts in the last 15 years?',
+    a: '<p>Guyton and Klinger dropped the cut (their capital preservation rule) for the final 15 years, because a portfolio near the end of the horizon may be spent down. The engine follows the paper. If your plan is 15 years or less, the guardrails calculator shows no Guyton-Klinger cut.</p>',
+  },
+  {
+    q: 'I am already retired. What do I enter in the guardrails calculator?',
+    a: '<p>Today’s portfolio and today’s spending. The risk-based answer then tells you what to do now. The Guyton-Klinger bands are centred on today’s withdrawal rate, as if you started the rule again today; the original rule keeps them on the rate you started with, and the full planner’s Guyton-Klinger tool accepts that initial rate.</p>',
   },
   {
     q: 'Can a percentage-of-portfolio rule fail?',
@@ -104,13 +155,12 @@ const faq = [
 
 <ToolPage
   id="withdrawal"
-  heading="Retirement withdrawal calculator: safe withdrawal rate, the 4% rule and four strategies"
-  lede="A safe withdrawal rate and the 4% rule, set beside constant real withdrawals, a fixed percentage, Guyton-Klinger guardrails and VPW. The same simulated markets show where each rule puts its risk: in your income, or in running out. It runs the Glideworth planning engine in your browser; nothing you type is sent anywhere."
+  heading="Retirement withdrawal calculator: the 4% rule, four strategies and guardrails"
+  lede="How much to withdraw from retirement savings each year: the 4% rule and a safe withdrawal rate, set beside a fixed percentage, Guyton-Klinger guardrails and VPW on the same simulated markets, so you see where each rule puts its risk, in your income or in running out. Further down, a guardrails calculator gives what to spend now and the portfolio values that would trigger a cut or a raise. It runs the Glideworth planning engine in your browser; nothing you type is sent anywhere."
   faq={faq}
   adds="The planner runs these rules, and more, on your whole plan with other income and tax."
   related={[
     { href: '/features/withdrawal-strategies/', label: 'Withdrawal strategies in the planner' },
-    { href: '/tools/guardrails-retirement-calculator/', label: 'Guardrails retirement calculator' },
     { href: '/docs/planning/solvers-and-guardrails/', label: 'Guide: solvers and guardrails' },
     { href: '/blog/what-is-your-fire-number/', label: 'Where the 4% rule came from' },
   ]}
@@ -251,10 +301,10 @@ const faq = [
 
   <h2 id="guardrails">Guyton-Klinger guardrails</h2>
   <p>
-    This calculator is the Guyton guardrail calculator. The rule uses the 20% band and the 10% adjustment from the <a
-      {...ext}
-      href={guyton2006}>2006 paper</a
-    >. The form on this page leaves both fixed. The full planner can change them.
+    The calculator at the top is a Guyton guardrail calculator. The rule uses the 20% band and the 10% adjustment from
+    the <a {...ext} href={guyton2006}>2006 paper</a>. That form leaves both fixed; the <a href="#guardrails-calculator"
+      >guardrails calculator</a
+    > further down changes them and adds risk-based guardrails.
   </p>
   <p>
     The guardrails react to the withdrawal rate. After a year whose return was negative, there is no inflation raise
@@ -324,11 +374,156 @@ const faq = [
     <li>No pension or other income. A floor of guaranteed income changes which rule suits you most.</li>
     <li>
       The Guyton-Klinger rules are applied as the engine implements them (one asset mix, so the portfolio management
-      rule does not apply). The 20% guardrail and the 10% adjustment are fixed on this page.
+      rule does not apply). The 20% guardrail and the 10% adjustment are fixed in the first calculator; the guardrails
+      calculator below changes them.
     </li>
     <li>
       History data: Aswath Damodaran, <em>Historical Returns on Stocks, Bonds and Bills</em> (NYU Stern), and US Bureau
       of Labor Statistics CPI-U.
     </li>
   </ul>
+
+  <Fragment slot="more">
+    <section class="tool-second" aria-labelledby="guardrails-calculator">
+      <div class="tool-explain">
+        <Prose>
+          <h2 id="guardrails-calculator">Guardrails calculator: what to spend now, and when to cut or raise</h2>
+          <p>
+            What to spend now, the portfolio values at which you would cut or raise, and by how much, under the
+            Guyton-Klinger rule and under risk-based guardrails. Then both rules through a bad and a typical stretch of
+            US history.
+          </p>
+        </Prose>
+      </div>
+      <Calculator spec={SPECS.guardrails} vm={gvm} name="Guardrails retirement calculator" secondary />
+      <div class="tool-explain">
+        <Prose>
+  <h3>Two kinds of guardrail</h3>
+  <ul>
+    <li>
+      <strong>Guyton-Klinger guardrails</strong>, from Guyton’s <a {...ext} href={guyton2004}>2004</a> and Guyton and
+      Klinger’s <a {...ext} href={guyton2006}>2006</a> papers, react to the withdrawal rate: spending ÷ portfolio. The
+      guardrails sit a set distance either side of the rate you start with. Cross the upper one and spending is cut;
+      cross the lower one and it is raised.
+    </li>
+    <li>
+      <strong>Risk-based guardrails</strong> react to the chance of success: the share of simulated futures in which
+      every year is paid. Leave the band and spending is reset to the level that meets the target.
+    </li>
+  </ul>
+  <p>
+    Both are rules for when to change spending. The calculator states each in money: the portfolio value that would set
+    off a cut or a raise, and the spending you would move to.
+  </p>
+
+  <h3>Guyton-Klinger guardrails in money</h3>
+  <p class="formula">cut below = spending ÷ (initial rate × (1 + guardrail)); raise above = spending ÷ (initial rate × (1 − guardrail))</p>
+  <p>
+    With {m(gex.spend as number)} a year from {m(gex.balance as number)}, the initial rate is {pct(gk.initialRate, 1)}. With
+    a 20% guardrail, the upper limit is {pct(gk.upperRateLimit, 1)} and the lower {pct(gk.lowerRateLimit, 1)}. Spending
+    of {m(gex.spend as number)} reaches the upper limit when the portfolio falls to {m(gk.cutBelowPortfolio)}, so below
+    that the rule cuts 10% to {m(gk.spendingAfterCut)}. It reaches the lower limit when the portfolio rises to
+    {' '}{m(gk.raiseAbovePortfolio)}, so above that the rule raises 10% to {m(gk.spendingAfterRaise)}. These are the
+    engine’s own figures (core <code>guytonKlingerGuardrails</code>).
+  </p>
+
+  <h3>Risk-based guardrails in money</h3>
+  <p>
+    The engine runs the plan on {whole(RISK_TRIALS)} seeded simulations of US history ({ds.label}, random start years)
+    and reads the chance that every year is paid. It then searches, on the same simulations, for the spending that meets
+    the target and for the portfolio values at which the chance would cross the lower and upper guardrails. Because
+    every search uses the same market paths, the thresholds do not move with sampling noise from one step to the next.
+  </p>
+  <p>
+    In the worked example ({m(gex.spend as number)} from {m(gex.balance as number)}, 30 years, 60% stocks) the chance of
+    success is {pct(gs0, 0)}.{' '}
+    {
+      gAction === 'raise'
+        ? `That is above the ${pct(RISK_DEFAULTS.upperGuardrail, 0)} upper guardrail, so the rules raise spending to ${m(gt.recommendedSpending)}, which brings the chance back to about ${pct(ga.risk.current.successRate, 0)}.`
+        : gAction === 'cut'
+          ? `That is below the ${pct(RISK_DEFAULTS.lowerGuardrail, 0)} lower guardrail, so the rules cut spending to ${m(gt.recommendedSpending)}.`
+          : `That is inside the band, so spending holds at ${m(gt.recommendedSpending)}.`
+    }{' '}
+    {gt.cutTo !== null && gt.lowerPortfolio !== null
+      ? `At that spending, a fall in the portfolio below ${m(gt.lowerPortfolio)} would cut it to ${m(gt.cutTo)}.`
+      : ''}{' '}
+    {gt.raiseTo !== null && gt.upperPortfolio !== null
+      ? `A rise above ${m(gt.upperPortfolio)} would raise it to ${m(gt.raiseTo)}.`
+      : ''}
+  </p>
+
+  <h3>Worked example: through history</h3>
+  <p>
+    Computed by the calculator’s own code when this page was built, on every start year from {ds.label} with 30 years
+    after it ({gn} start years), with the same {m(gex.balance as number)} and {m(gex.spend as number)}. Risk-based
+    guardrails start from their spending now ({m(gt.recommendedSpending)}).
+  </p>
+  <div class="table-scroll" tabindex="0" role="group" aria-label="Table, scrolls sideways if it does not fit">
+    <table>
+      <caption>Three spending rules on {gn} historical start years (today’s money)</caption>
+      <thead>
+        <tr><th>Rule</th><th>Lowest year in any start year</th><th>Start years with a year not paid in full</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Guyton-Klinger</td><td>{m(gkH.low)}</td><td>{gkH.short} of {gn}</td></tr>
+        <tr><td>Risk-based guardrails</td><td>{m(riskH.low)}</td><td>{riskH.short} of {gn}</td></tr>
+        <tr><td>Constant spending</td><td>{m(conH.low)}</td><td>{conH.short} of {gn}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    The worst start year for constant spending was {ga.bad}.{' '}
+    {badCon.firstShortYear ? `Constant spending ran short from year ${badCon.firstShortYear}.` : `Constant spending was paid every year and left ${m(badCon.end)}.`}{' '}
+    Guyton-Klinger’s lowest year in that sequence was {m(badGk.minSpending)} and it left {m(badGk.end)}; risk-based
+    guardrails’ lowest year was {m(badRisk.minSpending)} and they left {m(badRisk.end)}. The guardrails trade running
+    out for deep cuts in the worst years. The calculator draws both rules year by year for a bad and a typical start
+    year.
+  </p>
+
+  <h3>How the guardrails calculator works</h3>
+  <ol>
+    <li>
+      Guyton-Klinger thresholds come from the engine’s <code>guytonKlingerGuardrails</code> with your guardrail and
+      adjustment.
+    </li>
+    <li>
+      Risk-based guardrails come from the engine’s <code>evaluateGuardrails</code>: the chance of success now, the
+      spending the rules give, and the portfolio thresholds, all from one seeded set of simulations (the seed is under
+      “More options”).
+    </li>
+    <li>
+      The history charts replay three plans through every start year: constant spending, the engine’s Guyton-Klinger
+      withdrawal rule, and risk-based guardrails applied year by year as a withdrawal-rate band. That band is the one the
+      thresholds imply (cut when spending ÷ portfolio passes spending ÷ the lower threshold, raise below spending ÷ the
+      upper threshold), changing spending by the engine’s default step of {pct(RISK_DEFAULTS.adjustmentStep, 0)} each time.
+    </li>
+  </ol>
+
+  <h3>What the guardrails calculator assumes and leaves out</h3>
+  <ul>
+    <li>
+      <strong>One portfolio and one spending figure.</strong> No pension or other income, one stock and bond mix
+      rebalanced yearly, no fees, and no tax unless you set the flat rate.
+    </li>
+    <li>
+      <strong>Guyton-Klinger as the engine implements it.</strong> With one asset mix, the paper’s portfolio
+      management rule (which assets to sell first) does not apply. If you are already retired, the bands are centred on
+      today’s rate.
+    </li>
+    <li>
+      <strong>Risk-based guardrails depend on the model.</strong> The chance of success, and so every threshold, comes
+      from US history with random start years and {whole(RISK_TRIALS)} simulations. Another market model or seed moves
+      them. In the history replays the band is fixed from today’s thresholds; the planner recomputes it as the plan
+      changes.
+    </li>
+    <li>
+      <strong>One country’s history.</strong> Data: Aswath Damodaran, <em>Historical Returns on Stocks, Bonds and
+      Bills</em> (NYU Stern), and US Bureau of Labor Statistics CPI-U. Past returns do not predict the future.
+    </li>
+    <li>Rules model intentions, not behaviour: a cut on paper is harder to make in life.</li>
+  </ul>
+        </Prose>
+      </div>
+    </section>
+  </Fragment>
 </ToolPage>

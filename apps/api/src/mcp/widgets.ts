@@ -59,7 +59,6 @@ export interface WidgetEnv {
 const INVOCATION: Record<keyof typeof WIDGET_TOOLS, [invoking: string, invoked: string]> = {
   run_monte_carlo: ["Running Monte Carlo", "Ran Monte Carlo"],
   simulate_plan: ["Projecting the plan", "Projected the plan"],
-  preview_whatif: ["Previewing the what-if", "Previewed the what-if"],
   preview_changes: ["Previewing changes", "Previewed changes"],
   compare_plans: ["Comparing plans", "Compared plans"],
   solve: ["Solving", "Solved"],
@@ -479,7 +478,7 @@ export const widgetBuilders = {
     };
   },
 
-  /** preview_changes / preview_whatif / compare_plans. */
+  /** preview_changes / compare_plans. */
   compare(
     env: WidgetEnv,
     o: {

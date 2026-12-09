@@ -51,7 +51,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
           "1. get_plan_summary: find the retirement milestone id and the current retirement date.\n" +
           "2. solve kind=earliest-retirement with that milestoneId and the target success rate; quote `answer`.\n" +
           "3. Explain the trade-off (what the plan gives up) with run_monte_carlo on a branch or sensitivity.\n" +
-          "4. If the answer is earlier than today's plan, offer to save it: preview_whatif early-retirement with params {years: N} then create_branch_from_template, so the user can explore it without touching the main plan. Do not change the main plan without asking.",
+          "4. If the answer is earlier than today's plan, offer to save it: preview_changes with templateId early-retirement and params {years: N}, then create_branch with the same template, so the user can explore it without touching the main plan. Do not change the main plan without asking.",
       );
     },
   );
@@ -65,8 +65,8 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
     ({ planId, years }) =>
       user(
         `What if I retire ${years} years earlier? Plan "${pick(planId)}".\n\n` +
-          `1. preview_whatif { templateId: "early-retirement", params: { years: ${years} } } to see the ops and before/after.\n` +
-          "2. create_branch_from_template with the same arguments and a clear name (needs write access): the main plan is untouched.\n" +
+          `1. preview_changes { templateId: "early-retirement", params: { years: ${years} } } to see the ops and before/after.\n` +
+          "2. create_branch with the same templateId and params and a clear name (needs write access): the main plan is untouched.\n" +
           "3. run_monte_carlo on the main plan and on the new branch, then compare_plans { planIds: [main, branch], explain: true }.\n" +
           "4. Report the difference in chance of success, end net worth and first shortfall year, in today's money, and say the branch id.",
       ),

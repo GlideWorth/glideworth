@@ -256,8 +256,8 @@ describe("payloads", { timeout: 60_000 }, () => {
     expect(widget.template).toBeNull();
   });
 
-  it("preview_whatif: compare with tweakable numeric params inside their ranges", async () => {
-    const crash = await call(c, "preview_whatif", {
+  it("preview_changes with a template: compare with tweakable numeric params inside their ranges", async () => {
+    const crash = await call(c, "preview_changes", {
       planId: "plan-main",
       templateId: "market-crash",
       params: { year: 2030 },
@@ -281,7 +281,7 @@ describe("payloads", { timeout: 60_000 }, () => {
       format: "percent",
     });
 
-    const early = await call(c, "preview_whatif", {
+    const early = await call(c, "preview_changes", {
       planId: "plan-main",
       templateId: "early-retirement",
       params: { years: 3, milestoneId: "ms-retire" },
@@ -300,7 +300,7 @@ describe("payloads", { timeout: 60_000 }, () => {
       },
     ]);
 
-    const inherit = await call(c, "preview_whatif", {
+    const inherit = await call(c, "preview_changes", {
       planId: "plan-main",
       templateId: "inheritance",
       params: { month: "2035-06", amount: 250_000, taxable: false },

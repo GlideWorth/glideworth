@@ -120,7 +120,7 @@ export function CompareView({ data: initial }: { data: CompareViewData }) {
     clearTimeout(timer.current);
     const id = ++latest.current;
     timer.current = setTimeout(() => {
-      void call("preview_whatif", {
+      void call("preview_changes", {
         planId: data.plan.planId,
         templateId: template.id,
         params: next,
@@ -341,7 +341,7 @@ export function CompareView({ data: initial }: { data: CompareViewData }) {
               busy={action.busy === "save"}
               onClick={() =>
                 void action.run("save", async () => {
-                  const result = await call("create_branch_from_template", {
+                  const result = await call("create_branch", {
                     planId: data.plan.planId,
                     templateId: template.id,
                     params,

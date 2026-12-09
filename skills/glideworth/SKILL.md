@@ -67,8 +67,8 @@ Report money in today's money unless the user asks otherwise, and say so.
 | "When can I retire?"                                                            | `solve` with `kind: earliest-retirement`                                                                                                              |
 | "How much do I need to save?"                                                   | `solve` with `kind: required-savings` or `required-portfolio`                                                                                         |
 | "What withdrawal rate is safe?"                                                 | `solve` with `kind: safe-withdrawal-rate`; `guardrails` with `method: risk` or `guyton-klinger`                                                       |
-| "What if I retire three years earlier?"                                         | `preview_whatif` with template `early-retirement`, then `compare_plans`                                                                               |
-| "What if markets crash the year I retire?"                                      | `list_whatif_templates`, then `preview_whatif`                                                                                                        |
+| "What if I retire three years earlier?"                                         | `preview_changes` with template `early-retirement`, then `compare_plans`                                                                              |
+| "What if markets crash the year I retire?"                                      | `list_whatif_templates`, then `preview_changes` with the template                                                                                     |
 | "What if one of us dies early?"                                                 | `survivor_scenarios`                                                                                                                                  |
 | "Where did the money go in 2041?"                                               | `explain_year`; a range with `explain_year` and `fromYear`/`toYear`                                                                                   |
 | "Why did the plan end up here?"                                                 | `explain_projection`; `sensitivity` for the assumptions that matter most                                                                              |
@@ -76,9 +76,9 @@ Report money in today's money unless the user asks otherwise, and say so.
 | "How much tax will I pay? How do I pay less?"                                   | `tax_report` (`view: breakdown` or `by-rate`), `optimise_tax_strategy`, `strategy_matrix`                                                             |
 | "Should I convert to Roth? How much each year?"                                 | `plan_roth_conversions` (US; omit `targets` to let it choose), then `propose_change_set` with its `patch` if the user agrees                          |
 | "How is my flat abroad taxed?"                                                  | `explain_item_taxation`, `tax_report` with `view: by-country`, `cross_border_rules`                                                                   |
-| "Why do these two plans differ?"                                                | `explain_difference`, `diff_plans`, `compare_plans`                                                                                                   |
+| "Why do these two plans differ?"                                                | `compare_plans` (`attribute: true` sizes each edit; `outcomes: false` lists input differences only)                                                   |
 | "What changed since my last check-in?"                                          | `what_changed_since_checkin`, `get_plan_health_history`, `list_notifications`                                                                         |
-| "Why did my chance of success change?"                                          | `explain_result_change` (splits the movement by cause; read-only)                                                                                     |
+| "Why did my chance of success change?"                                          | `what_changed_since_checkin` with `byCause: true` (splits the movement by cause; read-only)                                                           |
 | "Give me the year-by-year table"                                                | `export_table`; report data with `export_report`                                                                                                      |
 | "Update my balances"                                                            | `get_household` for ids, then `update_account_balances` with all of them at once (a write tool)                                                       |
 | "I opened an ISA / sold the car / my rate changed"                              | `preview_household_change`, then `apply_household_change` with its `householdVersion` (a write tool)                                                  |
@@ -143,7 +143,7 @@ the group takes the change from that plan (`inherited`). Show the user, then `ap
 ```
 
 For a what-if the user wants to keep alongside the main plan, create a branch instead
-(`create_branch`, or `create_branch_from_template` after `preview_whatif`); the main plan is untouched. Undo
+(`create_branch`, with ops or with the template you previewed with `preview_changes`); the main plan is untouched. Undo
 is a proposal too: `list_plan_versions`, then `propose_revert`.
 
 Address list items by id, never by position:

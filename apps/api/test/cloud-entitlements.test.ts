@@ -30,7 +30,7 @@ const CALCULATION_TOOLS = [
   "sensitivity",
   "solve",
   "guardrails",
-  "explain_difference",
+  "compare_plans",
   "optimise_tax_strategy",
   "strategy_matrix",
   "plan_roth_conversions",
@@ -193,7 +193,7 @@ describe("a read-only workspace (trial ended, never paid)", () => {
       name: string;
       annotations?: { readOnlyHint?: boolean };
     }>;
-    expect(tools.length).toBeGreaterThan(40);
+    expect(tools.length).toBe(38);
     // Write tools are gone. The only tools that are not read-only are calculations (they store a job record);
     // a fresh calculation still refuses below, because the workspace is read-only.
     expect(
@@ -254,7 +254,7 @@ describe("a read-only workspace (trial ended, never paid)", () => {
       name: string;
       annotations?: { readOnlyHint?: boolean };
     }>;
-    expect(tools.length).toBe(42);
+    expect(tools.length).toBe(38);
     expect(
       tools
         .filter((t) => t.annotations?.readOnlyHint !== true)

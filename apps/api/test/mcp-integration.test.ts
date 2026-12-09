@@ -43,24 +43,23 @@ describe("tool registration follows scopes", () => {
   it("exposes the new compute/data tools to read and simulate keys, and the new write tools only with writes enabled", async () => {
     const compute = [
       "explain_year",
-      "explain_difference",
+      "compare_plans",
       "guardrails",
       "optimise_tax_strategy",
       "list_whatif_templates",
-      "preview_whatif",
+      "preview_changes",
       "survivor_scenarios",
       "solve",
     ];
     const read = (await (await connect(READ_KEY)).listTools()).tools.map((t) => t.name);
     for (const t of [...compute, "export_table", "export_report", "preview_csv_import"])
       expect(read).toContain(t);
-    for (const t of ["create_branch_from_template", "apply_csv_import"])
-      expect(read).not.toContain(t);
+    for (const t of ["create_branch", "apply_csv_import"]) expect(read).not.toContain(t);
     const sim = (await (await connect(SIM_KEY)).listTools()).tools.map((t) => t.name);
     for (const t of compute) expect(sim).toContain(t);
     expect(sim).not.toContain("export_table"); // raw data export needs read
     const write = (await (await connect(WRITE_KEY)).listTools()).tools.map((t) => t.name);
-    for (const t of ["create_branch_from_template", "apply_csv_import"]) expect(write).toContain(t);
+    for (const t of ["create_branch", "apply_csv_import"]) expect(write).toContain(t);
     expect(write.some((t) => t.startsWith("delete"))).toBe(false); // still no delete tools
   });
 });
@@ -89,9 +88,9 @@ describe("insight tools", () => {
 
   it("explains the difference between plans with attribution, and Guyton-Klinger guardrails", async () => {
     const c = await connect(READ_KEY);
-    const d = await call(c, "explain_difference", {
-      basePlanId: "plan-main",
-      otherPlanId: "plan-early",
+    const d = await call(c, "compare_plans", {
+      planIds: ["plan-main", "plan-early"],
+      attribute: true,
     });
     expect(d.changeCount).toBeGreaterThan(0);
     expect(d.attribution.contributions[0]).toMatchObject({
@@ -167,21 +166,21 @@ describe("what-if tools", () => {
     const c = await connect(WRITE_KEY);
     const list = await call(c, "list_whatif_templates");
     expect(list.items.map((t: { id: string }) => t.id)).toContain("market-crash");
-    const prev = await call(c, "preview_whatif", {
+    const prev = await call(c, "preview_changes", {
       planId: "plan-main",
       templateId: "market-crash",
       params: { year: 2035, drop: 0.4 },
     });
     expect(prev.template.id).toContain("market-crash");
     expect(prev.before).toBeTruthy();
-    const bad = await call(c, "preview_whatif", {
+    const bad = await call(c, "preview_changes", {
       planId: "plan-main",
       templateId: "market-crash",
       params: {},
     });
     expect(bad.error.code).toBe("VALIDATION");
 
-    const b = await call(c, "create_branch_from_template", {
+    const b = await call(c, "create_branch", {
       planId: "plan-main",
       templateId: "market-crash",
       params: { year: 2035, drop: 0.4 },

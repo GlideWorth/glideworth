@@ -22,10 +22,10 @@ const running = (progress: number): ToolResult => ({
 });
 
 describe("compare: what-if steppers", () => {
-  it("re-runs preview_whatif with the merged params and re-renders from the new payload", async () => {
+  it("re-runs preview_changes with the merged params and re-renders from the new payload", async () => {
     const { host } = renderApp(resultOf(compareTemplate), {
       handlers: {
-        preview_whatif: (args) => {
+        preview_changes: (args) => {
           const params = args.params as { retirementYear: number; spending: number };
           return resultOf(compareFor(params.retirementYear, params.spending));
         },
@@ -35,7 +35,7 @@ describe("compare: what-if steppers", () => {
     await waitFor(() => expect(screen.getAllByText("Retire in 2034").length).toBeGreaterThan(0));
     expect(host.calls).toEqual([
       {
-        name: "preview_whatif",
+        name: "preview_changes",
         arguments: {
           planId: compareTemplate.plan.planId,
           templateId: "early-retirement",
@@ -51,7 +51,7 @@ describe("compare: what-if steppers", () => {
   it("debounces quick changes into one call", async () => {
     const { host } = renderApp(resultOf(compareTemplate), {
       timing: { ...FAST, debounceMs: 30 },
-      handlers: { preview_whatif: () => resultOf(compareFor(2035, 96_000)) },
+      handlers: { preview_changes: () => resultOf(compareFor(2035, 96_000)) },
     });
     const up = screen.getByRole("button", { name: "Increase Retire in" });
     fireEvent.click(up);
@@ -65,7 +65,7 @@ describe("compare: what-if steppers", () => {
     const second = deferred<ToolResult>();
     const queue = [first, second];
     const { host } = renderApp(resultOf(compareTemplate), {
-      handlers: { preview_whatif: () => (queue.shift() ?? first).promise },
+      handlers: { preview_changes: () => (queue.shift() ?? first).promise },
     });
     fireEvent.click(screen.getByRole("button", { name: "Increase Retire in" }));
     await waitFor(() => expect(host.calls).toHaveLength(1));
@@ -98,7 +98,7 @@ describe("compare: what-if steppers", () => {
   it("saves a what-if and tells the assistant", async () => {
     const { host } = renderApp(resultOf(compareTemplate), {
       handlers: {
-        create_branch_from_template: () => ({
+        create_branch: () => ({
           content: [
             { type: "text", text: JSON.stringify({ id: "plan_b1", name: "Retire earlier" }) },
           ],
@@ -108,7 +108,7 @@ describe("compare: what-if steppers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save as a what-if" }));
     await screen.findByText(/Saved as a what-if/);
     expect(host.calls[0]).toEqual({
-      name: "create_branch_from_template",
+      name: "create_branch",
       arguments: {
         planId: compareTemplate.plan.planId,
         templateId: "early-retirement",

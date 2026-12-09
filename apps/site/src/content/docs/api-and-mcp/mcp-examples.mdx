@@ -33,9 +33,9 @@ The assistant should say that this is a stress test against historical returns, 
 ## 3. "What if I retire three years earlier? Save it as a branch"
 
 1. `list_whatif_templates {}` to confirm the `early-retirement` template and its parameters.
-2. `preview_whatif { "templateId": "early-retirement", "params": { "years": 3 } }` shows the operations, the readable
+2. `preview_changes { "templateId": "early-retirement", "params": { "years": 3 } }` shows the operations, the readable
    changes and before and after. Nothing is stored.
-3. `create_branch_from_template { "templateId": "early-retirement", "params": { "years": 3 }, "name": "Retire three years earlier" }`
+3. `create_branch { "templateId": "early-retirement", "params": { "years": 3 }, "name": "Retire three years earlier" }`
    (needs writes) stores it as a branch. The main plan is untouched.
 4. `run_monte_carlo { "planId": "<main>" }` and `run_monte_carlo { "planId": "<branch id>" }`.
 5. `compare_plans { "planIds": ["<main>", "<branch id>"], "explain": true }` for the difference and why.
@@ -94,7 +94,7 @@ The server has `GLIDEWORTH_MCP_ALLOW_WRITES=true` and the key has `write`.
   "Review my assumptions and show what changing the top finding would do" uses `audit_plan`, `preview_changes` with the finding's suggested change,
   `propose_change_set`, and `apply_change_set` after you agree. "Update my balances and record a snapshot" uses
   `get_household` then `update_account_balances` with `recordSnapshot: true`. "What if the market crashes in 2035?" uses
-  `preview_whatif` with the `market-crash` template and `{ "year": 2035, "drop": 0.4 }`.
+  `preview_changes` with the `market-crash` template and `{ "year": 2035, "drop": 0.4 }`.
 </Callout>
 
 ## What this does not do

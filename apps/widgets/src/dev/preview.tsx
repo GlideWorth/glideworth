@@ -31,14 +31,14 @@ const handlers: Record<string, Handler> = {
         year: Number(args.year),
       }),
     ),
-  preview_whatif: (args) => {
+  preview_changes: (args) => {
+    if (!args.templateId) return delay(500, resultOf({ ...compareOps, template: null }));
     const params = (args.params ?? {}) as { retirementYear?: number; spending?: number };
     return delay(
       700,
       resultOf(compareFor(params.retirementYear ?? 2033, params.spending ?? 96_000)),
     );
   },
-  preview_changes: () => delay(500, resultOf({ ...compareOps, template: null })),
   propose_change_set: (args) =>
     delay(
       500,
@@ -47,7 +47,7 @@ const handlers: Record<string, Handler> = {
   apply_change_set: () =>
     delay(600, resultOf(reviewProposed, { status: "applied", newVersion: 13 })),
   discard_change_set: () => delay(400, resultOf(reviewProposed, { status: "discarded" })),
-  create_branch_from_template: () =>
+  create_branch: () =>
     delay(500, {
       content: [
         { type: "text", text: JSON.stringify({ id: "plan_branch_1", name: "Retire earlier" }) },

@@ -27,8 +27,8 @@ are enabled. See [the tool list](/docs/api-and-mcp/mcp-tools/).
   readable diff and a before and after outcome, shows you, and only then applies. A stale proposal is a conflict, not a
   silent merge. Every apply is recorded in plan history with the assistant's identity.
 - **Household data is different by design.** `update_account_balances`, `record_progress_snapshot` and `apply_csv_import`
-  write directly, because they record actuals, not assumptions, and are atomic. `create_branch` and
-  `create_branch_from_template` add a what-if without touching the parent.
+  write directly, because they record actuals, not assumptions, and are atomic. `create_branch` (with
+  operations or a template) adds a what-if without touching the parent.
 - **No delete tools.** Even "revert to version N" is a proposal. The only undo-style tools are `revoke_share_link` and
   `set_fx_rate` with `rate: null`; neither deletes plans or household data.
 - **Compact outputs.** Tools return compact JSON with ids included, money rounded to whole units in today's money, and a

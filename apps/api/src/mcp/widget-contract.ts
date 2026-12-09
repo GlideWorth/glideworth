@@ -122,7 +122,7 @@ export const CompareView = z.object({
   changes: z.array(Change),
   /** The RFC 6902 ops of the what-if, so the widget can propose them as a change set. Null for plan-vs-plan. */
   ops: z.array(z.record(z.string(), z.unknown())).nullable(),
-  /** Set for preview_whatif: re-run the template with new parameter values. */
+  /** Set for preview_changes with a templateId: re-run the template with new parameter values. */
   template: z
     .object({
       id: z.string(),
@@ -238,7 +238,6 @@ export type WidgetViewName = WidgetPayload["view"];
 export const WIDGET_TOOLS = {
   run_monte_carlo: ["outcome", "pending"],
   simulate_plan: ["outcome"],
-  preview_whatif: ["compare"],
   preview_changes: ["compare"],
   compare_plans: ["compare"],
   solve: ["answer", "pending"],
@@ -255,11 +254,10 @@ export const WIDGET_TOOLS = {
 export const WIDGET_CALLABLE_TOOLS = [
   "get_job",
   "explain_year",
-  "preview_whatif",
   "preview_changes",
   "propose_change_set",
   "apply_change_set",
   "discard_change_set",
-  "create_branch_from_template",
+  "create_branch",
   "get_change_set",
 ] as const;

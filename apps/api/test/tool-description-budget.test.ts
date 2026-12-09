@@ -38,7 +38,7 @@ it("keeps the tool descriptions within their budget", async () => {
   h.close();
   const descriptions = tools.reduce((s, t) => s + (t.description?.length ?? 0), 0);
   const schemas = tools.reduce((s, t) => s + schemaDescriptionChars(t.inputSchema), 0);
-  expect(tools).toHaveLength(66);
+  expect(tools).toHaveLength(61);
   expect(
     descriptions + schemas,
     `descriptions ${descriptions} + schemas ${schemas}`,

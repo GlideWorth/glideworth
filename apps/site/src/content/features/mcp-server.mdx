@@ -64,8 +64,8 @@ a code, a message and a hint about which tool to call next.
 ### A worked illustration
 
 You ask, "What if I retire three years earlier? Save it as a branch." Illustrative figures throughout. The
-assistant calls `get_plan_summary`, then `preview_whatif` with the `early-retirement` template and `years: 3`
-(nothing stored), then `create_branch_from_template` (the parent is untouched), `run_monte_carlo` on both plans and
+assistant calls `get_plan_summary`, then `preview_changes` with the `early-retirement` template and `years: 3`
+(nothing stored), then `create_branch` with the same template (the parent is untouched), `run_monte_carlo` on both plans and
 `compare_plans` with an explanation. It reports: "Retiring at 57 instead of 60 lowers the chance of success from
 86% to 74%. It is saved as a branch called Retire at 57." You open the branch in the app and decide. The
 [API and MCP page](/api/) walks through a longer session, including a change set.

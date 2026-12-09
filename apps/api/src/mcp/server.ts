@@ -92,11 +92,11 @@ export const SERVER_INSTRUCTIONS = [
   'Amounts have a basis: "real" = today\'s money, "nominal" = future money. Tool outputs default to REAL (today\'s money) unless they say otherwise.',
   "START: get_plan_summary (plan, net worth and outcome in one call; planId defaults to the main plan, householdId to the only household). Use ids exactly as returned by list_* tools.",
   "HOUSEHOLD: get_household is every account, property and debt (foreign rows also in the base currency), totals with netWorth and the FX rates in one call (includeArchived=true for archived items).",
-  'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve kind=max-spending; "retire N years earlier" -> preview_whatif early-retirement, create_branch_from_template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
+  'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve kind=max-spending; "retire N years earlier" -> preview_changes templateId=early-retirement, create_branch with the same template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
   "MULTI-CURRENCY: rates and converted totals come with get_household; change a rate with set_fx_rate (rate=null removes it); move an item into another currency with a convertCurrency operation in preview_household_change (it converts every amount); sync many balances at once, each in its own currency, with update_account_balances.",
-  "CHECK-INS: what_changed_since_checkin, explain_result_change (why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
-  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year (one year, or a range without year) / explain_difference, audit_plan, sensitivity, compare_plans, solve (kind: max spending, earliest retirement, required savings / portfolio, safe withdrawal rate, goal-seek), optimise_plan (which flow levers best meet a goal), guardrails (method risk / guyton-klinger), optimise_tax_strategy, strategy_matrix, tax_report (view breakdown / by-rate), plan_roth_conversions (US: a conversion amount per year with the reason).",
-  "WHAT-IF: list_whatif_templates -> preview_whatif (nothing stored) -> create_branch_from_template; survivor_scenarios for couples.",
+  "CHECK-INS: what_changed_since_checkin (byCause=true: why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
+  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year (one year, or a range without year), audit_plan, sensitivity, compare_plans (attribute=true: the gap per edit; outcomes=false: inputs only), solve (kind: max spending, earliest retirement, required savings / portfolio, safe withdrawal rate, goal-seek), optimise_plan (which flow levers best meet a goal), guardrails (method risk / guyton-klinger), optimise_tax_strategy, strategy_matrix, tax_report (view breakdown / by-rate), plan_roth_conversions (US: a conversion amount per year with the reason).",
+  "WHAT-IF: list_whatif_templates -> preview_changes with templateId and params (nothing stored) -> create_branch with the same; survivor_scenarios for couples.",
   "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_report view=by-country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
   "DATA: export_table / export_report for tables and report data; preview_csv_import (dry run) before apply_csv_import; balance history per account (a spreadsheet of dates x accounts): preview_balance_history_import before apply_balance_history_import.",
   "EDITS: plan changes are never overwrites. Use preview_changes for what-ifs, then propose_change_set -> show the user the diff + before/after -> apply_change_set only after they agree. Same edit in all plans: propose_change_set allPlans=true (or planIds), then apply_change_set groupId. Edits are RFC 6902 ops; address list items by id: /income/[id=salary]/amount/value. Plans themselves: duplicate_plan, rename_plan, set_main_plan, set_plan_archived.",
@@ -358,8 +358,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
     .string()
     .optional()
     .describe("Default: the main plan (list_plans).") as unknown as z.ZodString;
-  /** A plan that must be named (comparisons): there is no sensible default. */
-  const planRef = z.string().describe("Plan id from list_plans.");
   const householdId = z
     .string()
     .optional()
@@ -717,31 +715,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
             message: v.message,
             changeSetId: v.changeSetId,
           })),
-    );
-
-    tool(
-      "diff_plans",
-      {
-        title: "Diff two plans",
-        description:
-          "Input differences between two plans in words (e.g. a branch and its parent); no simulation. Outcomes side by side: compare_plans; outcome gap per edit: explain_difference.",
-        input: { basePlanId: planRef, otherPlanId: planRef },
-        hint: { readOnly: true },
-      },
-      ({ basePlanId, otherPlanId }) => {
-        assertSameHousehold(basePlanId, otherPlanId);
-        const base = services.plans.get(basePlanId);
-        const diff = services.ctx.deps.diffPlans(
-          base,
-          services.plans.get(otherPlanId),
-          services.households.diffNames(base.householdId),
-        );
-        return {
-          count: diff.changes.length,
-          changes: diff.changes.slice(0, 60).map((c) => c.description),
-          truncated: diff.changes.length > 60,
-        };
-      },
     );
 
     tool(
@@ -1120,12 +1093,70 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Compare plans",
         description:
-          "Outcomes of 2-6 plans side by side (first = baseline), with what differs and optionally why. Inputs only: diff_plans; gap sized per edit: explain_difference.",
-        input: { planIds: z.array(z.string()).min(2).max(6), explain: z.boolean().default(false) },
-        hint: { readOnly: true },
+          "2-6 plans against the first (the baseline). Default: outcomes side by side with what differs (explain=true adds why). outcomes=false: the input differences in words only, no simulation (e.g. a branch and its parent). attribute=true, two plans: how much of the outcome gap each edit explains, by metric (successRate runs Monte Carlo as a job).",
+        input: {
+          planIds: z.array(z.string()).min(2).max(6),
+          explain: z.boolean().default(false),
+          outcomes: z
+            .boolean()
+            .default(true)
+            .describe("false: input differences only, no simulation."),
+          attribute: z.boolean().default(false).describe("Two plans: size the gap per edit."),
+          metric: z
+            .enum(["endNetWorthReal", "lifetimeTaxesReal", "totalShortfallReal", "successRate"])
+            .default("endNetWorthReal")
+            .describe("attribute: the outcome to split."),
+          detail,
+          wait: waitSeconds,
+        },
+        hint: CALCULATION,
       },
-      ({ planIds, explain }) => {
-        for (const id of planIds.slice(1)) assertSameHousehold(planIds[0]!, id);
+      async ({ planIds, explain, outcomes, attribute, metric, detail, wait }, extra) => {
+        const [baseId, ...others] = planIds as [string, ...string[]];
+        for (const id of others) assertSameHousehold(baseId, id);
+        if (attribute) {
+          if (others.length !== 1)
+            throw new ApiError(400, "VALIDATION", "attribute compares exactly two plans");
+          const otherId = others[0]!;
+          if (metric === "successRate") {
+            const job = services.sim.startAttribution(
+              baseId,
+              otherId,
+              { metric: "successRate" },
+              actor,
+            );
+            return jobOut(await awaitJob(job, wait, extra), (r) => ({
+              attribution: compactAttribution(r as never, detail),
+            }));
+          }
+          const out = await services.sim.explainDifference(baseId, otherId, {
+            attribute: true,
+            metric,
+          });
+          return {
+            ...out,
+            changes: out.changes.slice(0, 40),
+            ...(out.attribution
+              ? { attribution: compactAttribution(out.attribution, detail) }
+              : {}),
+          };
+        }
+        if (!outcomes) {
+          const base = services.plans.get(baseId);
+          const names = services.households.diffNames(base.householdId);
+          return {
+            baseline: baseId,
+            differences: others.map((id) => {
+              const diff = services.ctx.deps.diffPlans(base, services.plans.get(id), names);
+              return {
+                planId: id,
+                count: diff.changes.length,
+                changes: diff.changes.slice(0, 60).map((c) => c.description),
+                truncated: diff.changes.length > 60,
+              };
+            }),
+          };
+        }
         const text = services.sim.compare(planIds, explain);
         return withWidget(text, () => {
           // The baseline against the first other plan, from the same (cached) projections.
@@ -1445,19 +1476,62 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview changes (what-if)",
         description:
-          "What-if for plan edits you write: RFC 6902 ops applied in memory, with the changes and before/after outcomes; stores nothing. Then propose_change_set. Ready-made scenarios: preview_whatif; household items: preview_household_change.",
+          "What-if, stored nowhere: plan edits you write (RFC 6902 ops) or a ready-made template (templateId and params from list_whatif_templates), applied in memory, with the readable changes (and the template's ops) and before/after outcomes. Then propose_change_set with the ops, or create_branch with the same templateId. Household items: preview_household_change.",
         input: {
           planId,
           ops: z
             .array(z.record(z.string(), z.unknown()))
             .min(1)
             .max(50)
+            .optional()
             .describe(PLAN_OPS_DESCRIPTION),
+          templateId: z
+            .string()
+            .optional()
+            .describe("Instead of ops: a template from list_whatif_templates, e.g. market-crash."),
+          params: z
+            .record(z.string(), z.unknown())
+            .optional()
+            .describe("The template's parameters."),
         },
         hint: { readOnly: true },
       },
-      async ({ planId, ops }) => {
-        const out = services.sim.preview(planId, parseOps(ops));
+      async ({ planId, ops, templateId, params }) => {
+        if (!ops === !templateId)
+          throw new ApiError(400, "VALIDATION", "Pass either ops or templateId");
+        if (templateId) {
+          const { out, results } = services.scenarios.previewWithResults(
+            planId,
+            templateId,
+            params ?? {},
+          );
+          return withWidget(out, () => {
+            if (!out.before || !out.after || !results) return null;
+            const years = results.before.periods.map((p) => p.year);
+            return widgetBuilders.compare(widgetEnv, {
+              planId,
+              headlinePrefix: out.template.title,
+              beforeLabel: "Current plan",
+              afterLabel: out.template.title,
+              before: numbers(out.before),
+              after: numbers(out.after),
+              beforeRun: results.before,
+              afterRun: results.after,
+              changes: out.changes,
+              ops: out.ops as Record<string, unknown>[],
+              template: {
+                id: templateId,
+                label: out.template.title,
+                params: params ?? {},
+                tweakable: tweakableParams(templateId, params ?? {}, {
+                  firstYear: years[0] ?? 0,
+                  lastYear: years[years.length - 1] ?? 0,
+                }),
+              },
+            });
+          });
+        }
+        const out = services.sim.preview(planId, parseOps(ops!));
         const text = {
           planVersion: out.plan.version,
           changes: out.diff.changes.slice(0, 40).map((c) => c.description),
@@ -1475,7 +1549,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
                 beforeRun: out.results.before,
                 afterRun: out.results.after,
                 changes: text.changes,
-                ops,
+                ops: ops!,
                 template: null,
               })
             : null,
@@ -1516,49 +1590,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
           ...compactYearNarrative(n, detail),
         };
         return withWidget(text, () => widgetBuilders.year(widgetEnv, planId, n));
-      },
-    );
-
-    tool(
-      "explain_difference",
-      {
-        title: "Explain a difference between two plans",
-        description:
-          "Why two plans end differently: what changed, in plain words, and (attribute=true) how much of the gap each edit explains. metric=successRate runs Monte Carlo. More than two plans: compare_plans.",
-        input: {
-          basePlanId: planRef,
-          otherPlanId: planRef,
-          attribute: z.boolean().default(true),
-          metric: z
-            .enum(["endNetWorthReal", "lifetimeTaxesReal", "totalShortfallReal", "successRate"])
-            .default("endNetWorthReal"),
-          detail,
-          wait: waitSeconds,
-        },
-        hint: CALCULATION,
-      },
-      async ({ basePlanId, otherPlanId, attribute, metric, detail, wait }, extra) => {
-        assertSameHousehold(basePlanId, otherPlanId);
-        if (attribute && metric === "successRate") {
-          const job = services.sim.startAttribution(
-            basePlanId,
-            otherPlanId,
-            { metric: "successRate" },
-            actor,
-          );
-          return jobOut(await awaitJob(job, wait, extra), (r) => ({
-            attribution: compactAttribution(r as never, detail),
-          }));
-        }
-        const out = await services.sim.explainDifference(basePlanId, otherPlanId, {
-          attribute,
-          metric: metric === "successRate" ? "endNetWorthReal" : metric,
-        });
-        return {
-          ...out,
-          changes: out.changes.slice(0, 40),
-          ...(out.attribution ? { attribution: compactAttribution(out.attribution, detail) } : {}),
-        };
       },
     );
 
@@ -1773,49 +1804,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
         hint: { readOnly: true },
       },
       () => services.scenarios.list(),
-    );
-
-    tool(
-      "preview_whatif",
-      {
-        title: "Preview a what-if template",
-        description:
-          "What-if from a template (list_whatif_templates): its ops, readable changes and before/after outcome; stores nothing. Then create_branch_from_template, or propose_change_set with the ops. Your own edits: preview_changes.",
-        input: {
-          planId,
-          templateId: z.string().describe("From list_whatif_templates, e.g. market-crash."),
-          params: z.record(z.string(), z.unknown()).default({}),
-        },
-        hint: { readOnly: true },
-      },
-      ({ planId, templateId, params }) => {
-        const { out, results } = services.scenarios.previewWithResults(planId, templateId, params);
-        return withWidget(out, () => {
-          if (!out.before || !out.after || !results) return null;
-          const years = results.before.periods.map((p) => p.year);
-          return widgetBuilders.compare(widgetEnv, {
-            planId,
-            headlinePrefix: out.template.title,
-            beforeLabel: "Current plan",
-            afterLabel: out.template.title,
-            before: numbers(out.before),
-            after: numbers(out.after),
-            beforeRun: results.before,
-            afterRun: results.after,
-            changes: out.changes,
-            ops: out.ops as Record<string, unknown>[],
-            template: {
-              id: templateId,
-              label: out.template.title,
-              params,
-              tweakable: tweakableParams(templateId, params, {
-                firstYear: years[0] ?? 0,
-                lastYear: years[years.length - 1] ?? 0,
-              }),
-            },
-          });
-        });
-      },
     );
 
     tool(
@@ -2235,17 +2223,41 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Create plan branch",
         description:
-          "Store a what-if as a branch: a new plan that follows its parent (untouched), optionally with initial ops; then simulate or compare it. To change the plan itself: propose_change_set.",
+          "Store a what-if as a branch: a new plan that follows its parent (untouched), with optional initial ops or a what-if template (templateId and params, as previewed with preview_changes); then simulate or compare it. To change the plan itself: propose_change_set.",
         input: {
           planId,
-          name: z.string().min(1).max(120),
+          name: z.string().min(1).max(120).optional().describe("Required without templateId."),
           description: z.string().max(2000).optional(),
           ops: opsShape.optional(),
+          templateId: z.string().optional().describe("A template from list_whatif_templates."),
+          params: z
+            .record(z.string(), z.unknown())
+            .optional()
+            .describe("The template's parameters."),
           pinParentVersion: z.boolean().default(false),
         },
         hint: { readOnly: false },
       },
-      async ({ planId, name, description, ops, pinParentVersion }) => {
+      async ({ planId, name, description, ops, templateId, params, pinParentVersion }) => {
+        if (templateId) {
+          if (ops) throw new ApiError(400, "VALIDATION", "Pass ops or templateId, not both");
+          const out = services.scenarios.createBranch(
+            planId,
+            templateId,
+            params ?? {},
+            { name },
+            actor,
+          );
+          return {
+            id: out.branch.id,
+            name: out.branch.name,
+            branchOf: planId,
+            version: out.branch.version,
+            ops: out.branch.lineage?.patch.length ?? 0,
+            notes: out.template.notes,
+          };
+        }
+        if (!name) throw new ApiError(400, "VALIDATION", "name is required without templateId");
         const b = services.plans.createBranch(
           planId,
           {
@@ -2262,33 +2274,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
           branchOf: planId,
           version: b.version,
           ops: b.lineage?.patch.length ?? 0,
-        };
-      },
-    );
-
-    tool(
-      "create_branch_from_template",
-      {
-        title: "Create a branch from a what-if template",
-        description:
-          "Store a what-if template as a BRANCH of the plan (parent untouched) so you can simulate and compare it. Preview first with preview_whatif.",
-        input: {
-          planId,
-          templateId: z.string(),
-          params: z.record(z.string(), z.unknown()).default({}),
-          name: z.string().min(1).max(120).optional(),
-        },
-        hint: { readOnly: false },
-      },
-      ({ planId, templateId, params, name }) => {
-        const out = services.scenarios.createBranch(planId, templateId, params, { name }, actor);
-        return {
-          id: out.branch.id,
-          name: out.branch.name,
-          branchOf: planId,
-          version: out.branch.version,
-          ops: out.branch.lineage?.patch.length ?? 0,
-          notes: out.template.notes,
         };
       },
     );
@@ -2756,42 +2741,32 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "What changed since my last check-in",
         description:
-          "What changed since the last check-in: material changes (success rate, milestones, findings, net worth versus plan), the edits since and by whom, and notifications. Read-only: the stored chance of success, nothing saved; run_checkin takes a new one. Why results moved, by cause: explain_result_change.",
+          "What changed since the last check-in: material changes (success rate, milestones, findings, net worth versus plan), the edits since and by whom, and notifications; the stored chance of success, nothing saved (run_checkin takes a new one). " +
+          "byCause=true: why the headline results (chance of success, FI year, end net worth in today's money) moved between two check-ins, split by cause: Glideworth's side (engine, tax tables, market history), time passing, balances versus what the plan expected, household details and plan edits (each named and sized); causes apply one at a time in `order`, the parts add up to the total, any remainder `unexplained`; older check-ins give the total only (available=false). Recomputes in memory (Monte Carlo, seconds). Estimates, not advice.",
         input: {
           planId,
           since: z
             .string()
             .optional()
             .describe("ISO time to compare from (default: the last check-in)."),
+          byCause: z.boolean().default(false),
+          from: z
+            .string()
+            .optional()
+            .describe("byCause: check-in id to compare from (default: the latest)."),
+          to: z.string().optional().describe("byCause: check-in id to compare to (default: now)."),
         },
         hint: { readOnly: true },
       },
       // No refresh option: taking a check-in stores it, so a read-only tool must not (run_checkin does).
-      async ({ planId, since }) => services.checkins.sinceLastCheckin(planId, { since }, actor),
+      async ({ planId, since, byCause, from, to }) =>
+        byCause
+          ? services.checkins.resultChange(planId, { from, to })
+          : services.checkins.sinceLastCheckin(planId, { since }, actor),
     );
   }
 
   if (canSim) {
-    tool(
-      "explain_result_change",
-      {
-        title: "Why did my results change?",
-        description:
-          "Why the headline results moved since a check-in (chance of success, FI year, end net worth in today's money), split by cause: Glideworth's side (engine, tax tables, market history), time passing, balances versus what the plan expected, household details and plan edits (each named and sized). " +
-          "Causes apply one at a time in `order`; the parts add up to the total, any remainder `unexplained`. from defaults to the latest check-in, to to now; older check-ins give the total only (available=false). " +
-          "Read-only: recomputes in memory (Monte Carlo, seconds), saves nothing. Estimates, not advice.",
-        input: {
-          planId,
-          from: z
-            .string()
-            .optional()
-            .describe("Check-in id to compare from (default: the latest)."),
-          to: z.string().optional().describe("Check-in id to compare to (default: now)."),
-        },
-        hint: { readOnly: true },
-      },
-      async ({ planId, from, to }) => services.checkins.resultChange(planId, { from, to }),
-    );
   }
 
   if (ctx.canWrite) {

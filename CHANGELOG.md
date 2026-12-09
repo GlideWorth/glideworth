@@ -8,7 +8,17 @@ listing every commit. Product news for people using the hosted service is on
 
 ## Unreleased
 
-- **MCP calculation tools are not read-only again.** The 15 tools that start a calculation (`run_monte_carlo`,
+- **Breaking (MCP): 79 tools become 61.** Tools that answered the same question are merged; the old names are gone.
+  `list_accounts` and `list_fx_rates` → `get_household` (`includeArchived`); `unset_fx_rate` → `set_fx_rate` with
+  `rate: null`; `list_change_sets` → `get_change_set` without an id; `explain_years` → `explain_year` without
+  `year`; the five `solve_*` tools and `goal_seek` → `solve` with `kind`; `evaluate_guardrails` and
+  `guyton_klinger` → `guardrails` with `method`; `tax_breakdown`, `tax_by_country` and `income_by_tax_rate` →
+  `tax_report` with `view`; `diff_plans` and `explain_difference` → `compare_plans` (`outcomes: false`,
+  `attribute: true`); `preview_whatif` → `preview_changes` with `templateId` and `params`;
+  `create_branch_from_template` → `create_branch` with `templateId` and `params`; `explain_result_change` →
+  `what_changed_since_checkin` with `byCause: true`. The REST API is unchanged.
+
+- **MCP calculation tools are not read-only again.** The tools that start a calculation (`run_monte_carlo`,
   the solvers, `sensitivity`, `plan_roth_conversions`, `optimise_plan` and the rest) report `readOnlyHint: false`
   (idempotent, not destructive): each stores a job record, and OpenAI's tool scan flags `readOnlyHint: true` on
   them. They still change no plan or household data, stay out of the audit log and are callable with a

@@ -84,8 +84,8 @@ describe("minimal inputs", () => {
     const c = await connect();
     for (const [tool, args] of [
       ["compare_plans", { planIds: ["plan-main", "uk-plan-main"] }],
-      ["diff_plans", { basePlanId: "plan-main", otherPlanId: "uk-plan-main" }],
-      ["explain_difference", { basePlanId: "plan-main", otherPlanId: "uk-plan-main" }],
+      ["compare_plans", { planIds: ["plan-main", "uk-plan-main"], outcomes: false }],
+      ["compare_plans", { planIds: ["plan-main", "uk-plan-main"], attribute: true }],
     ] as const) {
       const r = await call(c, tool, args);
       expect(r.error?.message, tool).toMatch(/different households/);
@@ -230,12 +230,12 @@ describe("the six agent tasks, using tools alone", () => {
   it("3. retires three years earlier, shows the difference and saves it as a branch", async () => {
     h = setup({ realEngine: true });
     const c = await connect();
-    const prev = await call(c, "preview_whatif", {
+    const prev = await call(c, "preview_changes", {
       templateId: "early-retirement",
       params: { years: 3 },
     });
     expect(prev.before).toBeDefined();
-    const br = await call(c, "create_branch_from_template", {
+    const br = await call(c, "create_branch", {
       templateId: "early-retirement",
       params: { years: 3 },
     });

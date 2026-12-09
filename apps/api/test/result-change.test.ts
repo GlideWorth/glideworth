@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/no-explicit-any -- tests probe arbitrary JSON responses */
 /**
- * "Why did my results change?" (GET /plans/{id}/result-change, MCP explain_result_change) on the real engine:
+ * "Why did my results change?" (GET /plans/{id}/result-change, MCP what_changed_since_checkin byCause) on the real engine:
  * the split is computed from the inputs stored with each check-in, and nothing is stored by asking.
  */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -182,7 +182,7 @@ describe("why did my results change?", { timeout: 60_000 }, () => {
     expect((await h.call(`${P}/result-change`, { key: SIM_KEY })).status).toBe(200);
   });
 
-  it("MCP explain_result_change is read-only and stores nothing", async () => {
+  it("MCP what_changed_since_checkin byCause is read-only and stores nothing", async () => {
     make();
     await checkin();
     await editLiving(70_000);
@@ -194,7 +194,7 @@ describe("why did my results change?", { timeout: 60_000 }, () => {
     const [x, y] = InMemoryTransport.createLinkedPair();
     const c = new Client({ name: "t", version: "1" });
     await Promise.all([server.connect(x), c.connect(y)]);
-    const tool = (await c.listTools()).tools.find((t) => t.name === "explain_result_change")!;
+    const tool = (await c.listTools()).tools.find((t) => t.name === "what_changed_since_checkin")!;
     expect(tool.annotations?.readOnlyHint).toBe(true);
     const before = counts();
     const runs = h.ctx.db
@@ -202,8 +202,8 @@ describe("why did my results change?", { timeout: 60_000 }, () => {
       .from(simulationRuns)
       .get()!.n;
     const res: any = await c.callTool({
-      name: "explain_result_change",
-      arguments: { planId: "plan-main" },
+      name: "what_changed_since_checkin",
+      arguments: { planId: "plan-main", byCause: true },
     });
     expect(res.isError).toBeFalsy();
     const out = JSON.parse(res.content[0].text);

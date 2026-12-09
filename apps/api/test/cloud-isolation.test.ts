@@ -253,7 +253,7 @@ describe("T-ISO targeted cases", () => {
       name: string;
       inputSchema: Record<string, unknown>;
     }>;
-    expect(tools.length).toBeGreaterThanOrEqual(65);
+    expect(tools.length).toBeGreaterThanOrEqual(61);
     const before = await dumpTenant(cloud, A.accountId);
     for (const t of tools) {
       const props = (t.inputSchema.properties ?? {}) as Record<string, Record<string, unknown>>;

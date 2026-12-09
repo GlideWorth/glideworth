@@ -22,7 +22,7 @@ import { ScrollRegion } from "../../components/ui/table";
 import { Stat } from "../../components/ui/stat";
 import { formatMoney } from "../../lib/format";
 import { total } from "../../lib/money";
-import { isPartialPeriod, periodLabel, periodShortLabel } from "../../lib/period";
+import { firstFullPeriod, isPartialPeriod, periodLabel, periodShortLabel } from "../../lib/period";
 import {
   agesLabel,
   CATEGORY_LABEL,
@@ -140,14 +140,17 @@ export function CashFlowView() {
   const annualise = useAnnualise();
   const n = result?.periods.length ?? 0;
   const [spanMode, setSpanMode] = useState<"year" | "range">("year");
-  const [year, setYear] = useState(0);
+  // Opens on the first full year; a partial first year stays one click (or "Back to first year") away.
+  const startYear = result ? firstFullPeriod(result.periods) : 0;
+  const [picked, setYear] = useState<number | null>(null);
+  const year = Math.min(picked ?? startYear, Math.max(0, n - 1));
   const [rangeEnd, setRangeEnd] = useState(0);
   const [grouping, setGrouping] = useState<SankeyGrouping>("grouped");
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     if (n) {
-      setYear((y) => Math.min(y, n - 1));
+      setYear((y) => (y === null ? y : Math.min(y, n - 1)));
       setRangeEnd((e) => (e === 0 ? Math.min(n - 1, 9) : Math.min(e, n - 1)));
     }
   }, [n]);
@@ -156,17 +159,18 @@ export function CashFlowView() {
     const id = setInterval(
       () => {
         setYear((y) => {
-          if (y >= n - 1) {
+          const at = y ?? startYear;
+          if (at >= n - 1) {
             setPlaying(false);
-            return y;
+            return at;
           }
-          return y + 1;
+          return at + 1;
         });
       },
       prefersReducedMotion() ? 1400 : 900,
     );
     return () => clearInterval(id);
-  }, [playing, n]);
+  }, [playing, n, startYear]);
 
   const from = spanMode === "year" ? year : Math.min(year, rangeEnd);
   const to = spanMode === "year" ? year : Math.max(year, rangeEnd);

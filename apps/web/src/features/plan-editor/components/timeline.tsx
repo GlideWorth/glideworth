@@ -22,10 +22,7 @@ import { AXIS_RIGHT, CARD_PAD, type TimeScale, yearTicks } from "../preview/time
 import {
   barThickness,
   besideSide,
-  type Extent,
   isOneOff,
-  labelExtent,
-  labelWidth,
   MAX_BAR,
   mergeAdjacent,
   packLanes,
@@ -33,8 +30,13 @@ import {
   ROW_COLOR,
   type RowKind,
   type Segment,
-  stackLabels,
 } from "./timeline-layout";
+import {
+  type Extent,
+  labelExtent,
+  labelWidth,
+  stackLabels,
+} from "../../../components/charts/label-layout";
 
 export type TimelineTarget = { kind: "income" | "expense" | "milestone" | "flow"; id: string };
 

@@ -17,15 +17,14 @@ import {
   barThickness,
   besideSide,
   isOneOff,
-  labelExtent,
   MAX_BAR,
   MIN_BAR,
   mergeAdjacent,
   packLanes,
   partAt,
-  stackLabels,
   UNKNOWN_BAR,
 } from "../src/features/plan-editor/components/timeline-layout";
+import { labelExtent, stackLabels } from "../src/components/charts/label-layout";
 import { timeScale, visibleRange } from "../src/features/plan-editor/preview/time-axis";
 import { timeContext } from "../src/features/plan-editor/state/resolve";
 

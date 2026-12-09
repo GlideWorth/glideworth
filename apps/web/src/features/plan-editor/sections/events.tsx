@@ -92,6 +92,8 @@ import {
 import { describeMonth, formatMonthIndex, resolveRef } from "../state/resolve";
 import { type Issues, useIssues, validate } from "../state/validation";
 import { InflationCategorySelect } from "./assumption-extras";
+import { changedHidden, hiddenHasError, MoreOptions } from "../components/more-options";
+import { useViewMode } from "../../../lib/view-mode";
 
 type Kind = "income" | "expense";
 type AnyEvent = IncomeEvent | ExpenseEvent;
@@ -600,6 +602,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
   const f = useFormat();
   const { tctx } = useScope();
   const draftCurrency = useEditorStore((s) => s.draft?.household.currency) ?? f.currency;
+  const simple = useViewMode().mode === "simple";
   const event = (kind === "income" ? plan?.income : plan?.expenses)?.find((e) => e.id === id) as
     | AnyEvent
     | undefined;
@@ -659,306 +662,322 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
   const riseCategory = plan.assumptions.inflationCategories?.find(
     (c) => c.id === event.inflationCategory,
   );
-
-  return (
-    <SheetContent
-      eyebrow={`${kind === "income" ? "Income" : "Expense"} · ${typeLabel(kind, event.type)}`}
-      title={event.name || "Untitled"}
-      description={timing}
-      width={640}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" className="text-negative" onClick={remove}>
-            <Trash2 /> Delete
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              update(
-                (p) =>
-                  ({
-                    ...p,
-                    [field]: [
-                      ...(p[field] as AnyEvent[]),
-                      {
-                        ...structuredClone(event),
-                        id: newId(kind === "income" ? "inc" : "exp"),
-                        name: `${event.name} (copy)`,
-                      },
-                    ],
-                  }) as Plan,
-                `Duplicate ${event.name}`,
-              );
-              toast({ title: "Duplicated" });
-            }}
-          >
-            <Copy /> Duplicate
-          </Button>
-          {issues.count ? (
-            <span className="text-[12px] text-negative">{issues.count} to fix</span>
-          ) : null}
-          <SheetClose asChild>
-            <Button variant="primary" className="ml-auto">
-              Done
-            </Button>
-          </SheetClose>
-        </>
-      }
-    >
-      <FormSection title="Basics">
-        <FieldGrid>
-          <FormField label="Name" error={issues.get("name")}>
-            {(fid) => (
-              <Input
-                id={fid}
-                value={event.name}
-                maxLength={120}
-                onChange={(e) => patch({ name: e.target.value }, "Rename", "name")}
-              />
-            )}
-          </FormField>
-          <EnumField label="Type" value={event.type} onChange={changeType} options={typeOptions} />
-          <FormField
-            label="Owner"
-            help="Who earns or pays it. Affects tax and what happens if one of you dies."
-            error={issues.get("owner")}
-          >
-            {(fid) => (
-              <OwnerSelect
-                id={fid}
-                value={event.owner}
-                onChange={(owner) => patch({ owner }, "Change owner")}
-              />
-            )}
-          </FormField>
-          {kind === "expense" && ctx.household.dependents.length ? (
-            <FormField
-              label="For dependant"
-              hint="Optional link for childcare and education timing."
-            >
-              {(fid) => (
-                <Select
-                  id={fid}
-                  value={(event as ExpenseEvent).dependentId ?? "none"}
-                  onValueChange={(v) =>
-                    patch(
-                      { dependentId: v === "none" ? undefined : v } as Partial<ExpenseEvent>,
-                      "Link dependant",
-                    )
-                  }
-                  options={[
-                    { value: "none", label: "Nobody in particular" },
-                    ...ctx.household.dependents.map((d) => ({ value: d.id, label: d.name })),
-                  ]}
-                />
-              )}
-            </FormField>
-          ) : null}
-        </FieldGrid>
-        <SwitchField
-          label="Included in the plan"
-          hint="Switch off to see the plan without it, without deleting it."
-          checked={event.enabled}
-          onCheckedChange={(enabled) => patch({ enabled }, enabled ? "Enable" : "Disable")}
-        />
-      </FormSection>
-
-      <FormSection title="Amount">
-        {event.type === "bonus" ? (
-          <BonusBasis
-            event={event as Extract<IncomeEvent, { type: "bonus" }>}
-            salaries={plan.income.filter((x) => x.type === "salary")}
-            annualAmount={rejected ? null : yr}
-            set={set}
-            issues={issues}
+  // Simple view: the essentials up front, the rest folded into "More options" (see more-options.tsx).
+  const shown = [
+    "name",
+    "type",
+    "amount",
+    "frequency",
+    "currency",
+    "range.start",
+    "range.end",
+    "hoursPerWeek",
+    "percentOfSalary",
+  ];
+  const defaults =
+    kind === "income"
+      ? newIncome(event.type as IncomeType, ctx, plan)
+      : newExpense(event.type as ExpenseType, ctx, plan.assumptions.healthcareInflationPremium);
+  const changed = simple
+    ? changedHidden(
+        event as unknown as Record<string, unknown>,
+        defaults as unknown as Record<string, unknown>,
+        shown,
+      )
+    : [];
+  const fName = (
+    <>
+      <FormField label="Name" error={issues.get("name")}>
+        {(fid) => (
+          <Input
+            id={fid}
+            value={event.name}
+            maxLength={120}
+            onChange={(e) => patch({ name: e.target.value }, "Rename", "name")}
           />
-        ) : null}
-        <FieldGrid>
-          {pb ? null : (
-            <FormField
-              label={event.type === "hourly" ? "Hourly rate" : "Amount"}
-              help={HELP.basis}
-              error={
-                issues.under("amount") ??
-                (event.amount.value < 0
-                  ? kind === "income"
-                    ? "Enter a positive amount. For money going out, add an expense instead."
-                    : "Enter a positive amount. For money coming in, add an income instead."
-                  : undefined)
-              }
-              hint={
-                !rejected &&
-                yr !== null &&
-                (event.frequency !== "yearly" || event.type === "hourly")
-                  ? `≈ ${f.money(yr)} a year`
-                  : undefined
-              }
-            >
-              {(fid) => (
-                <AmountInput
-                  id={fid}
-                  currency={event.currency}
-                  value={event.amount}
-                  onChange={(amount) => patch({ amount }, "Edit amount", "amount")}
-                />
-              )}
-            </FormField>
-          )}
-          {event.type === "hourly" ? null : (
-            <FormField label="How often" help={HELP.frequency}>
-              {(fid) => (
-                <FrequencySelect
-                  id={fid}
-                  value={event.frequency}
-                  onChange={(frequency) =>
-                    set(
-                      (e) =>
-                        ({
-                          ...e,
-                          frequency,
-                          range:
-                            frequency === "once"
-                              ? { ...e.range, end: { kind: "never" } }
-                              : e.range.end.kind === "never"
-                                ? { ...e.range, end: { kind: "planEnd", offsetMonths: 0 } }
-                                : e.range,
-                        }) as AnyEvent,
-                      "Change frequency",
-                    )
-                  }
-                />
-              )}
-            </FormField>
-          )}
-          {event.type === "hourly" ? (
-            <FormField label="Hours per week" error={issues.get("hoursPerWeek")}>
-              {(fid) => (
-                <NumberInput
-                  id={fid}
-                  decimals={1}
-                  suffix="h"
-                  value={(event as Extract<IncomeEvent, { type: "hourly" }>).hoursPerWeek}
-                  onValueChange={(v) =>
-                    set((e) => ({ ...e, hoursPerWeek: v ?? 0 }) as AnyEvent, "Edit hours", "hours")
-                  }
-                />
-              )}
-            </FormField>
-          ) : null}
-        </FieldGrid>
-        {pb ? null : (
-          <FieldGrid>
-            <FormField
-              label="Currency"
-              hint={
-                event.currency
-                  ? `Paid in ${event.currency}; converted to ${draftCurrency} at the rate for the month it is valued.`
-                  : undefined
-              }
-            >
-              {(fid) => (
-                <CurrencySelect
-                  id={fid}
-                  value={event.currency}
-                  base={draftCurrency}
-                  onChange={(currency) => patch({ currency }, "Change currency")}
-                />
-              )}
-            </FormField>
-            {!once ? (
-              <FormField
-                label="Rises with"
-                hint={
-                  careRise
-                    ? careRiseHint(event.change, riseCategory)
-                    : (plan.assumptions.inflationCategories?.length ?? 0) === 0
-                      ? "Add healthcare, education or housing inflation in Assumptions to choose one here."
-                      : "Used when it changes with inflation, and for its today’s-money value."
-                }
-              >
-                {(fid) => (
-                  <div className="flex flex-col gap-2">
-                    <InflationCategorySelect
-                      id={fid}
-                      value={event.inflationCategory}
-                      onChange={(inflationCategory) =>
-                        patch({ inflationCategory }, "Change inflation category")
-                      }
-                    />
-                    {careRise && event.change.kind === "inflation" ? (
-                      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
-                        <span>Above that</span>
-                        <PercentInput
-                          aria-label="Rises above inflation"
-                          className="w-[110px]"
-                          value={event.change.plus}
-                          onValueChange={(v) =>
-                            patch(
-                              { change: { kind: "inflation", plus: v ?? 0 } },
-                              "Edit rise above inflation",
-                              "change",
-                            )
-                          }
-                          prefix={event.change.plus >= 0 ? "+" : undefined}
-                        />
-                        <span>a year</span>
-                      </div>
-                    ) : null}
-                  </div>
-                )}
-              </FormField>
-            ) : null}
-          </FieldGrid>
         )}
-        {event.amount.basis === "real" ? (
-          <SwitchField
-            label="Grow from today"
-            hint={HELP.growFromToday}
-            checked={event.growFromToday}
-            onCheckedChange={(growFromToday) => patch({ growFromToday }, "Toggle grow from today")}
+      </FormField>
+    </>
+  );
+  const fType = (
+    <>
+      <EnumField label="Type" value={event.type} onChange={changeType} options={typeOptions} />
+    </>
+  );
+  const fOwner = (
+    <>
+      <FormField
+        label="Owner"
+        help="Who earns or pays it. Affects tax and what happens if one of you dies."
+        error={issues.get("owner")}
+      >
+        {(fid) => (
+          <OwnerSelect
+            id={fid}
+            value={event.owner}
+            onChange={(owner) => patch({ owner }, "Change owner")}
           />
-        ) : null}
-      </FormSection>
-
-      <FormSection title={once ? "When" : "When it runs"}>
-        <DateRefField
-          label={once ? "Happens" : "Starts"}
-          value={event.range.start}
-          allowNever={false}
-          error={issues.under("range.start")}
-          onChange={(s) =>
-            set((e) => ({ ...e, range: { ...e.range, start: s } }) as AnyEvent, "Edit start")
-          }
-        />
-        {!once ? (
-          <>
-            <DateRefField
-              label="Ends"
-              help={HELP.endExclusive}
-              value={event.range.end}
-              error={issues.under("range.end")}
-              onChange={(en) =>
-                set((e) => ({ ...e, range: { ...e.range, end: en } }) as AnyEvent, "Edit end")
+        )}
+      </FormField>
+    </>
+  );
+  const fDependant = (
+    <>
+      {kind === "expense" && ctx.household.dependents.length ? (
+        <FormField label="For dependant" hint="Optional link for childcare and education timing.">
+          {(fid) => (
+            <Select
+              id={fid}
+              value={(event as ExpenseEvent).dependentId ?? "none"}
+              onValueChange={(v) =>
+                patch(
+                  { dependentId: v === "none" ? undefined : v } as Partial<ExpenseEvent>,
+                  "Link dependant",
+                )
               }
+              options={[
+                { value: "none", label: "Nobody in particular" },
+                ...ctx.household.dependents.map((d) => ({ value: d.id, label: d.name })),
+              ]}
             />
-            <SwitchField
-              label="Include the end month"
-              checked={event.range.endInclusive}
-              onCheckedChange={(endInclusive) =>
+          )}
+        </FormField>
+      ) : null}
+    </>
+  );
+  const fEnabled = (
+    <>
+      <SwitchField
+        label="Included in the plan"
+        hint="Switch off to see the plan without it, without deleting it."
+        checked={event.enabled}
+        onCheckedChange={(enabled) => patch({ enabled }, enabled ? "Enable" : "Disable")}
+      />
+    </>
+  );
+  const fBonus = (
+    <>
+      {event.type === "bonus" ? (
+        <BonusBasis
+          event={event as Extract<IncomeEvent, { type: "bonus" }>}
+          salaries={plan.income.filter((x) => x.type === "salary")}
+          annualAmount={rejected ? null : yr}
+          set={set}
+          issues={issues}
+        />
+      ) : null}
+    </>
+  );
+  const fAmount = (
+    <>
+      {pb ? null : (
+        <FormField
+          label={event.type === "hourly" ? "Hourly rate" : "Amount"}
+          help={HELP.basis}
+          error={
+            issues.under("amount") ??
+            (event.amount.value < 0
+              ? kind === "income"
+                ? "Enter a positive amount. For money going out, add an expense instead."
+                : "Enter a positive amount. For money coming in, add an income instead."
+              : undefined)
+          }
+          hint={
+            !rejected && yr !== null && (event.frequency !== "yearly" || event.type === "hourly")
+              ? `≈ ${f.money(yr)} a year`
+              : undefined
+          }
+        >
+          {(fid) => (
+            <AmountInput
+              id={fid}
+              currency={event.currency}
+              value={event.amount}
+              onChange={(amount) => patch({ amount }, "Edit amount", "amount")}
+            />
+          )}
+        </FormField>
+      )}
+    </>
+  );
+  const fFrequency = (
+    <>
+      {event.type === "hourly" ? null : (
+        <FormField label="How often" help={HELP.frequency}>
+          {(fid) => (
+            <FrequencySelect
+              id={fid}
+              value={event.frequency}
+              onChange={(frequency) =>
                 set(
-                  (e) => ({ ...e, range: { ...e.range, endInclusive } }) as AnyEvent,
-                  "Toggle end month",
+                  (e) =>
+                    ({
+                      ...e,
+                      frequency,
+                      range:
+                        frequency === "once"
+                          ? { ...e.range, end: { kind: "never" } }
+                          : e.range.end.kind === "never"
+                            ? { ...e.range, end: { kind: "planEnd", offsetMonths: 0 } }
+                            : e.range,
+                    }) as AnyEvent,
+                  "Change frequency",
                 )
               }
             />
-          </>
-        ) : null}
-        {start !== null && end !== null && end <= start && !once ? (
-          <p className="text-[12px] text-warning">Ends before it starts, so it never runs.</p>
-        ) : null}
-      </FormSection>
-
+          )}
+        </FormField>
+      )}
+    </>
+  );
+  const fHours = (
+    <>
+      {event.type === "hourly" ? (
+        <FormField label="Hours per week" error={issues.get("hoursPerWeek")}>
+          {(fid) => (
+            <NumberInput
+              id={fid}
+              decimals={1}
+              suffix="h"
+              value={(event as Extract<IncomeEvent, { type: "hourly" }>).hoursPerWeek}
+              onValueChange={(v) =>
+                set((e) => ({ ...e, hoursPerWeek: v ?? 0 }) as AnyEvent, "Edit hours", "hours")
+              }
+            />
+          )}
+        </FormField>
+      ) : null}
+    </>
+  );
+  const fCurrency = (
+    <>
+      <FormField
+        label="Currency"
+        hint={
+          event.currency
+            ? `Paid in ${event.currency}; converted to ${draftCurrency} at the rate for the month it is valued.`
+            : undefined
+        }
+      >
+        {(fid) => (
+          <CurrencySelect
+            id={fid}
+            value={event.currency}
+            base={draftCurrency}
+            onChange={(currency) => patch({ currency }, "Change currency")}
+          />
+        )}
+      </FormField>
+    </>
+  );
+  const fRises = (
+    <>
+      {!once ? (
+        <FormField
+          label="Rises with"
+          hint={
+            careRise
+              ? careRiseHint(event.change, riseCategory)
+              : (plan.assumptions.inflationCategories?.length ?? 0) === 0
+                ? "Add healthcare, education or housing inflation in Assumptions to choose one here."
+                : "Used when it changes with inflation, and for its today’s-money value."
+          }
+        >
+          {(fid) => (
+            <div className="flex flex-col gap-2">
+              <InflationCategorySelect
+                id={fid}
+                value={event.inflationCategory}
+                onChange={(inflationCategory) =>
+                  patch({ inflationCategory }, "Change inflation category")
+                }
+              />
+              {careRise && event.change.kind === "inflation" ? (
+                <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
+                  <span>Above that</span>
+                  <PercentInput
+                    aria-label="Rises above inflation"
+                    className="w-[110px]"
+                    value={event.change.plus}
+                    onValueChange={(v) =>
+                      patch(
+                        { change: { kind: "inflation", plus: v ?? 0 } },
+                        "Edit rise above inflation",
+                        "change",
+                      )
+                    }
+                    prefix={event.change.plus >= 0 ? "+" : undefined}
+                  />
+                  <span>a year</span>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </FormField>
+      ) : null}
+    </>
+  );
+  const fGrow = (
+    <>
+      {event.amount.basis === "real" ? (
+        <SwitchField
+          label="Grow from today"
+          hint={HELP.growFromToday}
+          checked={event.growFromToday}
+          onCheckedChange={(growFromToday) => patch({ growFromToday }, "Toggle grow from today")}
+        />
+      ) : null}
+    </>
+  );
+  const fStart = (
+    <>
+      <DateRefField
+        label={once ? "Happens" : "Starts"}
+        value={event.range.start}
+        allowNever={false}
+        error={issues.under("range.start")}
+        onChange={(s) =>
+          set((e) => ({ ...e, range: { ...e.range, start: s } }) as AnyEvent, "Edit start")
+        }
+      />
+    </>
+  );
+  const fEnd = (
+    <>
+      <DateRefField
+        label="Ends"
+        help={HELP.endExclusive}
+        value={event.range.end}
+        error={issues.under("range.end")}
+        onChange={(en) =>
+          set((e) => ({ ...e, range: { ...e.range, end: en } }) as AnyEvent, "Edit end")
+        }
+      />
+    </>
+  );
+  const fEndInclusive = (
+    <>
+      <SwitchField
+        label="Include the end month"
+        checked={event.range.endInclusive}
+        onCheckedChange={(endInclusive) =>
+          set(
+            (e) => ({ ...e, range: { ...e.range, endInclusive } }) as AnyEvent,
+            "Toggle end month",
+          )
+        }
+      />
+    </>
+  );
+  const fWarning = (
+    <>
+      {start !== null && end !== null && end <= start && !once ? (
+        <p className="text-[12px] text-warning">Ends before it starts, so it never runs.</p>
+      ) : null}
+    </>
+  );
+  const fRest = (
+    <>
       {kind === "expense" ? (
         <SpendingSection event={event as ExpenseEvent} patch={patch} issues={issues} />
       ) : null}
@@ -1076,6 +1095,131 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
           onChange={(appearance) => patch({ appearance }, "Change appearance")}
         />
       </FormSection>
+    </>
+  );
+
+  return (
+    <SheetContent
+      eyebrow={`${kind === "income" ? "Income" : simple ? "Spending" : "Expense"} · ${typeLabel(kind, event.type)}`}
+      title={event.name || "Untitled"}
+      description={timing}
+      width={640}
+      footer={
+        <>
+          <Button variant="ghost" size="sm" className="text-negative" onClick={remove}>
+            <Trash2 /> Delete
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              update(
+                (p) =>
+                  ({
+                    ...p,
+                    [field]: [
+                      ...(p[field] as AnyEvent[]),
+                      {
+                        ...structuredClone(event),
+                        id: newId(kind === "income" ? "inc" : "exp"),
+                        name: `${event.name} (copy)`,
+                      },
+                    ],
+                  }) as Plan,
+                `Duplicate ${event.name}`,
+              );
+              toast({ title: "Duplicated" });
+            }}
+          >
+            <Copy /> Duplicate
+          </Button>
+          {issues.count ? (
+            <span className="text-[12px] text-negative">{issues.count} to fix</span>
+          ) : null}
+          <SheetClose asChild>
+            <Button variant="primary" className="ml-auto">
+              Done
+            </Button>
+          </SheetClose>
+        </>
+      }
+    >
+      {simple ? (
+        <>
+          <FormSection title={kind === "income" ? "This income" : "This spending"}>
+            {fName}
+            {fBonus}
+            <FieldGrid>
+              {fAmount}
+              {fFrequency}
+              {fHours}
+            </FieldGrid>
+            {pb ? null : <FieldGrid>{fCurrency}</FieldGrid>}
+            {fStart}
+            {!once ? fEnd : null}
+            {fWarning}
+          </FormSection>
+          <MoreOptions changed={changed.length} forceOpen={hiddenHasError(issues, shown)}>
+            <FormSection title="Type and owner">
+              <FieldGrid>
+                {fType}
+                {fOwner}
+                {fDependant}
+              </FieldGrid>
+              {fEnabled}
+            </FormSection>
+            {(!pb && !once) || event.amount.basis === "real" ? (
+              <FormSection title="How it grows">
+                {pb || once ? null : <FieldGrid>{fRises}</FieldGrid>}
+                {fGrow}
+              </FormSection>
+            ) : null}
+            {!once ? <FormSection title="End month">{fEndInclusive}</FormSection> : null}
+            {fRest}
+          </MoreOptions>
+        </>
+      ) : (
+        <>
+          <FormSection title="Basics">
+            <FieldGrid>
+              {fName}
+              {fType}
+              {fOwner}
+              {fDependant}
+            </FieldGrid>
+            {fEnabled}
+          </FormSection>
+
+          <FormSection title="Amount">
+            {fBonus}
+            <FieldGrid>
+              {fAmount}
+              {fFrequency}
+              {fHours}
+            </FieldGrid>
+            {pb ? null : (
+              <FieldGrid>
+                {fCurrency}
+                {fRises}
+              </FieldGrid>
+            )}
+            {fGrow}
+          </FormSection>
+
+          <FormSection title={once ? "When" : "When it runs"}>
+            {fStart}
+            {!once ? (
+              <>
+                {fEnd}
+                {fEndInclusive}
+              </>
+            ) : null}
+            {fWarning}
+          </FormSection>
+
+          {fRest}
+        </>
+      )}
     </SheetContent>
   );
 }

@@ -48,3 +48,13 @@ export function partialNote(p: PeriodLike, opts: { annualise?: boolean } = {}): 
 /** Whether a projection has any partial year (to decide whether to offer the annualised view). */
 export const hasPartialPeriods = (periods: readonly { months: number }[]): boolean =>
   periods.some(isPartialPeriod);
+
+/**
+ * The year a single-year view opens on: the first full year, so a plan that starts in November does
+ * not open on two months of figures. The plan's first year when it is full, or when no year is.
+ */
+export const firstFullPeriod = (periods: readonly { months: number }[]): number =>
+  Math.max(
+    0,
+    periods.findIndex((p) => !isPartialPeriod(p)),
+  );

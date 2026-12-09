@@ -155,7 +155,13 @@ export function SeriesChart(props: SeriesChartProps) {
               boundaryGap: hasBar,
               ...ax,
               splitLine: { show: false },
-              axisLabel: { ...ax.axisLabel, hideOverlap: true },
+              // Without bars the first and last labels sit on the plot's edges: keep them inside the
+              // chart so the final year is not cut off ("20" for 2080).
+              axisLabel: {
+                ...ax.axisLabel,
+                hideOverlap: true,
+                ...(hasBar ? {} : { alignMinLabel: "left", alignMaxLabel: "right" }),
+              },
             },
         yAxis: {
           type: "value",

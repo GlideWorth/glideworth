@@ -7,7 +7,7 @@ import {
   type ProjectionResult,
   type ValueBasis,
 } from "@glideworth/core";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { mix, outcomeColor, slotColor } from "../../components/charts/palette";
 import { SeriesChart } from "../../components/charts/series-chart";
 import { EmptyState } from "../../components/charts/states";
@@ -51,6 +51,39 @@ function band(series: MonteCarloResult["percentiles"][number] | undefined, p: nu
   return sorted[0]?.values ?? [];
 }
 
+/** Room above the typical outcome when the fan is cut off at the top. */
+export const FAN_HEADROOM = 1.15;
+
+/** The smallest round number at or above `v` (v > 0): 1, 1.2, 1.5, 2 … 8 times a power of ten. */
+export function niceCeil(v: number): number {
+  const mag = 10 ** Math.floor(Math.log10(v));
+  const step =
+    [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * mag >= v * (1 - 1e-9)) ?? 10;
+  return step * mag;
+}
+
+/**
+ * The fan chart's default top: the highest of the 75th percentile, the median, the fixed-assumptions
+ * line and any highlighted trial, with 15% room, rounded up to a round number. Above it only the top
+ * light band (75th to 95th percentile) runs off the chart. Undefined when the 95th percentile already
+ * fits, so the chart keeps its own scale.
+ */
+export function fanYMax(lines: {
+  p75: number[];
+  p95: number[];
+  others: (number | null | undefined)[][];
+}): number | undefined {
+  const top = (xs: (number | null | undefined)[]) =>
+    xs.reduce<number>(
+      (m, v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(m, v) : m),
+      0,
+    );
+  const typical = Math.max(top(lines.p75), ...lines.others.map(top));
+  if (!(typical > 0)) return undefined;
+  const cap = niceCeil(typical * FAN_HEADROOM);
+  return top(lines.p95) > cap ? cap : undefined;
+}
+
 export function FanChart({
   mc,
   det,
@@ -67,6 +100,7 @@ export function FanChart({
   highlight?: { name: string; values: number[] } | null;
 }) {
   const f = useFormat();
+  const [fullRange, setFullRange] = useState(false);
   const real = mc.percentiles.find((p) => p.metric === metric);
   const nominal = mc.percentilesNominal?.find((p) => p.metric === metric);
   const ratio = metric === "withdrawalRate";
@@ -98,91 +132,106 @@ export function FanChart({
     : [];
   if (!series) return <EmptyState title="No percentile data for this metric" />;
   const fmt = (v: number) => (ratio ? f.percent(v) : f.money(v));
+  const cap = fanYMax({ p75, p95, others: [p50, detVals, highlight?.values ?? []] });
   return (
-    <SeriesChart
-      labels={years.map(String)}
-      format={ratio ? "percent" : "money"}
-      locale={f.locale}
-      currency={f.currency}
-      height={height}
-      ariaLabel={`Fan chart of ${FAN_LABEL[metric]} percentiles across trials`}
-      tooltipExtra={(i) =>
-        [
-          tooltipRow(null, "95th percentile", fmt(p95[i] ?? 0)),
-          tooltipRow(null, "75th", fmt(p75[i] ?? 0)),
-          tooltipRow(null, "Median", fmt(p50[i] ?? 0), true),
-          tooltipRow(null, "25th", fmt(p25[i] ?? 0)),
-          tooltipRow(null, "5th percentile", fmt(p5[i] ?? 0)),
-          detVals[i] !== null && detVals[i] !== undefined
-            ? tooltipRow(null, "Plan assumptions", fmt(detVals[i]!))
-            : "",
-          highlight ? tooltipRow(null, highlight.name, fmt(highlight.values[i] ?? 0), true) : "",
-        ].join("")
-      }
-      series={[
-        {
-          name: "base",
-          color: "transparent",
-          type: "area",
-          stack: "fan",
-          values: p5,
-          silent: true,
-          transparent: true,
-        },
-        {
-          name: "5–25th",
-          color: (t) => mix(slotColor(t.theme, 0), t.surface, 0.78),
-          type: "area",
-          stack: "fan",
-          values: p25.map((v, i) => v - (p5[i] ?? 0)),
-          silent: true,
-          width: 0,
-        },
-        {
-          name: "25–75th",
-          color: (t) => mix(slotColor(t.theme, 0), t.surface, 0.5),
-          type: "area",
-          stack: "fan",
-          values: p75.map((v, i) => v - (p25[i] ?? 0)),
-          silent: true,
-          width: 0,
-        },
-        {
-          name: "75–95th",
-          color: (t) => mix(slotColor(t.theme, 0), t.surface, 0.78),
-          type: "area",
-          stack: "fan",
-          values: p95.map((v, i) => v - (p75[i] ?? 0)),
-          silent: true,
-          width: 0,
-        },
-        { name: "Median", color: (t) => slotColor(t.theme, 0), values: p50, width: 2.25, z: 5 },
-        ...(det
-          ? [
-              {
-                name: "Plan assumptions",
-                color: (t: { ink: string }) => t.ink,
-                values: detVals,
-                dashed: true,
-                width: 1.5,
-                z: 6,
-              },
-            ]
-          : []),
-        ...(highlight
-          ? [
-              {
-                name: highlight.name,
-                color: (t: { ochre: string }) => t.ochre,
-                values: highlight.values,
-                width: 2,
-                z: 7,
-              },
-            ]
-          : []),
-      ]}
-      legend={false}
-    />
+    <div>
+      <SeriesChart
+        yMax={fullRange ? undefined : cap}
+        labels={years.map(String)}
+        format={ratio ? "percent" : "money"}
+        locale={f.locale}
+        currency={f.currency}
+        height={height}
+        ariaLabel={`Fan chart of ${FAN_LABEL[metric]} percentiles across trials`}
+        tooltipExtra={(i) =>
+          [
+            tooltipRow(null, "95th percentile", fmt(p95[i] ?? 0)),
+            tooltipRow(null, "75th", fmt(p75[i] ?? 0)),
+            tooltipRow(null, "Median", fmt(p50[i] ?? 0), true),
+            tooltipRow(null, "25th", fmt(p25[i] ?? 0)),
+            tooltipRow(null, "5th percentile", fmt(p5[i] ?? 0)),
+            detVals[i] !== null && detVals[i] !== undefined
+              ? tooltipRow(null, "Plan assumptions", fmt(detVals[i]!))
+              : "",
+            highlight ? tooltipRow(null, highlight.name, fmt(highlight.values[i] ?? 0), true) : "",
+          ].join("")
+        }
+        series={[
+          {
+            name: "base",
+            color: "transparent",
+            type: "area",
+            stack: "fan",
+            values: p5,
+            silent: true,
+            transparent: true,
+          },
+          {
+            name: "5–25th",
+            color: (t) => mix(slotColor(t.theme, 0), t.surface, 0.78),
+            type: "area",
+            stack: "fan",
+            values: p25.map((v, i) => v - (p5[i] ?? 0)),
+            silent: true,
+            width: 0,
+          },
+          {
+            name: "25–75th",
+            color: (t) => mix(slotColor(t.theme, 0), t.surface, 0.5),
+            type: "area",
+            stack: "fan",
+            values: p75.map((v, i) => v - (p25[i] ?? 0)),
+            silent: true,
+            width: 0,
+          },
+          {
+            name: "75–95th",
+            color: (t) => mix(slotColor(t.theme, 0), t.surface, 0.78),
+            type: "area",
+            stack: "fan",
+            values: p95.map((v, i) => v - (p75[i] ?? 0)),
+            silent: true,
+            width: 0,
+          },
+          { name: "Median", color: (t) => slotColor(t.theme, 0), values: p50, width: 2.25, z: 5 },
+          ...(det
+            ? [
+                {
+                  name: "Plan assumptions",
+                  color: (t: { ink: string }) => t.ink,
+                  values: detVals,
+                  dashed: true,
+                  width: 1.5,
+                  z: 6,
+                },
+              ]
+            : []),
+          ...(highlight
+            ? [
+                {
+                  name: highlight.name,
+                  color: (t: { ochre: string }) => t.ochre,
+                  values: highlight.values,
+                  width: 2,
+                  z: 7,
+                },
+              ]
+            : []),
+        ]}
+        legend={false}
+      />
+      {cap !== undefined ? (
+        <label className="mt-1 flex w-fit cursor-pointer items-center gap-1.5 text-[12px] text-ink-2 pointer-coarse:min-h-11">
+          <input
+            type="checkbox"
+            className="accent-[var(--accent)]"
+            checked={fullRange}
+            onChange={(e) => setFullRange(e.target.checked)}
+          />
+          Show full range (the top band runs off the chart)
+        </label>
+      ) : null}
+    </div>
   );
 }
 

@@ -1,8 +1,10 @@
 /**
  * Layout rules for the plan timeline, kept pure so they can be tested: one colour per row, bar
  * thickness from the yearly amount, one-offs as labelled dots, labels that never overlap, and
- * identical back-to-back items drawn as one bar.
+ * identical back-to-back items drawn as one bar. Label measuring and stacking are shared with the
+ * Results chart: components/charts/label-layout.ts.
  */
+import type { Extent } from "../../../components/charts/label-layout";
 
 export type RowKind = "income" | "expense" | "flow";
 
@@ -34,50 +36,6 @@ export function barThickness(yearly: number | null, rowMax: number): number {
 /** A year or less (or a single payment): drawn as a labelled dot in the One-offs row. */
 export function isOneOff(start: number, end: number, once: boolean): boolean {
   return once || end - start <= 12;
-}
-
-/** Rough width of an 11px label, for collision checks (no DOM measuring). */
-export function labelWidth(text: string, px = 11): number {
-  return Math.ceil(text.length * px * 0.56) + 8;
-}
-
-export interface Extent {
-  left: number;
-  right: number;
-}
-
-/**
- * Put each label on the first line where it does not touch an earlier one (labels sorted by left
- * edge). Returns the line of each label, in input order, and the number of lines used.
- */
-export function stackLabels(items: Extent[], gap = 6): { line: number[]; lines: number } {
-  const order = items.map((e, i) => ({ e, i })).sort((a, b) => a.e.left - b.e.left);
-  const ends: number[] = [];
-  const line = new Array<number>(items.length).fill(0);
-  for (const { e, i } of order) {
-    let l = ends.findIndex((end) => e.left >= end + gap);
-    if (l < 0) {
-      l = ends.length;
-      ends.push(e.right);
-    } else ends[l] = e.right;
-    line[i] = l;
-  }
-  return { line, lines: Math.max(1, ends.length) };
-}
-
-/**
- * Where a marker's label goes: to the right of the marker, or to its left when it would run past the
- * plot's right edge. Never left of 0, so it cannot cover the row label in the gutter.
- */
-export function labelExtent(
-  x: number,
-  w: number,
-  plotWidth: number,
-  pad = 8,
-): Extent & { flip: boolean } {
-  if (x + pad + w > plotWidth && x - pad - w >= 0)
-    return { left: x - pad - w, right: x, flip: true };
-  return { left: x, right: x + pad + w, flip: false };
 }
 
 /** Which side of a bar its label fits on (right first), or null when neither has room. */

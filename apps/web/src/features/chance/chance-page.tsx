@@ -87,7 +87,7 @@ export const HISTORICAL_RETURNS_HINT: Record<
     "Replays each year exactly as it happened. US shares did better than most other markets over the last century, so outside the US this can look optimistic.",
 };
 
-function DatasetChooser({
+export function DatasetChooser({
   value,
   set,
 }: {
@@ -124,38 +124,42 @@ function DatasetChooser({
           />
         )}
       </Field>
-      <div className="text-[11.5px] leading-relaxed text-ink-2">
-        {HISTORICAL_RETURNS_HINT[value.historicalReturns ?? "as-recorded"]}
-      </div>
-      {ds ? (
-        <div className="flex flex-col gap-1.5 rounded-md bg-surface-2 p-2.5 text-[11.5px] leading-relaxed text-ink-2">
-          <div className="font-medium text-ink">{ds.label}</div>
-          <div>{DATASET_NOTE[ds.id]}</div>
-          <div>
-            <span className="text-ink-3">Source: </span>
-            {ds.source}
-          </div>
-          <div>
-            <span className="text-ink-3">Licence: </span>
-            {ds.licence}
-          </div>
-          <div>{ds.limits}</div>
-          <div className="text-ink-3">{ds.attribution}</div>
-          {ds.id === "uk-1983" ? (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              <Badge tone="ochre">Starts in {ds.firstYear}</Badge>
-              <Badge tone="ochre">US shares</Badge>
-            </div>
-          ) : null}
-          {currencyMismatch ? (
-            <div className="text-warning">
-              Returns are in {ds.currency}; your household currency is {f.currency}. Real returns
-              are used, so results are still meaningful, but they reflect{" "}
-              {ds.region === "GB" ? "UK" : "US"} history.
-            </div>
-          ) : null}
+      {ds?.id === "uk-1983" ? (
+        <div className="flex flex-wrap gap-1.5">
+          <Badge tone="ochre">Starts in {ds.firstYear}</Badge>
+          <Badge tone="ochre">US shares</Badge>
         </div>
       ) : null}
+      {ds && currencyMismatch ? (
+        <div className="text-[11.5px] leading-relaxed text-warning">
+          Returns are in {ds.currency}; your household currency is {f.currency}. Real returns are
+          used, so results are still meaningful, but they reflect {ds.region === "GB" ? "UK" : "US"}{" "}
+          history.
+        </div>
+      ) : null}
+      {/* What the data is and where it comes from: closed by default so the answer stays in view. */}
+      <details className="rounded-md border border-border bg-surface-2/50 px-3 py-2 text-[12.5px]">
+        <summary className="cursor-pointer font-medium text-ink">About this data</summary>
+        <div className="mt-2 flex flex-col gap-1.5 text-[11.5px] leading-relaxed text-ink-2">
+          <div>{HISTORICAL_RETURNS_HINT[value.historicalReturns ?? "as-recorded"]}</div>
+          {ds ? (
+            <>
+              <div className="font-medium text-ink">{ds.label}</div>
+              <div>{DATASET_NOTE[ds.id]}</div>
+              <div>
+                <span className="text-ink-3">Source: </span>
+                {ds.source}
+              </div>
+              <div>
+                <span className="text-ink-3">Licence: </span>
+                {ds.licence}
+              </div>
+              <div>{ds.limits}</div>
+              <div className="text-ink-3">{ds.attribution}</div>
+            </>
+          ) : null}
+        </div>
+      </details>
     </div>
   );
 }

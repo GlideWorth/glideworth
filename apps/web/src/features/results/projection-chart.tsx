@@ -29,6 +29,7 @@ import {
   type TimelineEvent,
   timelineEvents,
 } from "./model";
+import { LANE_FONT, laneLayout } from "./lane-layout";
 
 const FLAG = "path://M2,0 L2,24 L4,24 L4,13 L18,13 L14,7.5 L18,2 L4,2 L4,0 Z";
 
@@ -84,9 +85,19 @@ export function ProjectionChart({
   // so the plot starts below the legend instead of under it.
   const box = useRef<HTMLDivElement>(null);
   const [boxWidth, setBoxWidth] = useState(0);
+  // The main plot's left edge and width in px, measured after a render (null until then).
+  const [plot, setPlot] = useState<{ left: number; width: number } | null>(null);
+  // The visible period range, for laying out the timeline row's labels. Follows zooming a moment
+  // after it settles, so a drag is not interrupted by a rebuild.
+  const [view, setView] = useState<ZoomRange | null>(range ?? null);
+  const viewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(viewTimer.current), []);
+  useEffect(() => {
+    if (range) setView(range);
+  }, [range]);
   useEffect(() => {
     const el = box.current;
-    if (!el || !(compact && legend)) return;
+    if (!el) return;
     const measure = () => setBoxWidth(Math.round(el.clientWidth));
     measure();
     const ro = new ResizeObserver(measure);
@@ -96,7 +107,7 @@ export function ProjectionChart({
       ro.disconnect();
       window.removeEventListener("beforeprint", measure);
     };
-  }, [compact, legend]);
+  }, []);
 
   const build = useCallback(
     (t: ChartTokens) => {
@@ -189,28 +200,24 @@ export function ProjectionChart({
       });
 
       const sel = selected ?? null;
-      // Labelled markers (milestones, first shortfall) get their own lane when another label is
-      // too close to fit beside it ("Financial independence" two years before "Retirement").
+      // Labelled markers (milestones, first shortfall) sit beside their marker on the side with room,
+      // and move up a line when they would touch another label or marker: lane-layout.ts.
       const labelled = (e: TimelineEvent) => e.type === "milestone" || e.type === "shortfall";
-      const gap = Math.max(3, Math.round(P.length * 0.12));
-      const laneEnds: number[] = [];
-      const labelLane = new Map<TimelineEvent, number>();
-      for (const e of [...events].filter(labelled).sort((a, b) => a.periodIndex - b.periodIndex)) {
-        let lane = laneEnds.findIndex((end) => e.periodIndex - end >= gap);
-        if (lane < 0) lane = laneEnds.length;
-        laneEnds[lane] = e.periodIndex;
-        labelLane.set(e, lane);
-      }
-      const markers = events.map((e) => {
-        const sameBefore = events.filter(
-          (o) =>
-            o.periodIndex === e.periodIndex &&
-            !labelled(o) &&
-            events.indexOf(o) < events.indexOf(e),
-        ).length;
-        return { e, y: labelLane.get(e) ?? sameBefore };
+      // The timeline row spans the main plot exactly, so markers sit over their bars. Before the first
+      // render the plot is estimated: the chart less its margins and room for the y-axis labels.
+      const chartWidth = boxWidth || 1000;
+      const lanePlot = plot ?? { left: 8 + 48, width: chartWidth - 8 - 14 - 48 };
+      const laneWidth = Math.max(120, lanePlot.width);
+      const lane = laneLayout(
+        events.map((e) => ({ periodIndex: e.periodIndex, label: e.label, labelled: labelled(e) })),
+        view ?? { start: 0, end: Math.max(0, P.length - 1) },
+        laneWidth,
+      );
+      const markers = events.map((e, k) => {
+        const at = lane.placements[k]!;
+        return { e, y: at.line, side: at.side, text: at.text };
       });
-      const maxStack = Math.max(1, ...markers.map((m) => m.y + 1));
+      const maxStack = Math.max(1, lane.lines);
       // 14 px per lane so stacked labels never sit on top of each other.
       const laneHeight = Math.max(26, 14 * maxStack + 6);
       const laneExtra = compact ? 0 : laneHeight - 26;
@@ -253,7 +260,14 @@ export function ProjectionChart({
             bottom: compact ? 8 : 44,
             containLabel: true,
           },
-          { left: 8, right: 14, top: laneTop, height: laneHeight, containLabel: true },
+          {
+            left: lanePlot.left,
+            width: laneWidth,
+            top: laneTop,
+            height: laneHeight,
+            containLabel: false,
+            outerBoundsMode: "none",
+          },
         ],
         tooltip: {
           ...baseOption(t).tooltip,
@@ -416,7 +430,7 @@ export function ProjectionChart({
                   xAxisIndex: 1,
                   yAxisIndex: 1,
                   z: 10,
-                  data: markers.map(({ e, y }) => ({
+                  data: markers.map(({ e, y, side, text }) => ({
                     value: [String(e.periodIndex), y],
                     name: e.label,
                     symbol: laneSymbol(e),
@@ -425,13 +439,12 @@ export function ProjectionChart({
                     symbolOffset: e.type === "milestone" ? [3, -2] : [0, 0],
                     itemStyle: { color: laneColor(e), borderColor: t.surface, borderWidth: 1 },
                     label: {
-                      show: e.type === "milestone" || e.type === "shortfall",
-                      // Near the right edge the label goes to the left of its flag, so it is not cut off.
-                      position: e.periodIndex > P.length * 0.85 ? "left" : "right",
+                      show: labelled(e),
+                      position: side,
                       distance: 4,
                       color: t.ink2,
-                      fontSize: 10.5,
-                      formatter: e.label,
+                      fontSize: LANE_FONT,
+                      formatter: text.replace(/[{}|]/g, ""),
                     },
                     eventType: e.type,
                   })),
@@ -467,6 +480,8 @@ export function ProjectionChart({
       onSelectYear,
       annualise,
       boxWidth,
+      view,
+      plot,
     ],
   );
 
@@ -483,6 +498,17 @@ export function ProjectionChart({
 
   const onReady = useCallback((c: ChartInstance) => {
     chartRef.current = c;
+    // The timeline row is drawn over the plot's exact horizontal extent, which depends on the width
+    // of the y-axis labels: read it after each render and rebuild when it moves.
+    c.on("finished", () => {
+      const rect = plotRect(c);
+      if (!rect) return;
+      setPlot((cur) =>
+        cur && Math.abs(cur.left - rect.left) < 1 && Math.abs(cur.width - rect.width) < 1
+          ? cur
+          : rect,
+      );
+    });
     c.getZr().on("click", (e: { offsetX: number; offsetY: number }) => {
       const pt = [e.offsetX, e.offsetY];
       for (const gridIndex of [0, 1]) {
@@ -505,6 +531,9 @@ export function ProjectionChart({
       if (dz?.startValue === undefined || dz.endValue === undefined) return;
       zoom.current = { start: dz.startValue, end: dz.endValue };
       onRangeRef.current?.(zoom.current);
+      clearTimeout(viewTimer.current);
+      const settled = zoom.current;
+      viewTimer.current = setTimeout(() => setView(settled), 150);
     },
   }).current;
 
@@ -548,4 +577,20 @@ export function legendTop(names: string[], width: number): number {
     x += w;
   }
   return 8 + rows * ROW;
+}
+
+/** The main grid's plot area, from the rendered chart (ECharts has no public getter for it). */
+function plotRect(c: ChartInstance): { left: number; width: number } | null {
+  const model = (
+    c as unknown as {
+      getModel?: () => {
+        getComponent: (
+          type: string,
+          i: number,
+        ) => { coordinateSystem?: { getRect: () => { x: number; width: number } } } | undefined;
+      };
+    }
+  ).getModel?.();
+  const rect = model?.getComponent("grid", 0)?.coordinateSystem?.getRect();
+  return rect && rect.width > 0 ? { left: rect.x, width: rect.width } : null;
 }

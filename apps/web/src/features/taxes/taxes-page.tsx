@@ -15,7 +15,7 @@ import { ShareBar } from "../../components/charts/mini";
 import { slotColor, taxKindColor } from "../../components/charts/palette";
 import { SeriesChart } from "../../components/charts/series-chart";
 import { ChartLoading, EmptyState, ErrorState } from "../../components/charts/states";
-import type { ChartTokens } from "../../components/charts/tokens";
+import { type ChartTokens, escapeHtml } from "../../components/charts/tokens";
 import { Page } from "../../components/layout/app-shell";
 import { Badge } from "../../components/ui/badge";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
@@ -24,7 +24,7 @@ import { Select } from "../../components/ui/select";
 import { Stat } from "../../components/ui/stat";
 import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
 import { countryLabel } from "../../lib/countries";
-import { periodShortLabel } from "../../lib/period";
+import { firstFullPeriod, periodShortLabel } from "../../lib/period";
 import { useResolvedTheme } from "../../lib/theme";
 import {
   CrossBorderCaveats,
@@ -45,6 +45,7 @@ import {
   taxSources,
 } from "./tax-analytics";
 import {
+  assetSaleNote,
   byKindSeries,
   compositionSeries,
   kindLabel,
@@ -507,12 +508,7 @@ function TaxesBody({
   const f = useFormat();
   const theme = useResolvedTheme();
   const [split, setSplit] = useState<"kind" | "jurisdiction">("kind");
-  const [year, setYear] = useState(() =>
-    Math.max(
-      0,
-      result.periods.findIndex((p) => p.months === 12),
-    ),
-  );
+  const [year, setYear] = useState(() => firstFullPeriod(result.periods));
   const regime = taxRegime(plan, doc.household.location.country, result);
   const stackRes = useMemo(() => resolveTaxStack(doc, plan), [doc, plan]);
   const stack = stackRes.ok ? stackRes.stack : undefined;
@@ -529,6 +525,19 @@ function TaxesBody({
   const sources = useMemo(() => (stack ? taxSources(stack) : []), [stack]);
   const labels = useMemo(() => result.periods.map((x) => periodShortLabel(x)), [result]);
   const byKind = useMemo(() => byKindSeries(result, basis, split), [result, basis, split]);
+  const saleNotes = useMemo(() => {
+    const assets = input?.finances.realAssets ?? doc.finances.realAssets;
+    return result.periods.map((x) => assetSaleNote(x, assets));
+  }, [result, input, doc]);
+  const saleTooltip = useCallback(
+    (i: number) => {
+      const note = saleNotes[i];
+      return note
+        ? `<div style="max-width:260px;white-space:normal;font-size:11px;opacity:.85;margin-top:4px">${escapeHtml(note)}</div>`
+        : "";
+    },
+    [saleNotes],
+  );
   const comp = useMemo(() => compositionSeries(result, basis), [result, basis]);
   const lifetime = useMemo(() => lifetimeByLabel(result, basis), [result, basis]);
   const lifeTotal = lifetime.reduce((s, x) => s + x.total, 0);
@@ -617,6 +626,7 @@ function TaxesBody({
             zoom
             ariaLabel="Taxes paid each year, stacked by type"
             onClickIndex={onPick}
+            tooltipExtra={saleTooltip}
             markers={[{ index: year, label: "", tone: "accent" }]}
             series={byKind.map((s, i) => ({
               name: split === "kind" ? kindLabel(s.key, regime) : s.key,

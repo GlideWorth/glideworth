@@ -151,3 +151,40 @@ export function compositionSeries(result: ProjectionResult, basis: ValueBasis) {
     withdrawals,
   };
 }
+
+interface SalePeriod {
+  taxes: { lines: readonly { kind: string; amount: number }[] };
+  realAssets: readonly { assetId: string; saleProceeds?: number | undefined }[];
+}
+
+/**
+ * One sentence for a year whose capital gains tax comes from selling a property or other real asset,
+ * or null. An asset with no sale of its own in the plan was sold by the engine because the savings
+ * could no longer cover spending (the asset's "sell if needed" setting); otherwise the sale was planned.
+ */
+export function assetSaleNote(
+  p: SalePeriod,
+  assets: readonly { id: string; name: string; sale?: unknown; recurrence?: unknown }[],
+): string | null {
+  const gainsTax = p.taxes.lines
+    .filter((l) => l.kind === "capital-gains")
+    .reduce((s, l) => s + l.amount, 0);
+  if (gainsTax < 0.5) return null;
+  const sold = p.realAssets
+    .filter((r) => (r.saleProceeds ?? 0) > 0.5)
+    .map((r) => assets.find((a) => a.id === r.assetId))
+    .filter((a): a is NonNullable<typeof a> => a !== undefined);
+  if (!sold.length) return null;
+  const names =
+    sold.length === 1
+      ? sold[0]!.name
+      : `${sold
+          .slice(0, -1)
+          .map((a) => a.name)
+          .join(", ")} and ${sold.at(-1)!.name}`;
+  const verb = sold.length === 1 ? "is" : "are";
+  const forced = sold.every((a) => a.sale === undefined && a.recurrence === undefined);
+  return forced
+    ? `${names} ${verb} sold this year to pay for spending once the savings run out, and the gain on the sale is taxed as a capital gain.`
+    : `${names} ${verb} sold this year as planned, and the gain on the sale is taxed as a capital gain.`;
+}

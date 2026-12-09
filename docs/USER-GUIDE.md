@@ -99,6 +99,14 @@ Close the card when you have checked it; it stays closed on every device you sig
 your sign-in, not in the browser). Bring it back from Settings → Planning defaults or from the plan editor's
 Assumptions section.
 
+**Item forms in Simple view.** In the plan editor, the form for an income, a spending item (including a one-off)
+or a saving shows only what every item needs: its name, the amount and how often, the currency, and when it
+starts and ends (a one-off shows when it happens; a saving shows the account it goes into and how much). Every
+other setting, such as the owner, how it grows, tax, repeats, the employer contribution, limits and notes, is
+under **More options** in the same form. When any of those settings differs from what a new item of that type
+starts with, **More options** says how many ("2 settings changed"), and it opens by itself when a field inside it
+needs fixing. Folding a setting away never changes it. Detailed view shows every field without the fold.
+
 **The plan editor's chart and timeline.** At the top of the plan editor ("Your plan" in Simple view) a chart
 shows what you have over time, and the timeline of your milestones, income, spending and saving sits right under
 it on the same time axis: a bar that ends in 2035 lines up with 2035 on the chart. The chart stays pinned at the
@@ -282,6 +290,9 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
   and charts and tables mark it "2026*". The **Actual months / Annualised** switch shows a partial year's
   money moved scaled to a full year so it compares with the others. Balances, rates, totals over several
   years and CSV exports always use the actual months.
+- **Cash flow and Taxes open on the first full year.** A plan that starts in November opens on the next
+  year, not on two months of figures. The partial first year is still there: pick it on the year slider or
+  with **Back to first year**, and it keeps its note saying it covers only those months.
 - A plan runs to the last life-expectancy milestone (or the end you set), never more than 100 years.
 - There is no monthly or daily mode: sequence effects inside a year (a crash in March and a recovery by
   December) are not seen.
@@ -334,6 +345,25 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
 - Only the market varies (and, if you switch it on, exchange rates: Chance of success → Settings →
   Exchange-rate risk, a yearly volatility per foreign currency, about 8–10% is typical). Your income,
   spending, tax rules and dates are the plan's, in every trial.
+- The **Historical data set** and **Returns** pickers stay in view. What the chosen history is, where it comes
+  from (source and licence) and how the returns are used are under **About this data**, closed until you open
+  it.
+- The **Percentile fan** opens scaled to the typical outcome: its top is the highest of the 75th percentile,
+  the median, the plan with fixed assumptions (and a trial you are inspecting), plus 15%, rounded up to a round
+  number. The lightest band, the luckiest trials between the 75th and 95th percentile, can then run off the
+  top. Tick **Show full range** to scale the chart to the 95th percentile instead. The tooltip always shows
+  every percentile.
+
+### Reading the charts
+
+- **Milestone flags** above the Results chart are labelled beside their flag. A label that would touch another
+  moves up a line, a label near either edge goes on the side with room, and when you zoom the labels are laid
+  out again for the years in view. The plan editor's timeline uses the same rules.
+- The dashboard's **Projected net worth** chart has the same legend as Results, so every colour is named.
+- **A year of capital gains from a property sale.** When a year's capital gains tax comes from selling a home
+  or other property, the Taxes chart's tooltip for that year says so: either the sale was planned, or the
+  property was sold to pay for spending once the savings ran out (its **Sell if needed** setting). In the US
+  sample household this is the home, in the plan's last year.
 
 ### "This adds up"
 

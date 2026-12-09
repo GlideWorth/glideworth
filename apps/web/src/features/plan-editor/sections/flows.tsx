@@ -58,6 +58,8 @@ import { newFlow, newId } from "../state/defaults";
 import { useEditorStore } from "../state/doc-store";
 import { FREQUENCY_SHORT, HELP } from "../state/labels";
 import { useIssues } from "../state/validation";
+import { changedHidden, hiddenHasError, MoreOptions } from "../components/more-options";
+import { useViewMode } from "../../../lib/view-mode";
 
 export function useAddFlow() {
   const update = useUpdatePlan();
@@ -401,6 +403,8 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
   const update = useUpdatePlan();
   const finances = useEditorStore((s) => s.draft?.finances);
   const country = useEditorStore((s) => s.draft?.household.location.country);
+  const household = useEditorStore((s) => s.draft?.household);
+  const simple = useViewMode().mode === "simple";
   const { accounts } = useScope();
   const fl = plan?.flows.find((x) => x.id === id);
   const issues = useIssues(FlowSchema, fl);
@@ -421,6 +425,776 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
       .filter((r) => r.loan)
       .map((r) => ({ value: r.id, label: `${r.name} (loan)` })),
   ];
+  // Simple view: the essentials up front, the rest folded into "More options" (see more-options.tsx).
+  const shown = [
+    "name",
+    "kind",
+    "accountId",
+    "method",
+    "targetId",
+    "fromAccountId",
+    "to",
+    "amount",
+    "range.start",
+    "range.end",
+  ];
+  const changed =
+    simple && household
+      ? changedHidden(
+          fl as unknown as Record<string, unknown>,
+          newFlow(fl.kind, { household, finances }, plan) as unknown as Record<string, unknown>,
+          shown,
+        )
+      : [];
+  const fName = (
+    <>
+      <FormField label="Name" error={issues.get("name")}>
+        {(fid) => (
+          <Input
+            id={fid}
+            value={fl.name}
+            onChange={(e) => patch({ name: e.target.value }, "Rename flow", "name")}
+          />
+        )}
+      </FormField>
+    </>
+  );
+  const fOwner = (
+    <>
+      <FormField label="Owner">
+        {(fid) => (
+          <OwnerSelect
+            id={fid}
+            value={fl.owner}
+            onChange={(owner) => patch({ owner }, "Change owner")}
+          />
+        )}
+      </FormField>
+    </>
+  );
+  const fMandatory = (
+    <>
+      <SwitchField
+        label="Always fund"
+        hint={HELP.mandatoryFlow}
+        checked={fl.mandatory}
+        onCheckedChange={(mandatory) => patch({ mandatory }, "Toggle always fund")}
+      />
+    </>
+  );
+  const fEnabled = (
+    <>
+      <SwitchField
+        label="Enabled"
+        checked={fl.enabled}
+        onCheckedChange={(enabled) => patch({ enabled }, "Toggle flow")}
+      />
+    </>
+  );
+  const fAccount =
+    fl.kind === "contribution" ? (
+      <>
+        <EnumField
+          label="Account"
+          value={fl.accountId}
+          error={issues.get("accountId")}
+          onChange={(accountId) => patch({ accountId } as Partial<Flow>, "Change account")}
+          options={accountOpts}
+        />
+      </>
+    ) : null;
+  const fGoal =
+    fl.kind === "contribution" ? (
+      <>
+        <FormField label="Goal">
+          {() => (
+            <Segmented<"indefinite" | "target">
+              aria-label="Goal"
+              size="sm"
+              value={fl.strategy.kind}
+              onChange={(k) =>
+                patch(
+                  {
+                    strategy:
+                      k === "target"
+                        ? { kind: "target", target: { value: 10_000, basis: "real" } }
+                        : { kind: "indefinite" },
+                  } as Partial<Flow>,
+                  "Change goal",
+                )
+              }
+              options={[
+                { value: "indefinite", label: "Keep contributing" },
+                { value: "target", label: "Build up to a balance" },
+              ]}
+            />
+          )}
+        </FormField>
+      </>
+    ) : null;
+  const fTarget =
+    fl.kind === "contribution" ? (
+      <>
+        {fl.strategy.kind === "target" ? (
+          <FormField label="Target balance" hint="Stops once reached; tops back up if it falls.">
+            {(fid) => (
+              <AmountInput
+                id={fid}
+                value={
+                  fl.strategy.kind === "target" ? fl.strategy.target : { value: 0, basis: "real" }
+                }
+                onChange={(target) =>
+                  patch(
+                    { strategy: { kind: "target", target } } as Partial<Flow>,
+                    "Edit target",
+                    "target",
+                  )
+                }
+              />
+            )}
+          </FormField>
+        ) : null}
+      </>
+    ) : null;
+  const fMethod =
+    fl.kind === "contribution" ? (
+      <>
+        <ContributionMethodEditor
+          flow={fl}
+          patch={patch}
+          incomes={plan.income.map((i) => ({ value: i.id, label: i.name }))}
+        />
+      </>
+    ) : null;
+  const fLimit =
+    fl.kind === "contribution" ? (
+      <>
+        <EnumField
+          label="Limit"
+          help="Jurisdiction limits come from the tax rules (ISA £20,000 allowance, pension annual allowance, IRS limits…)."
+          value={fl.limit.kind}
+          onChange={(k) =>
+            patch(
+              {
+                limit:
+                  k === "custom"
+                    ? { kind: "custom", amount: { value: 20_000, basis: "real" } }
+                    : { kind: k },
+              } as Partial<Flow>,
+              "Change limit",
+            )
+          }
+          options={[
+            { value: "jurisdiction", label: "Legal allowance for this account type" },
+            { value: "custom", label: "My own limit" },
+            { value: "none", label: "No limit" },
+          ]}
+        />
+      </>
+    ) : null;
+  const fLimitAmount =
+    fl.kind === "contribution" ? (
+      <>
+        {fl.limit.kind === "custom" ? (
+          <FormField label="Limit per year">
+            {(fid) => (
+              <AmountInput
+                id={fid}
+                value={fl.limit.kind === "custom" ? fl.limit.amount : { value: 0, basis: "real" }}
+                onChange={(amount) =>
+                  patch(
+                    { limit: { kind: "custom", amount } } as Partial<Flow>,
+                    "Edit limit",
+                    "limit",
+                  )
+                }
+              />
+            )}
+          </FormField>
+        ) : null}
+      </>
+    ) : null;
+  const fEmployer =
+    fl.kind === "contribution" ? (
+      <>
+        <FormSection
+          title="Employer contribution"
+          description="Workplace pensions, 401(k)s and HSAs: your employer adds money on top. In an HSA, employer money counts toward the yearly limit."
+        >
+          <SwitchField
+            label="Employer contributes"
+            checked={!!fl.employer}
+            onCheckedChange={(on) =>
+              patch(
+                {
+                  employer: on
+                    ? {
+                        incomeId: plan.income[0]?.id ?? "",
+                        tiers: [{ matchRate: 0.05, bandShareOfPay: 1 }],
+                        designation: "traditional",
+                        reduceIfUnderfunded: false,
+                      }
+                    : undefined,
+                } as Partial<Flow>,
+                on ? "Add employer contribution" : "Remove employer contribution",
+              )
+            }
+          />
+          {fl.employer ? (
+            <div className="grid gap-3 rounded-lg border border-border p-3">
+              <FieldGrid>
+                <EnumField
+                  label="Based on salary"
+                  value={fl.employer.incomeId}
+                  error={issues.get("employer.incomeId")}
+                  onChange={(incomeId) =>
+                    patch(
+                      { employer: { ...fl.employer!, incomeId } } as Partial<Flow>,
+                      "Edit employer",
+                    )
+                  }
+                  options={plan.income.map((i) => ({ value: i.id, label: i.name }))}
+                />
+                {country === "US" ? (
+                  <EnumField<"traditional" | "roth">
+                    label="Employer money goes in as"
+                    value={fl.employer.designation}
+                    onChange={(designation) =>
+                      patch(
+                        { employer: { ...fl.employer!, designation } } as Partial<Flow>,
+                        "Edit employer",
+                      )
+                    }
+                    options={[
+                      { value: "traditional", label: "Traditional (pre-tax)" },
+                      { value: "roth", label: "Roth" },
+                    ]}
+                  />
+                ) : null}
+              </FieldGrid>
+              <MatchTiers
+                tiers={fl.employer.tiers}
+                canRemoveLast={!!fl.employer.fixed}
+                error={issues.get("employer.tiers")}
+                onChange={(tiers, label, key) =>
+                  patch({ employer: { ...fl.employer!, tiers } } as Partial<Flow>, label, key)
+                }
+              />
+              <SwitchField
+                label="Employer also pays a fixed amount"
+                checked={!!fl.employer.fixed}
+                onCheckedChange={(on) =>
+                  patch(
+                    {
+                      employer: {
+                        ...fl.employer!,
+                        fixed: on
+                          ? { amount: { value: 1_000, basis: "nominal" }, frequency: "yearly" }
+                          : undefined,
+                      },
+                    } as Partial<Flow>,
+                    on ? "Add fixed employer amount" : "Remove fixed employer amount",
+                  )
+                }
+              />
+              {fl.employer.fixed ? (
+                <div className="flex flex-wrap gap-2">
+                  <div className="min-w-[220px] flex-1">
+                    <AmountInput
+                      value={fl.employer.fixed.amount}
+                      onChange={(amount) =>
+                        patch(
+                          {
+                            employer: {
+                              ...fl.employer!,
+                              fixed: { ...fl.employer!.fixed!, amount },
+                            },
+                          } as Partial<Flow>,
+                          "Edit fixed employer amount",
+                          "fixed-amt",
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="w-[150px]">
+                    <FrequencySelect
+                      allowOnce={false}
+                      value={fl.employer.fixed.frequency}
+                      onChange={(frequency) =>
+                        patch(
+                          {
+                            employer: {
+                              ...fl.employer!,
+                              fixed: { ...fl.employer!.fixed!, frequency },
+                            },
+                          } as Partial<Flow>,
+                          "Edit fixed employer frequency",
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
+              <SwitchField
+                label="Reduce employer money if I can’t fund mine"
+                checked={fl.employer.reduceIfUnderfunded}
+                onCheckedChange={(reduceIfUnderfunded) =>
+                  patch(
+                    { employer: { ...fl.employer!, reduceIfUnderfunded } } as Partial<Flow>,
+                    "Edit employer",
+                  )
+                }
+              />
+            </div>
+          ) : null}
+        </FormSection>
+      </>
+    ) : null;
+  const fAdvanced =
+    fl.kind === "contribution" ? (
+      <>
+        <FormSection title="Advanced">
+          {country === "US" ? (
+            <EnumField
+              label="Route"
+              value={fl.route}
+              onChange={(route) => patch({ route } as Partial<Flow>, "Change route")}
+              options={[
+                { value: "standard", label: "Standard" },
+                { value: "backdoor-roth", label: "Backdoor Roth IRA" },
+                { value: "mega-backdoor-roth", label: "Mega backdoor Roth" },
+              ]}
+            />
+          ) : null}
+          <EnumField<"default" | "yes" | "no">
+            label="Tax relief on contributions"
+            help="Default follows the account type (e.g. pension contributions get relief, ISA ones don’t)."
+            value={fl.taxDeductible === undefined ? "default" : fl.taxDeductible ? "yes" : "no"}
+            onChange={(v) =>
+              patch(
+                { taxDeductible: v === "default" ? undefined : v === "yes" } as Partial<Flow>,
+                "Edit tax relief",
+              )
+            }
+            options={[
+              { value: "default", label: "Account default" },
+              { value: "yes", label: "Deductible" },
+              { value: "no", label: "Not deductible" },
+            ]}
+          />
+          <FormField
+            label="Fund from accounts"
+            help="Draw from these accounts instead of this year’s surplus (e.g. Bed & ISA from a GIA)."
+          >
+            {() => (
+              <AccountListEditor
+                ids={fl.fundFromAccountIds}
+                onChange={(fundFromAccountIds) =>
+                  patch({ fundFromAccountIds } as Partial<Flow>, "Edit fund from")
+                }
+              />
+            )}
+          </FormField>
+        </FormSection>
+      </>
+    ) : null;
+  const fPayoff =
+    fl.kind === "debtPaydown" ? (
+      <>
+        <EnumField<"single" | "avalanche" | "snowball">
+          label="Pay off"
+          help="Avalanche pays the highest interest rate first (least interest overall); snowball pays the smallest balance first (quickest wins)."
+          value={fl.allocation?.strategy ?? "single"}
+          onChange={(k) =>
+            patch(
+              {
+                allocation:
+                  k === "single"
+                    ? undefined
+                    : {
+                        strategy: k,
+                        rollover: fl.allocation?.rollover ?? true,
+                        ...(fl.allocation?.targetIds ? { targetIds: fl.allocation.targetIds } : {}),
+                      },
+              } as Partial<Flow>,
+              "Change payoff strategy",
+            )
+          }
+          options={[
+            { value: "single", label: "One debt" },
+            { value: "avalanche", label: "Avalanche: highest rate first" },
+            { value: "snowball", label: "Snowball: smallest balance first" },
+          ]}
+        />
+      </>
+    ) : null;
+  const fDebt =
+    fl.kind === "debtPaydown" ? (
+      <>
+        <EnumField
+          label={fl.allocation ? "Include (always)" : "Debt"}
+          value={fl.targetId}
+          error={issues.get("targetId")}
+          onChange={(targetId) => patch({ targetId } as Partial<Flow>, "Change debt")}
+          options={targets}
+        />
+      </>
+    ) : null;
+  const fAllocation =
+    fl.kind === "debtPaydown" ? (
+      <>
+        {fl.allocation ? (
+          <>
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1 text-[12px] font-medium text-ink-2">Debts in scope</legend>
+              {targets.map((t) => {
+                const scope = fl.allocation!.targetIds;
+                const on = !scope || scope.includes(t.value) || t.value === fl.targetId;
+                return (
+                  <label key={t.value} className="flex items-center gap-2 text-[12.5px]">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--accent)]"
+                      checked={on}
+                      disabled={t.value === fl.targetId}
+                      onChange={(e) => {
+                        const all = targets.map((x) => x.value);
+                        const cur = scope ?? all;
+                        const next = e.target.checked
+                          ? [...new Set([...cur, t.value])]
+                          : cur.filter((x) => x !== t.value);
+                        patch(
+                          {
+                            allocation: {
+                              ...fl.allocation!,
+                              targetIds: next.length === all.length ? undefined : next,
+                            },
+                          } as Partial<Flow>,
+                          "Change debts in scope",
+                        );
+                      }}
+                    />
+                    {t.label}
+                  </label>
+                );
+              })}
+            </fieldset>
+            <SwitchField
+              label="Roll paid-off payments into the next debt"
+              hint="When a debt is cleared, its regular payment joins this budget."
+              checked={fl.allocation.rollover}
+              onCheckedChange={(rollover) =>
+                patch(
+                  { allocation: { ...fl.allocation!, rollover } } as Partial<Flow>,
+                  "Toggle rollover",
+                )
+              }
+            />
+          </>
+        ) : null}
+      </>
+    ) : null;
+  const fDebtHow =
+    fl.kind === "debtPaydown" ? (
+      <>
+        <FormField label="How much">
+          {() => (
+            <div className="flex flex-col gap-2">
+              <Segmented<"amount" | "percentOfRemaining" | "percentOfBalance" | "max">
+                aria-label="How much"
+                size="sm"
+                value={fl.method.kind}
+                onChange={(k) =>
+                  patch(
+                    {
+                      method:
+                        k === "amount"
+                          ? {
+                              kind: "amount",
+                              amount: { value: 200, basis: "real" },
+                              frequency: "monthly",
+                            }
+                          : k === "max"
+                            ? { kind: "max" }
+                            : { kind: k, share: 0.5 },
+                    } as Partial<Flow>,
+                    "Change method",
+                  )
+                }
+                options={[
+                  { value: "amount", label: "Fixed" },
+                  { value: "percentOfRemaining", label: "% of surplus" },
+                  { value: "percentOfBalance", label: "% of balance" },
+                  { value: "max", label: "Everything" },
+                ]}
+              />
+              {fl.method.kind === "amount" ? (
+                <div className="flex flex-wrap gap-2">
+                  <div className="min-w-[220px] flex-1">
+                    <AmountInput
+                      value={fl.method.amount}
+                      onChange={(amount) =>
+                        patch(
+                          {
+                            method: {
+                              ...(fl.method as { kind: "amount"; frequency: "monthly" }),
+                              amount,
+                            },
+                          } as Partial<Flow>,
+                          "Edit amount",
+                          "amt",
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="w-[150px]">
+                    <FrequencySelect
+                      allowOnce={false}
+                      value={fl.method.frequency}
+                      onChange={(frequency) =>
+                        patch(
+                          {
+                            method: {
+                              ...(fl.method as {
+                                kind: "amount";
+                                amount: { value: number; basis: "real" };
+                              }),
+                              frequency,
+                            },
+                          } as Partial<Flow>,
+                          "Edit frequency",
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              ) : fl.method.kind === "percentOfRemaining" ||
+                fl.method.kind === "percentOfBalance" ? (
+                <PercentInput
+                  aria-label="Share"
+                  className="w-[120px]"
+                  value={fl.method.share}
+                  onValueChange={(v) =>
+                    patch(
+                      {
+                        method: {
+                          kind: (fl.method as { kind: "percentOfBalance" }).kind,
+                          share: v ?? 0,
+                        },
+                      } as Partial<Flow>,
+                      "Edit share",
+                      "share",
+                    )
+                  }
+                />
+              ) : null}
+            </div>
+          )}
+        </FormField>
+      </>
+    ) : null;
+  const fFromTo =
+    fl.kind !== "contribution" && fl.kind !== "debtPaydown" ? (
+      <>
+        <FieldGrid>
+          <EnumField
+            label="From"
+            value={fl.fromAccountId}
+            error={issues.get("fromAccountId")}
+            onChange={(fromAccountId) => patch({ fromAccountId } as Partial<Flow>, "Change from")}
+            options={accountOpts}
+          />
+          <EnumField<"account" | "external">
+            label="To"
+            value={fl.to.kind}
+            onChange={(k) =>
+              patch(
+                {
+                  to:
+                    k === "account"
+                      ? { kind: "account", accountId: accounts[0]?.id ?? "" }
+                      : { kind: "external", label: "Gift" },
+                } as Partial<Flow>,
+                "Change destination",
+              )
+            }
+            options={[
+              { value: "account", label: "Another account" },
+              { value: "external", label: "Outside the household" },
+            ]}
+          />
+        </FieldGrid>
+      </>
+    ) : null;
+  const fDest =
+    fl.kind !== "contribution" && fl.kind !== "debtPaydown" ? (
+      <>
+        {fl.to.kind === "account" ? (
+          <EnumField
+            label="Destination account"
+            value={fl.to.accountId}
+            error={issues.get("to.accountId")}
+            onChange={(accountId) =>
+              patch({ to: { kind: "account", accountId } } as Partial<Flow>, "Change destination")
+            }
+            options={accountOpts}
+          />
+        ) : (
+          <FormField label="Description">
+            {(fid) => (
+              <Input
+                id={fid}
+                value={fl.to.kind === "external" ? fl.to.label : ""}
+                onChange={(e) =>
+                  patch(
+                    { to: { kind: "external", label: e.target.value } } as Partial<Flow>,
+                    "Edit destination",
+                    "ext",
+                  )
+                }
+              />
+            )}
+          </FormField>
+        )}
+      </>
+    ) : null;
+  const fTransferAmount =
+    fl.kind !== "contribution" && fl.kind !== "debtPaydown" ? (
+      <>
+        <FormField label="Amount">
+          {() => (
+            <div className="flex flex-col gap-2">
+              <Segmented<"amount" | "percentOfBalance" | "all">
+                aria-label="Amount"
+                size="sm"
+                value={fl.amount.kind}
+                onChange={(k) =>
+                  patch(
+                    {
+                      amount:
+                        k === "amount"
+                          ? {
+                              kind: "amount",
+                              amount: { value: 1000, basis: "real" },
+                              frequency: "yearly",
+                            }
+                          : k === "all"
+                            ? { kind: "all" }
+                            : { kind: "percentOfBalance", share: 0.1 },
+                    } as Partial<Flow>,
+                    "Change amount",
+                  )
+                }
+                options={[
+                  { value: "amount", label: "Fixed" },
+                  { value: "percentOfBalance", label: "% of balance" },
+                  { value: "all", label: "Everything" },
+                ]}
+              />
+              {fl.amount.kind === "amount" ? (
+                <div className="flex flex-wrap gap-2">
+                  <div className="min-w-[220px] flex-1">
+                    <AmountInput
+                      value={fl.amount.amount}
+                      onChange={(amount) =>
+                        patch(
+                          {
+                            amount: {
+                              ...(fl.amount as { kind: "amount"; frequency: "yearly" }),
+                              amount,
+                            },
+                          } as Partial<Flow>,
+                          "Edit amount",
+                          "amt",
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="w-[150px]">
+                    <FrequencySelect
+                      value={fl.amount.frequency}
+                      onChange={(frequency) =>
+                        patch(
+                          {
+                            amount: {
+                              ...(fl.amount as {
+                                kind: "amount";
+                                amount: { value: number; basis: "real" };
+                              }),
+                              frequency,
+                            },
+                          } as Partial<Flow>,
+                          "Edit frequency",
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              ) : fl.amount.kind === "percentOfBalance" ? (
+                <PercentInput
+                  aria-label="Share of balance"
+                  className="w-[120px]"
+                  value={fl.amount.share}
+                  onValueChange={(v) =>
+                    patch(
+                      { amount: { kind: "percentOfBalance", share: v ?? 0 } } as Partial<Flow>,
+                      "Edit share",
+                      "share",
+                    )
+                  }
+                />
+              ) : null}
+            </div>
+          )}
+        </FormField>
+      </>
+    ) : null;
+  const fTransferTax =
+    fl.kind !== "contribution" && fl.kind !== "debtPaydown" ? (
+      <>
+        <EnumField
+          label="Tax"
+          help="Auto detects pension-to-ISA style moves and Roth conversions."
+          value={fl.taxHandling}
+          onChange={(taxHandling) => patch({ taxHandling } as Partial<Flow>, "Edit tax handling")}
+          options={[
+            { value: "auto", label: "Auto" },
+            { value: "taxable", label: "Taxable" },
+            { value: "tax-exempt", label: "Tax-exempt" },
+          ]}
+        />
+      </>
+    ) : null;
+  const fStart = (
+    <>
+      <DateRefField
+        label="Starts"
+        value={fl.range.start}
+        allowNever={false}
+        onChange={(start) => patch({ range: { ...fl.range, start } }, "Edit start")}
+      />
+    </>
+  );
+  const fEnd = (
+    <>
+      <DateRefField
+        label="Ends"
+        value={fl.range.end}
+        onChange={(end) => patch({ range: { ...fl.range, end } }, "Edit end")}
+      />
+    </>
+  );
+  const fNotes = (
+    <>
+      <FormSection title="Notes">
+        <Textarea
+          aria-label="Notes"
+          value={fl.notes ?? ""}
+          onChange={(e) => patch({ notes: e.target.value || undefined }, "Edit notes", "notes")}
+        />
+      </FormSection>
+    </>
+  );
 
   return (
     <SheetContent
@@ -461,679 +1235,119 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
         </>
       }
     >
-      <FormSection title="Basics">
-        <FieldGrid>
-          <FormField label="Name" error={issues.get("name")}>
-            {(fid) => (
-              <Input
-                id={fid}
-                value={fl.name}
-                onChange={(e) => patch({ name: e.target.value }, "Rename flow", "name")}
-              />
-            )}
-          </FormField>
-          <FormField label="Owner">
-            {(fid) => (
-              <OwnerSelect
-                id={fid}
-                value={fl.owner}
-                onChange={(owner) => patch({ owner }, "Change owner")}
-              />
-            )}
-          </FormField>
-        </FieldGrid>
-        <SwitchField
-          label="Always fund"
-          hint={HELP.mandatoryFlow}
-          checked={fl.mandatory}
-          onCheckedChange={(mandatory) => patch({ mandatory }, "Toggle always fund")}
-        />
-        <SwitchField
-          label="Enabled"
-          checked={fl.enabled}
-          onCheckedChange={(enabled) => patch({ enabled }, "Toggle flow")}
-        />
-      </FormSection>
-
-      {fl.kind === "contribution" ? (
+      {simple ? (
         <>
-          <FormSection title="Into">
-            <EnumField
-              label="Account"
-              value={fl.accountId}
-              error={issues.get("accountId")}
-              onChange={(accountId) => patch({ accountId } as Partial<Flow>, "Change account")}
-              options={accountOpts}
-            />
-            <FormField label="Goal">
-              {() => (
-                <Segmented<"indefinite" | "target">
-                  aria-label="Goal"
-                  size="sm"
-                  value={fl.strategy.kind}
-                  onChange={(k) =>
-                    patch(
-                      {
-                        strategy:
-                          k === "target"
-                            ? { kind: "target", target: { value: 10_000, basis: "real" } }
-                            : { kind: "indefinite" },
-                      } as Partial<Flow>,
-                      "Change goal",
-                    )
-                  }
-                  options={[
-                    { value: "indefinite", label: "Keep contributing" },
-                    { value: "target", label: "Build up to a balance" },
-                  ]}
-                />
-              )}
-            </FormField>
-            {fl.strategy.kind === "target" ? (
-              <FormField
-                label="Target balance"
-                hint="Stops once reached; tops back up if it falls."
-              >
-                {(fid) => (
-                  <AmountInput
-                    id={fid}
-                    value={
-                      fl.strategy.kind === "target"
-                        ? fl.strategy.target
-                        : { value: 0, basis: "real" }
-                    }
-                    onChange={(target) =>
-                      patch(
-                        { strategy: { kind: "target", target } } as Partial<Flow>,
-                        "Edit target",
-                        "target",
-                      )
-                    }
-                  />
-                )}
-              </FormField>
-            ) : null}
-          </FormSection>
-          <FormSection title="How much">
-            <ContributionMethodEditor
-              flow={fl}
-              patch={patch}
-              incomes={plan.income.map((i) => ({ value: i.id, label: i.name }))}
-            />
-            <EnumField
-              label="Limit"
-              help="Jurisdiction limits come from the tax rules (ISA £20,000 allowance, pension annual allowance, IRS limits…)."
-              value={fl.limit.kind}
-              onChange={(k) =>
-                patch(
-                  {
-                    limit:
-                      k === "custom"
-                        ? { kind: "custom", amount: { value: 20_000, basis: "real" } }
-                        : { kind: k },
-                  } as Partial<Flow>,
-                  "Change limit",
-                )
-              }
-              options={[
-                { value: "jurisdiction", label: "Legal allowance for this account type" },
-                { value: "custom", label: "My own limit" },
-                { value: "none", label: "No limit" },
-              ]}
-            />
-            {fl.limit.kind === "custom" ? (
-              <FormField label="Limit per year">
-                {(fid) => (
-                  <AmountInput
-                    id={fid}
-                    value={
-                      fl.limit.kind === "custom" ? fl.limit.amount : { value: 0, basis: "real" }
-                    }
-                    onChange={(amount) =>
-                      patch(
-                        { limit: { kind: "custom", amount } } as Partial<Flow>,
-                        "Edit limit",
-                        "limit",
-                      )
-                    }
-                  />
-                )}
-              </FormField>
-            ) : null}
-          </FormSection>
           <FormSection
-            title="Employer contribution"
-            description="Workplace pensions, 401(k)s and HSAs: your employer adds money on top. In an HSA, employer money counts toward the yearly limit."
-          >
-            <SwitchField
-              label="Employer contributes"
-              checked={!!fl.employer}
-              onCheckedChange={(on) =>
-                patch(
-                  {
-                    employer: on
-                      ? {
-                          incomeId: plan.income[0]?.id ?? "",
-                          tiers: [{ matchRate: 0.05, bandShareOfPay: 1 }],
-                          designation: "traditional",
-                          reduceIfUnderfunded: false,
-                        }
-                      : undefined,
-                  } as Partial<Flow>,
-                  on ? "Add employer contribution" : "Remove employer contribution",
-                )
-              }
-            />
-            {fl.employer ? (
-              <div className="grid gap-3 rounded-lg border border-border p-3">
-                <FieldGrid>
-                  <EnumField
-                    label="Based on salary"
-                    value={fl.employer.incomeId}
-                    error={issues.get("employer.incomeId")}
-                    onChange={(incomeId) =>
-                      patch(
-                        { employer: { ...fl.employer!, incomeId } } as Partial<Flow>,
-                        "Edit employer",
-                      )
-                    }
-                    options={plan.income.map((i) => ({ value: i.id, label: i.name }))}
-                  />
-                  {country === "US" ? (
-                    <EnumField<"traditional" | "roth">
-                      label="Employer money goes in as"
-                      value={fl.employer.designation}
-                      onChange={(designation) =>
-                        patch(
-                          { employer: { ...fl.employer!, designation } } as Partial<Flow>,
-                          "Edit employer",
-                        )
-                      }
-                      options={[
-                        { value: "traditional", label: "Traditional (pre-tax)" },
-                        { value: "roth", label: "Roth" },
-                      ]}
-                    />
-                  ) : null}
-                </FieldGrid>
-                <MatchTiers
-                  tiers={fl.employer.tiers}
-                  canRemoveLast={!!fl.employer.fixed}
-                  error={issues.get("employer.tiers")}
-                  onChange={(tiers, label, key) =>
-                    patch({ employer: { ...fl.employer!, tiers } } as Partial<Flow>, label, key)
-                  }
-                />
-                <SwitchField
-                  label="Employer also pays a fixed amount"
-                  checked={!!fl.employer.fixed}
-                  onCheckedChange={(on) =>
-                    patch(
-                      {
-                        employer: {
-                          ...fl.employer!,
-                          fixed: on
-                            ? { amount: { value: 1_000, basis: "nominal" }, frequency: "yearly" }
-                            : undefined,
-                        },
-                      } as Partial<Flow>,
-                      on ? "Add fixed employer amount" : "Remove fixed employer amount",
-                    )
-                  }
-                />
-                {fl.employer.fixed ? (
-                  <div className="flex flex-wrap gap-2">
-                    <div className="min-w-[220px] flex-1">
-                      <AmountInput
-                        value={fl.employer.fixed.amount}
-                        onChange={(amount) =>
-                          patch(
-                            {
-                              employer: {
-                                ...fl.employer!,
-                                fixed: { ...fl.employer!.fixed!, amount },
-                              },
-                            } as Partial<Flow>,
-                            "Edit fixed employer amount",
-                            "fixed-amt",
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="w-[150px]">
-                      <FrequencySelect
-                        allowOnce={false}
-                        value={fl.employer.fixed.frequency}
-                        onChange={(frequency) =>
-                          patch(
-                            {
-                              employer: {
-                                ...fl.employer!,
-                                fixed: { ...fl.employer!.fixed!, frequency },
-                              },
-                            } as Partial<Flow>,
-                            "Edit fixed employer frequency",
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                ) : null}
-                <SwitchField
-                  label="Reduce employer money if I can’t fund mine"
-                  checked={fl.employer.reduceIfUnderfunded}
-                  onCheckedChange={(reduceIfUnderfunded) =>
-                    patch(
-                      { employer: { ...fl.employer!, reduceIfUnderfunded } } as Partial<Flow>,
-                      "Edit employer",
-                    )
-                  }
-                />
-              </div>
-            ) : null}
-          </FormSection>
-          <FormSection title="Advanced">
-            {country === "US" ? (
-              <EnumField
-                label="Route"
-                value={fl.route}
-                onChange={(route) => patch({ route } as Partial<Flow>, "Change route")}
-                options={[
-                  { value: "standard", label: "Standard" },
-                  { value: "backdoor-roth", label: "Backdoor Roth IRA" },
-                  { value: "mega-backdoor-roth", label: "Mega backdoor Roth" },
-                ]}
-              />
-            ) : null}
-            <EnumField<"default" | "yes" | "no">
-              label="Tax relief on contributions"
-              help="Default follows the account type (e.g. pension contributions get relief, ISA ones don’t)."
-              value={fl.taxDeductible === undefined ? "default" : fl.taxDeductible ? "yes" : "no"}
-              onChange={(v) =>
-                patch(
-                  { taxDeductible: v === "default" ? undefined : v === "yes" } as Partial<Flow>,
-                  "Edit tax relief",
-                )
-              }
-              options={[
-                { value: "default", label: "Account default" },
-                { value: "yes", label: "Deductible" },
-                { value: "no", label: "Not deductible" },
-              ]}
-            />
-            <FormField
-              label="Fund from accounts"
-              help="Draw from these accounts instead of this year’s surplus (e.g. Bed & ISA from a GIA)."
-            >
-              {() => (
-                <AccountListEditor
-                  ids={fl.fundFromAccountIds}
-                  onChange={(fundFromAccountIds) =>
-                    patch({ fundFromAccountIds } as Partial<Flow>, "Edit fund from")
-                  }
-                />
-              )}
-            </FormField>
-          </FormSection>
-        </>
-      ) : fl.kind === "debtPaydown" ? (
-        <FormSection title="Overpayment">
-          <EnumField<"single" | "avalanche" | "snowball">
-            label="Pay off"
-            help="Avalanche pays the highest interest rate first (least interest overall); snowball pays the smallest balance first (quickest wins)."
-            value={fl.allocation?.strategy ?? "single"}
-            onChange={(k) =>
-              patch(
-                {
-                  allocation:
-                    k === "single"
-                      ? undefined
-                      : {
-                          strategy: k,
-                          rollover: fl.allocation?.rollover ?? true,
-                          ...(fl.allocation?.targetIds
-                            ? { targetIds: fl.allocation.targetIds }
-                            : {}),
-                        },
-                } as Partial<Flow>,
-                "Change payoff strategy",
-              )
+            title={
+              fl.kind === "contribution"
+                ? "This saving"
+                : fl.kind === "debtPaydown"
+                  ? "This overpayment"
+                  : "This transfer"
             }
-            options={[
-              { value: "single", label: "One debt" },
-              { value: "avalanche", label: "Avalanche: highest rate first" },
-              { value: "snowball", label: "Snowball: smallest balance first" },
-            ]}
-          />
-          <EnumField
-            label={fl.allocation ? "Include (always)" : "Debt"}
-            value={fl.targetId}
-            error={issues.get("targetId")}
-            onChange={(targetId) => patch({ targetId } as Partial<Flow>, "Change debt")}
-            options={targets}
-          />
-          {fl.allocation ? (
-            <>
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="mb-1 text-[12px] font-medium text-ink-2">Debts in scope</legend>
-                {targets.map((t) => {
-                  const scope = fl.allocation!.targetIds;
-                  const on = !scope || scope.includes(t.value) || t.value === fl.targetId;
-                  return (
-                    <label key={t.value} className="flex items-center gap-2 text-[12.5px]">
-                      <input
-                        type="checkbox"
-                        className="accent-[var(--accent)]"
-                        checked={on}
-                        disabled={t.value === fl.targetId}
-                        onChange={(e) => {
-                          const all = targets.map((x) => x.value);
-                          const cur = scope ?? all;
-                          const next = e.target.checked
-                            ? [...new Set([...cur, t.value])]
-                            : cur.filter((x) => x !== t.value);
-                          patch(
-                            {
-                              allocation: {
-                                ...fl.allocation!,
-                                targetIds: next.length === all.length ? undefined : next,
-                              },
-                            } as Partial<Flow>,
-                            "Change debts in scope",
-                          );
-                        }}
-                      />
-                      {t.label}
-                    </label>
-                  );
-                })}
-              </fieldset>
-              <SwitchField
-                label="Roll paid-off payments into the next debt"
-                hint="When a debt is cleared, its regular payment joins this budget."
-                checked={fl.allocation.rollover}
-                onCheckedChange={(rollover) =>
-                  patch(
-                    { allocation: { ...fl.allocation!, rollover } } as Partial<Flow>,
-                    "Toggle rollover",
-                  )
-                }
-              />
-            </>
-          ) : null}
-          <FormField label="How much">
-            {() => (
-              <div className="flex flex-col gap-2">
-                <Segmented<"amount" | "percentOfRemaining" | "percentOfBalance" | "max">
-                  aria-label="How much"
-                  size="sm"
-                  value={fl.method.kind}
-                  onChange={(k) =>
-                    patch(
-                      {
-                        method:
-                          k === "amount"
-                            ? {
-                                kind: "amount",
-                                amount: { value: 200, basis: "real" },
-                                frequency: "monthly",
-                              }
-                            : k === "max"
-                              ? { kind: "max" }
-                              : { kind: k, share: 0.5 },
-                      } as Partial<Flow>,
-                      "Change method",
-                    )
-                  }
-                  options={[
-                    { value: "amount", label: "Fixed" },
-                    { value: "percentOfRemaining", label: "% of surplus" },
-                    { value: "percentOfBalance", label: "% of balance" },
-                    { value: "max", label: "Everything" },
-                  ]}
-                />
-                {fl.method.kind === "amount" ? (
-                  <div className="flex flex-wrap gap-2">
-                    <div className="min-w-[220px] flex-1">
-                      <AmountInput
-                        value={fl.method.amount}
-                        onChange={(amount) =>
-                          patch(
-                            {
-                              method: {
-                                ...(fl.method as { kind: "amount"; frequency: "monthly" }),
-                                amount,
-                              },
-                            } as Partial<Flow>,
-                            "Edit amount",
-                            "amt",
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="w-[150px]">
-                      <FrequencySelect
-                        allowOnce={false}
-                        value={fl.method.frequency}
-                        onChange={(frequency) =>
-                          patch(
-                            {
-                              method: {
-                                ...(fl.method as {
-                                  kind: "amount";
-                                  amount: { value: number; basis: "real" };
-                                }),
-                                frequency,
-                              },
-                            } as Partial<Flow>,
-                            "Edit frequency",
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                ) : fl.method.kind === "percentOfRemaining" ||
-                  fl.method.kind === "percentOfBalance" ? (
-                  <PercentInput
-                    aria-label="Share"
-                    className="w-[120px]"
-                    value={fl.method.share}
-                    onValueChange={(v) =>
-                      patch(
-                        {
-                          method: {
-                            kind: (fl.method as { kind: "percentOfBalance" }).kind,
-                            share: v ?? 0,
-                          },
-                        } as Partial<Flow>,
-                        "Edit share",
-                        "share",
-                      )
-                    }
-                  />
-                ) : null}
-              </div>
+          >
+            {fName}
+            {fl.kind === "contribution" ? (
+              <>
+                {fAccount}
+                <fieldset className="grid gap-1">
+                  <legend className="mb-1 text-[12px] font-medium text-ink-2">How much</legend>
+                  {fMethod}
+                </fieldset>
+              </>
+            ) : fl.kind === "debtPaydown" ? (
+              <>
+                {fDebt}
+                {fDebtHow}
+              </>
+            ) : (
+              <>
+                {fFromTo}
+                {fDest}
+                {fTransferAmount}
+              </>
             )}
-          </FormField>
-        </FormSection>
+            {fStart}
+            {fEnd}
+          </FormSection>
+          <MoreOptions changed={changed.length} forceOpen={hiddenHasError(issues, shown)}>
+            <FormSection title="Owner and switches">
+              {fOwner}
+              {fMandatory}
+              {fEnabled}
+            </FormSection>
+            {fl.kind === "contribution" ? (
+              <>
+                <FormSection title="Goal and limit">
+                  {fGoal}
+                  {fTarget}
+                  {fLimit}
+                  {fLimitAmount}
+                </FormSection>
+                {fEmployer}
+                {fAdvanced}
+              </>
+            ) : fl.kind === "debtPaydown" ? (
+              <FormSection title="Which debts">
+                {fPayoff}
+                {fAllocation}
+              </FormSection>
+            ) : (
+              <FormSection title="Tax">{fTransferTax}</FormSection>
+            )}
+            {fNotes}
+          </MoreOptions>
+        </>
       ) : (
-        <FormSection title="Transfer">
-          <FieldGrid>
-            <EnumField
-              label="From"
-              value={fl.fromAccountId}
-              error={issues.get("fromAccountId")}
-              onChange={(fromAccountId) => patch({ fromAccountId } as Partial<Flow>, "Change from")}
-              options={accountOpts}
-            />
-            <EnumField<"account" | "external">
-              label="To"
-              value={fl.to.kind}
-              onChange={(k) =>
-                patch(
-                  {
-                    to:
-                      k === "account"
-                        ? { kind: "account", accountId: accounts[0]?.id ?? "" }
-                        : { kind: "external", label: "Gift" },
-                  } as Partial<Flow>,
-                  "Change destination",
-                )
-              }
-              options={[
-                { value: "account", label: "Another account" },
-                { value: "external", label: "Outside the household" },
-              ]}
-            />
-          </FieldGrid>
-          {fl.to.kind === "account" ? (
-            <EnumField
-              label="Destination account"
-              value={fl.to.accountId}
-              error={issues.get("to.accountId")}
-              onChange={(accountId) =>
-                patch({ to: { kind: "account", accountId } } as Partial<Flow>, "Change destination")
-              }
-              options={accountOpts}
-            />
+        <>
+          <FormSection title="Basics">
+            <FieldGrid>
+              {fName}
+              {fOwner}
+            </FieldGrid>
+            {fMandatory}
+            {fEnabled}
+          </FormSection>
+
+          {fl.kind === "contribution" ? (
+            <>
+              <FormSection title="Into">
+                {fAccount}
+                {fGoal}
+                {fTarget}
+              </FormSection>
+              <FormSection title="How much">
+                {fMethod}
+                {fLimit}
+                {fLimitAmount}
+              </FormSection>
+              {fEmployer}
+              {fAdvanced}
+            </>
+          ) : fl.kind === "debtPaydown" ? (
+            <FormSection title="Overpayment">
+              {fPayoff}
+              {fDebt}
+              {fAllocation}
+              {fDebtHow}
+            </FormSection>
           ) : (
-            <FormField label="Description">
-              {(fid) => (
-                <Input
-                  id={fid}
-                  value={fl.to.kind === "external" ? fl.to.label : ""}
-                  onChange={(e) =>
-                    patch(
-                      { to: { kind: "external", label: e.target.value } } as Partial<Flow>,
-                      "Edit destination",
-                      "ext",
-                    )
-                  }
-                />
-              )}
-            </FormField>
+            <FormSection title="Transfer">
+              {fFromTo}
+              {fDest}
+              {fTransferAmount}
+              {fTransferTax}
+            </FormSection>
           )}
-          <FormField label="Amount">
-            {() => (
-              <div className="flex flex-col gap-2">
-                <Segmented<"amount" | "percentOfBalance" | "all">
-                  aria-label="Amount"
-                  size="sm"
-                  value={fl.amount.kind}
-                  onChange={(k) =>
-                    patch(
-                      {
-                        amount:
-                          k === "amount"
-                            ? {
-                                kind: "amount",
-                                amount: { value: 1000, basis: "real" },
-                                frequency: "yearly",
-                              }
-                            : k === "all"
-                              ? { kind: "all" }
-                              : { kind: "percentOfBalance", share: 0.1 },
-                      } as Partial<Flow>,
-                      "Change amount",
-                    )
-                  }
-                  options={[
-                    { value: "amount", label: "Fixed" },
-                    { value: "percentOfBalance", label: "% of balance" },
-                    { value: "all", label: "Everything" },
-                  ]}
-                />
-                {fl.amount.kind === "amount" ? (
-                  <div className="flex flex-wrap gap-2">
-                    <div className="min-w-[220px] flex-1">
-                      <AmountInput
-                        value={fl.amount.amount}
-                        onChange={(amount) =>
-                          patch(
-                            {
-                              amount: {
-                                ...(fl.amount as { kind: "amount"; frequency: "yearly" }),
-                                amount,
-                              },
-                            } as Partial<Flow>,
-                            "Edit amount",
-                            "amt",
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="w-[150px]">
-                      <FrequencySelect
-                        value={fl.amount.frequency}
-                        onChange={(frequency) =>
-                          patch(
-                            {
-                              amount: {
-                                ...(fl.amount as {
-                                  kind: "amount";
-                                  amount: { value: number; basis: "real" };
-                                }),
-                                frequency,
-                              },
-                            } as Partial<Flow>,
-                            "Edit frequency",
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                ) : fl.amount.kind === "percentOfBalance" ? (
-                  <PercentInput
-                    aria-label="Share of balance"
-                    className="w-[120px]"
-                    value={fl.amount.share}
-                    onValueChange={(v) =>
-                      patch(
-                        { amount: { kind: "percentOfBalance", share: v ?? 0 } } as Partial<Flow>,
-                        "Edit share",
-                        "share",
-                      )
-                    }
-                  />
-                ) : null}
-              </div>
-            )}
-          </FormField>
-          <EnumField
-            label="Tax"
-            help="Auto detects pension-to-ISA style moves and Roth conversions."
-            value={fl.taxHandling}
-            onChange={(taxHandling) => patch({ taxHandling } as Partial<Flow>, "Edit tax handling")}
-            options={[
-              { value: "auto", label: "Auto" },
-              { value: "taxable", label: "Taxable" },
-              { value: "tax-exempt", label: "Tax-exempt" },
-            ]}
-          />
-        </FormSection>
+
+          <FormSection title="When">
+            {fStart}
+            {fEnd}
+          </FormSection>
+
+          {fNotes}
+        </>
       )}
-
-      <FormSection title="When">
-        <DateRefField
-          label="Starts"
-          value={fl.range.start}
-          allowNever={false}
-          onChange={(start) => patch({ range: { ...fl.range, start } }, "Edit start")}
-        />
-        <DateRefField
-          label="Ends"
-          value={fl.range.end}
-          onChange={(end) => patch({ range: { ...fl.range, end } }, "Edit end")}
-        />
-      </FormSection>
-
-      <FormSection title="Notes">
-        <Textarea
-          aria-label="Notes"
-          value={fl.notes ?? ""}
-          onChange={(e) => patch({ notes: e.target.value || undefined }, "Edit notes", "notes")}
-        />
-      </FormSection>
     </SheetContent>
   );
 }

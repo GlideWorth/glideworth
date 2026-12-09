@@ -591,6 +591,7 @@ export function DashboardView() {
                 mode="netWorth"
                 kind="bar"
                 compact
+                legend
                 height={260}
               />
             ) : null}

@@ -149,6 +149,8 @@ export interface BalanceMatch {
   before: number;
   after: number;
   delta: number;
+  /** Currency of the matched account or debt (absent: the household currency). */
+  currency?: string;
 }
 
 export interface Reconciliation {
@@ -192,12 +194,30 @@ export function reconcileBalances(
   const debts = new Map(doc.finances.debts.map((d) => [normName(d.name), d]));
   const byId = new Map<
     string,
-    { entity: "account" | "debt"; id: string; name: string; balance: number }
+    {
+      entity: "account" | "debt";
+      id: string;
+      name: string;
+      balance: number;
+      currency?: string | undefined;
+    }
   >();
   for (const a of doc.finances.accounts)
-    byId.set(a.id, { entity: "account", id: a.id, name: a.name, balance: a.balance });
+    byId.set(a.id, {
+      entity: "account",
+      id: a.id,
+      name: a.name,
+      balance: a.balance,
+      currency: a.currency,
+    });
   for (const d of doc.finances.debts)
-    byId.set(d.id, { entity: "debt", id: d.id, name: d.name, balance: d.balance });
+    byId.set(d.id, {
+      entity: "debt",
+      id: d.id,
+      name: d.name,
+      balance: d.balance,
+      currency: d.currency,
+    });
 
   const matched: BalanceMatch[] = [];
   const created: Reconciliation["created"] = [];
@@ -234,6 +254,7 @@ export function reconcileBalances(
         before: target.balance,
         after,
         delta: after - target.balance,
+        ...(target.currency ? { currency: target.currency } : {}),
       });
       continue;
     }

@@ -242,7 +242,29 @@ describe("solvers and guardrails as jobs on the real engine", () => {
     expect(g.job.status).toBe("succeeded");
     expect(g.result).toMatchObject({
       current: { action: expect.stringMatching(/hold|cut|raise/) },
+      withdrawalRateBand: { cutAbove: expect.any(Number), raiseBelow: expect.any(Number) },
     });
+  }, 120_000);
+
+  it("a plan with guardrails switched on but not worked out yet still simulates (strict)", async () => {
+    const cs = await post<{ id: string }>(`${P}/change-sets`, {
+      ops: [
+        {
+          op: "add",
+          path: "/riskGuardrails",
+          value: { enabled: true, start: { kind: "planStart", offsetMonths: 0 } },
+        },
+      ],
+      summary: "Guardrails on",
+    });
+    expect(cs.status).toBe(201);
+    expect((await post(`/api/v1/change-sets/${cs.json.id}/apply`)).status).toBe(200);
+    const sim = await post<{ warnings: { refs: string[]; message: string }[] }>(`${P}/simulate`);
+    expect(sim.status).toBe(200);
+    const w = sim.json.warnings.find((x) => x.refs.includes("riskGuardrails"));
+    expect(w?.message).toMatch(/guardrails are switched on but have not been worked out/i);
+    const mc = await run("monte-carlo", MC);
+    expect(mc.job.status).toBe("succeeded");
   }, 120_000);
 
   it("optimises the tax strategy for the UK sample and compares custom candidates", async () => {

@@ -3,6 +3,7 @@
  * conflict banner, undo/redo (buttons + Cmd/Ctrl+Z), and the frame that mounts autosave.
  * Toasts, confirmations and the command palette are mounted once, globally, by the app shell.
  */
+import { useHeldFieldErrors } from "../../../lib/field-errors";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -132,6 +133,7 @@ export function SaveIndicator({ keys }: { keys: EntityKey[] }) {
   const invalid = pick("invalid");
   const saving = pick("saving");
   const local = pick("local");
+  const held = useHeldFieldErrors();
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((x) => x + 1), 30_000);
@@ -152,10 +154,16 @@ export function SaveIndicator({ keys }: { keys: EntityKey[] }) {
     text = "Not saved";
     tone = "text-negative";
     detail = error.message;
-  } else if (invalid && dirtyCount) {
+  } else if ((invalid && dirtyCount) || held) {
     icon = <AlertTriangle className="size-3.5" />;
-    text = invalid.message ?? "Fix errors to save";
+    text =
+      invalid && dirtyCount
+        ? (invalid.message ?? "Fix errors to save")
+        : `Not saved: ${held} ${held === 1 ? "field needs" : "fields need"} fixing`;
     tone = "text-warning";
+    if (!invalid?.rejected)
+      detail =
+        "Your other changes are saved. A field marked in red keeps what you typed, and is saved once it is fixed.";
   } else if (saving) {
     icon = <Loader2 className="size-3.5 animate-spin" />;
     text = "Saving…";

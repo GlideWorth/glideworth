@@ -76,6 +76,11 @@ export const GuardrailsResult = z
      */
     targetReachable: z.boolean().optional(),
     evaluations: z.number().int().optional(),
+    /**
+     * The withdrawal-rate band these guardrails give (`Plan.riskGuardrails.withdrawalRateBand`):
+     * store it on the plan so the engine applies the guardrails year by year.
+     */
+    withdrawalRateBand: z.object({ cutAbove: z.number(), raiseBelow: z.number() }).optional(),
   })
   .meta({ id: "GuardrailsResult" });
 export type GuardrailsResult = z.infer<typeof GuardrailsResult>;
@@ -270,6 +275,15 @@ export async function evaluateGuardrails(
   const sim = deps.simulate ?? ((i: SimulationInput) => coreSimulate(i));
   const wrLow = lowerPortfolio ? recommendedSpending / lowerPortfolio : Number.POSITIVE_INFINITY;
   const wrHigh = upperPortfolio ? recommendedSpending / upperPortfolio : 0;
+  const pathBand = {
+    // Rate is capped at 10 (1,000%): with no lower threshold the band never cuts.
+    cutAbove: Number.isFinite(wrLow) ? Math.min(10, wrLow) : 10,
+    raiseBelow: Math.min(10, wrHigh),
+  };
+  const withdrawalRateBand = bandFromStart(sim, recInput, g, pathBand, portfolio, {
+    lowerPortfolio,
+    upperPortfolio,
+  });
   const guarded: SimulationInput = {
     ...recInput,
     plan: {
@@ -278,11 +292,7 @@ export async function evaluateGuardrails(
         ...g,
         enabled: true,
         start: { kind: "planStart", offsetMonths: 0 },
-        withdrawalRateBand: {
-          // Rate is capped at 10 (1,000%): with no lower threshold the band never cuts.
-          cutAbove: Number.isFinite(wrLow) ? Math.min(10, wrLow) : 10,
-          raiseBelow: Math.min(10, wrHigh),
-        },
+        withdrawalRateBand: pathBand,
       },
     },
     options: { ...recInput.options, trace: "summary", lean: false },
@@ -351,6 +361,48 @@ export async function evaluateGuardrails(
     currentSuccessRate: s0,
     targetReachable,
     evaluations,
+    withdrawalRateBand,
+  };
+}
+
+/**
+ * The band to store on the plan. The thresholds above are in today's terms (today's spending over
+ * today's portfolio), but the guardrails apply from `g.start`, often retirement years away, when
+ * the withdrawal rate is a different number. So the band keeps the thresholds' proportions (cut
+ * when the portfolio is `portfolio / lowerPortfolio` times smaller than planned, raise when it is
+ * `portfolio / upperPortfolio` times larger) around the plan's own withdrawal rate in the first
+ * year the guardrails apply, at the recommended spending. Without that year (start after the
+ * plan ends, nothing invested) it falls back to the today's-terms band.
+ */
+function bandFromStart(
+  sim: (i: SimulationInput) => ReturnType<typeof coreSimulate>,
+  recInput: SimulationInput,
+  g: RiskGuardrails,
+  fallback: { cutAbove: number; raiseBelow: number },
+  portfolio: number,
+  t: { lowerPortfolio: number | null; upperPortfolio: number | null },
+): { cutAbove: number; raiseBelow: number } {
+  // A probe band of zero with a zero step "cuts" by nothing every year, so the engine traces its
+  // own withdrawal rate for each guarded year without changing the projection.
+  const probe = sim({
+    ...recInput,
+    plan: {
+      ...recInput.plan,
+      riskGuardrails: {
+        ...g,
+        enabled: true,
+        adjustmentStep: 0,
+        floor: undefined,
+        withdrawalRateBand: { cutAbove: 0, raiseBelow: 0 },
+      },
+    },
+    options: { ...recInput.options, trace: "summary", lean: false },
+  });
+  const wr = probe.trace.find((x) => x.code === "GUARDRAIL_CUT")?.data?.withdrawalRate;
+  if (typeof wr !== "number" || !Number.isFinite(wr) || wr <= 0 || portfolio <= 0) return fallback;
+  return {
+    cutAbove: t.lowerPortfolio ? Math.min(10, (wr * portfolio) / t.lowerPortfolio) : 10,
+    raiseBelow: t.upperPortfolio ? Math.min(10, (wr * portfolio) / t.upperPortfolio) : 0,
   };
 }
 

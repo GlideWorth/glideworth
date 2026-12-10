@@ -47,7 +47,7 @@ import {
 import { usePlan, useUpdatePlan } from "../components/plan-context";
 import { useEditorStore } from "../state/doc-store";
 import { HELP } from "../state/labels";
-import { useIssues } from "../state/validation";
+import { useIssues, withDefaults } from "../state/validation";
 import { InflationCategoriesCard, PlanFxCard } from "./assumption-extras";
 
 const MONTHS = [
@@ -131,7 +131,7 @@ export function AssumptionsSection() {
               variant="ghost"
               onClick={() =>
                 set(
-                  Assumptions.parse({
+                  withDefaults(Assumptions, {
                     ...a,
                     inflation: undefined,
                     stockReturn: undefined,
@@ -272,6 +272,7 @@ export function AssumptionsSection() {
             <FormField label="Bond share">
               {(id) => (
                 <PercentInput
+                  share
                   id={id}
                   className="w-[120px]"
                   value={b.share}
@@ -303,7 +304,7 @@ export function AssumptionsSection() {
                 }
                 getValue={(p) => p.value}
                 setValue={(p, v) => ({ ...p, value: v })}
-                kind="percent"
+                kind="share"
                 make={() => ({
                   at: { kind: "planStart", offsetMonths: 12 * 10 * b.points.length },
                   value: 0.4,
@@ -869,6 +870,7 @@ export function TaxesSection() {
                 <FormField label="Share of gains taxed">
                   {(id) => (
                     <PercentInput
+                      share
                       id={id}
                       value={custom.capitalGainsInclusion}
                       onValueChange={(v) =>
@@ -1316,6 +1318,7 @@ export function TaxesSection() {
             <FormField label="Left to charity">
               {(id) => (
                 <PercentInput
+                  share
                   id={id}
                   value={t.estate.charitableShare}
                   onValueChange={(v) =>
@@ -1750,6 +1753,8 @@ export function MonteCarloSection() {
                   }
                 />
                 <PercentInput
+                  min={0}
+                  max={2}
                   aria-label={`${k} standard deviation`}
                   value={d[k].stdDev}
                   onValueChange={(v) =>
@@ -1942,6 +1947,8 @@ export function MonteCarloSection() {
                     />
                   ) : (
                     <PercentInput
+                      min={-Infinity}
+                      max={Infinity}
                       aria-label={`${c.name} threshold`}
                       decimals={0}
                       value={c.threshold}

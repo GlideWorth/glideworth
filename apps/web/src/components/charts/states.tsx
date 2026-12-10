@@ -25,6 +25,20 @@ export function notImplementedInfo(e: unknown): { feature: string; workstream: s
   return null;
 }
 
+/**
+ * A plain sentence for a feature the engine does not include yet, saying what the user can change.
+ * Never shows the engine's internal feature id.
+ */
+export function plainNotImplemented(feature: string): string {
+  if (feature === "engine.historicalDeterministic")
+    return "One of the plan's return assumptions follows a historical sequence that could not be loaded. Choose a fixed rate for it in the plan editor (Assumptions).";
+  if (feature === "solvers.riskGuardrails")
+    return "Spending guardrails have not been worked out for this plan. Open the plan editor (Withdrawals, Risk-based guardrails) to work them out, or switch them off.";
+  if (feature.startsWith("tax."))
+    return "Tax for the country this plan uses is not built into this version of Glideworth yet. Choose a supported country in Settings.";
+  return "This plan uses a setting this version of Glideworth cannot work out yet. Undo your last change in the plan editor, or switch that setting off.";
+}
+
 export function ChartLoading({ label = "Simulating in a background worker…", height = 280 }) {
   return (
     <div
@@ -91,15 +105,7 @@ export function NotAvailable({
         ) : undefined
       }
     >
-      {info ? (
-        <>
-          This view needs a part of the engine (
-          <code className="text-[11.5px]">{info.feature}</code>) that this version of Glideworth
-          does not include yet.
-        </>
-      ) : (
-        "This part of the engine is still being built."
-      )}
+      {info ? plainNotImplemented(info.feature) : "This part of Glideworth is still being built."}
     </EmptyState>
   );
 }

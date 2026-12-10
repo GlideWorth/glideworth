@@ -971,6 +971,7 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
               ) : fl.method.kind === "percentOfRemaining" ||
                 fl.method.kind === "percentOfBalance" ? (
                 <PercentInput
+                  share
                   aria-label="Share"
                   className="w-[120px]"
                   value={fl.method.share}
@@ -1132,6 +1133,7 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                 </div>
               ) : fl.amount.kind === "percentOfBalance" ? (
                 <PercentInput
+                  share
                   aria-label="Share of balance"
                   className="w-[120px]"
                   value={fl.amount.share}
@@ -1413,6 +1415,7 @@ function ContributionMethodEditor({
       ) : m.kind === "percentOfIncome" ? (
         <div className="flex flex-wrap items-center gap-2">
           <PercentInput
+            share
             aria-label="Share of salary"
             className="w-[110px]"
             value={m.share}
@@ -1438,6 +1441,7 @@ function ContributionMethodEditor({
         </div>
       ) : m.kind === "percentOfRemaining" ? (
         <PercentInput
+          share
           aria-label="Share of what's left"
           className="w-[120px]"
           value={m.share}
@@ -1503,6 +1507,7 @@ function MatchTiers({
             <FormField label={i === 0 ? "On the first share of pay" : "On the next share of pay"}>
               {(fid) => (
                 <PercentInput
+                  share
                   id={fid}
                   value={t.bandShareOfPay}
                   onValueChange={(v) => edit(i, { bandShareOfPay: v ?? 0 }, "band")}

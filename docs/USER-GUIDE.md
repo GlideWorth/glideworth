@@ -127,6 +127,12 @@ them ("$106,080 a year today, including $34,680 of loan payments"), using the pl
 one; an item the plan leaves out is shown but not counted. Amounts are in the loan's own currency and converted
 with your exchange rates for the yearly figure. The timeline does not draw them.
 
+**Items in another currency.** An income, expense, account, property or debt in its own currency is shown in
+that currency everywhere it is listed ("€9,000 /yr", "Taxable brokerage · £164,000"). The Income and Expenses
+figures at the top convert each such item to your household currency with your exchange rates, the way the
+projection does. An item whose currency has no exchange rate yet is left out of that figure, and the figure says
+so ("€9,000 is not included: EUR has no exchange rate to USD"); add the rate on Current finances.
+
 **The plan editor's chart and timeline.** At the top of the plan editor ("Your plan" in Simple view) a chart
 shows what you have over time, and the timeline of your milestones, income, spending and saving sits right under
 it on the same time axis: a bar that ends in 2035 lines up with 2035 on the chart. The chart stays pinned at the
@@ -149,6 +155,13 @@ short note above it says what you changed (for example "Living expenses: $5,200/
 when you can stop working, what is left at the end of the plan and the chance it lasts, each as before → after.
 Only outcomes that changed are listed. The chance of success is worked out a moment after you stop editing, so it
 appears last. **Undo** in the note takes the change back; the cross closes the note. The next edit replaces it.
+
+**Percentages and saving.** Type percentages as you would say them: 30 for 30%. Fields that are a share of a
+whole (a bond share, occupancy, the share of a home that is let) accept 0 to 100%; rates such as growth or
+interest accept -100% to 1,000%. A value outside that range stays in the field with a red note under it saying
+what is allowed, and is not used until you fix it. Everything else you change keeps saving as usual. While a field
+needs fixing, the save label above the page says so ("Not saved: 1 field needs fixing"), and leaving or reloading
+the page asks you to confirm first.
 
 **Hiding amounts.** To share your screen with a partner or an adviser, stream, or post a screenshot without
 showing what you have, press **⇧H** (or the eye in the top bar, or **Hide amounts** in Settings → Appearance).
@@ -373,6 +386,17 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
   number. The lightest band, the luckiest trials between the 75th and 95th percentile, can then run off the
   top. Tick **Show full range** to scale the chart to the 95th percentile instead. The tooltip always shows
   every percentile.
+
+### Spending guardrails
+
+Plan editor → Withdrawals → **Risk-based guardrails** cuts or raises flexible spending when the plan drifts
+off track. Switching **Use guardrails** on works out, in the background, when that should happen: it runs the
+chance of success for your plan and turns your guardrails (for example 70% and 95%) into two withdrawal
+rates, shown on the card: "Spending is cut when withdrawals go above 8.1% of your investments in a year, and
+raised when they fall below 3.2%." The rates are set around what your plan withdraws in the first year the
+guardrails apply (usually retirement). Changing any guardrail setting works them out again; **Work out again**
+does it after other changes to the plan. Until they are worked out, every page projects the plan without
+adjusting spending and says so in a note.
 
 ### Reading the charts
 

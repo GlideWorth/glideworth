@@ -149,7 +149,7 @@ function CostRow({
         <div className="truncate text-[12.5px] font-medium text-ink">{e.name}</div>
         <div className="text-[11.5px] text-ink-3">
           <span className="num">
-            {f.money(e.amount.value)}
+            {f.moneyIn(e.amount.value, e.currency ?? f.currency)}
             {per}
           </span>
           {span ? ` · ages ${f.number(span.from, 1)}–${f.number(span.to, 1)}` : ""}

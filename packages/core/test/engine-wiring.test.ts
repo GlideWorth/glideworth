@@ -871,7 +871,23 @@ describe("risk guardrails applied by the engine", () => {
     expect(period(r, 2029).totals.netWorth).toBeGreaterThan(period(run(), 2029).totals.netWorth);
     expectInvariants(r);
   });
-  it("without a band the engine reports the feature as not modelled (non-strict)", () => {
-    expect(run().warnings.some((w) => w.code === "FEATURE_NOT_MODELLED")).toBe(true);
+  it("without a band the plan still projects, strict or not, with a plain warning and no spending change", () => {
+    const strict = simulate(
+      sim({
+        accounts: [acct("c", "cash", 0), acct("inv", "taxable", 500_000)],
+        plan: {
+          expenses: [{ ...expense("fun", 40_000), spendingType: "discretionary" }],
+          riskGuardrails: { enabled: true, start: { kind: "planStart" } },
+        },
+        years: 3,
+        options: { strict: true },
+      }),
+    );
+    const w = strict.warnings.filter((x) => x.refs.includes("riskGuardrails"));
+    expect(w).toHaveLength(1);
+    expect(w[0]!.message).not.toMatch(/solvers\.|evaluateGuardrails|not modelled/);
+    expect(strict.warnings.some((x) => x.code === "FEATURE_NOT_MODELLED")).toBe(false);
+    expect(strict.trace.some((t) => t.code === "GUARDRAIL_CUT")).toBe(false);
+    expect(run().warnings.some((x) => x.refs.includes("riskGuardrails"))).toBe(true);
   });
 });

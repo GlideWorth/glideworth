@@ -13,7 +13,8 @@ import {
   type RiskGuardrails,
   type WithdrawalStrategy,
 } from "@glideworth/core";
-import { Plus, RotateCcw, X } from "lucide-react";
+import { Loader2, Plus, RotateCcw, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActionMenu,
   ActionMenuContent,
@@ -29,10 +30,17 @@ import { AmountInput, NumberInput, PercentInput } from "../../../components/ui/n
 import { FieldGrid } from "../../../components/ui/sheet";
 import { moveItem, SortableList } from "../../../components/ui/sortable-list";
 import { SwitchField } from "../../../components/ui/switch";
+import { useFormat } from "../../../lib/workspace";
 import { DateRefField, EnumField, FormField } from "../components/form";
 import { usePlan, useUpdatePlan } from "../components/plan-context";
 import { useEditorStore } from "../state/doc-store";
 import { DRAWDOWN_HINT, DRAWDOWN_LABEL, HELP } from "../state/labels";
+import {
+  defaultGuardrails,
+  editGuardrailSettings,
+  guardrailsValid,
+  workOutGuardrailBand,
+} from "./guardrail-band";
 import { deepEqual } from "../state/merge";
 
 const ALL_CATEGORIES = Object.keys(DRAWDOWN_LABEL) as DrawdownCategory[];
@@ -504,6 +512,7 @@ function StrategyCard() {
                 <FormField label="Floor vs last year">
                   {(id) => (
                     <PercentInput
+                      share
                       id={id}
                       value={rule.minShareOfPrevious}
                       onValueChange={(v) =>
@@ -547,6 +556,7 @@ function StrategyCard() {
                 <FormField label="Stock share" hint="Blank = from your allocation.">
                   {(id) => (
                     <PercentInput
+                      share
                       id={id}
                       value={rule.stockShare ?? null}
                       onValueChange={(v) =>
@@ -668,6 +678,7 @@ function FlexCard() {
                 >
                   When markets are down
                   <PercentInput
+                    share
                     aria-label="Drawdown from peak"
                     className="w-[96px]"
                     value={r.drawdown}
@@ -684,6 +695,7 @@ function FlexCard() {
                   />
                   from their peak, cut by
                   <PercentInput
+                    share
                     aria-label="Cut"
                     className="w-[96px]"
                     value={r.cut}
@@ -765,11 +777,45 @@ function FlexCard() {
 function GuardrailsCard() {
   const plan = usePlan();
   const update = useUpdatePlan();
+  const f = useFormat();
+  const [band, setBand] = useState<{ running: boolean; error: string | null }>({
+    running: false,
+    error: null,
+  });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
   if (!plan) return null;
   const g = plan.riskGuardrails;
-  const retire = plan.milestones.find((m) => m.kind === "retirement");
-  const set = (v: Partial<RiskGuardrails>, label: string, key?: string) =>
-    update((p) => ({ ...p, riskGuardrails: { ...p.riskGuardrails!, ...v } }), label, key);
+  const planId = plan.id;
+  const workOut = (next: RiskGuardrails, delay = 0) => {
+    if (timer.current) clearTimeout(timer.current);
+    if (!next.enabled || !guardrailsValid(next)) {
+      setBand({ running: false, error: null });
+      return;
+    }
+    setBand({ running: true, error: null });
+    timer.current = setTimeout(() => {
+      void workOutGuardrailBand(planId, next).then((error) => {
+        const cur = useEditorStore
+          .getState()
+          .draft?.plans.find((p) => p.id === planId)?.riskGuardrails;
+        // A newer request is still running unless this one stored a band or failed.
+        if (error !== null || cur?.withdrawalRateBand || !cur?.enabled)
+          setBand({ running: false, error });
+      });
+    }, delay);
+  };
+  const set = (v: Partial<RiskGuardrails>, label: string, key?: string) => {
+    if (!plan.riskGuardrails) return;
+    const next = editGuardrailSettings(plan.riskGuardrails, v);
+    update((p) => ({ ...p, riskGuardrails: next }), label, key);
+    if (!next.withdrawalRateBand) workOut(next, 700);
+  };
   return (
     <Card>
       <CardHeader
@@ -788,28 +834,27 @@ function GuardrailsCard() {
         <SwitchField
           label="Use guardrails"
           checked={!!g?.enabled}
-          onCheckedChange={(on) =>
+          onCheckedChange={(on) => {
+            const next = plan.riskGuardrails
+              ? { ...plan.riskGuardrails, enabled: on }
+              : { ...defaultGuardrails(plan), enabled: on };
             update(
-              (p) => ({
-                ...p,
-                riskGuardrails: p.riskGuardrails
-                  ? { ...p.riskGuardrails, enabled: on }
-                  : {
-                      enabled: on,
-                      start: retire
-                        ? { kind: "milestone", milestoneId: retire.id, offsetMonths: 0 }
-                        : { kind: "planStart", offsetMonths: 0 },
-                      targetSuccess: 0.8,
-                      lowerGuardrail: 0.7,
-                      upperGuardrail: 0.95,
-                      adjustmentStep: 0.1,
-                      scope: "discretionary",
-                    },
-              }),
+              (p) => ({ ...p, riskGuardrails: next }),
               on ? "Enable guardrails" : "Disable guardrails",
-            )
-          }
+            );
+            if (on && !next.withdrawalRateBand) workOut(next);
+            else if (!on) workOut(next);
+          }}
         />
+        {g?.enabled ? (
+          <GuardrailBandStatus
+            g={g}
+            running={band.running}
+            error={band.error}
+            percent={(v) => f.percent(v, 1)}
+            onWorkOut={() => workOut(g)}
+          />
+        ) : null}
         {g?.enabled ? (
           <div className="mt-3 grid gap-3">
             <DateRefField
@@ -822,6 +867,7 @@ function GuardrailsCard() {
               <FormField label="Lower guardrail">
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     decimals={0}
                     value={g.lowerGuardrail}
@@ -832,6 +878,7 @@ function GuardrailsCard() {
               <FormField label="Target">
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     decimals={0}
                     value={g.targetSuccess}
@@ -842,6 +889,7 @@ function GuardrailsCard() {
               <FormField label="Upper guardrail">
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     decimals={0}
                     value={g.upperGuardrail}
@@ -852,6 +900,7 @@ function GuardrailsCard() {
               <FormField label="Step size">
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     decimals={0}
                     value={g.adjustmentStep}
@@ -905,6 +954,64 @@ function GuardrailsCard() {
         ) : null}
       </div>
     </Card>
+  );
+}
+
+/** Whether the guardrails' withdrawal-rate band is worked out, and what it is, in plain words. */
+function GuardrailBandStatus({
+  g,
+  running,
+  error,
+  percent,
+  onWorkOut,
+}: {
+  g: RiskGuardrails;
+  running: boolean;
+  error: string | null;
+  percent: (v: number) => string;
+  onWorkOut: () => void;
+}) {
+  const b = g.withdrawalRateBand;
+  if (!guardrailsValid(g)) return null;
+  return (
+    <div
+      className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2/60 px-3 py-2 text-[12.5px] text-ink-2"
+      aria-live="polite"
+    >
+      {running ? (
+        <>
+          <Loader2 className="size-3.5 animate-spin" /> Working out when to cut and raise spending…
+        </>
+      ) : error ? (
+        <>
+          <span className="text-negative">{error}</span>
+          <Button size="sm" variant="secondary" onClick={onWorkOut}>
+            Try again
+          </Button>
+        </>
+      ) : b ? (
+        <>
+          <span>
+            Spending is cut when withdrawals go above{" "}
+            <span className="num font-semibold text-ink">
+              {b.cutAbove >= 10 ? "—" : percent(b.cutAbove)}
+            </span>{" "}
+            of your investments in a year, and raised when they fall below{" "}
+            <span className="num font-semibold text-ink">{percent(b.raiseBelow)}</span>.
+          </span>
+          <Button size="sm" variant="ghost" onClick={onWorkOut}>
+            Work out again
+          </Button>
+        </>
+      ) : (
+        <>
+          <span>Not worked out yet, so spending is not being adjusted.</span>
+          <Button size="sm" variant="secondary" onClick={onWorkOut}>
+            Work them out
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 

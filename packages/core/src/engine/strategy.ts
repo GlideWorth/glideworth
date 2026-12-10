@@ -27,7 +27,7 @@ import {
   type PeriodState,
   type StrategyState,
   traceEvent,
-  unsupported,
+  warnOnce,
 } from "./context.js";
 import { resolveRef } from "./milestones.js";
 import type { ExpenseLine } from "./types.js";
@@ -186,12 +186,16 @@ function applyRiskGuardrails(ctx: EngineContext, ps: PeriodState): void {
   const g = ctx.plan.riskGuardrails;
   if (!g?.enabled) return;
   if (!g.withdrawalRateBand) {
-    unsupported(
-      ctx,
-      "solvers.riskGuardrails",
-      "d",
-      "run evaluateGuardrails to derive the withdrawal-rate band",
-    );
+    // Valid plan data (the band is worked out separately, by evaluateGuardrails), so never an
+    // error, strict or not: spending simply is not adjusted until the band exists.
+    warnOnce(ctx, "guardrails-no-band", {
+      code: "ASSUMPTION",
+      severity: "warning",
+      message:
+        "Spending guardrails are switched on but have not been worked out for this plan yet, so spending was not adjusted. Work them out in the plan editor (Withdrawals, Risk-based guardrails) or with the guardrails analysis.",
+      periodIndex: null,
+      refs: ["riskGuardrails"],
+    });
     return;
   }
   const s = resolveRef(ctx, g.start);

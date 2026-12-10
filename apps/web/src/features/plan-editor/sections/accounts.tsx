@@ -45,7 +45,7 @@ import {
   otherCountryAccountTypeGroups,
 } from "../state/labels";
 import { deepEqual } from "../state/merge";
-import { useIssues } from "../state/validation";
+import { useIssues, withDefaults } from "../state/validation";
 
 type Key = keyof AccountBehaviour;
 
@@ -132,7 +132,8 @@ export function AccountsSection() {
                         {a.name}
                       </div>
                       <div className="truncate text-[11.5px] text-ink-3">
-                        {ACCOUNT_TYPE_INFO[a.type].label} · {f.money(a.balance)}
+                        {ACCOUNT_TYPE_INFO[a.type].label} ·{" "}
+                        {f.moneyIn(a.balance, a.currency ?? f.currency)}
                       </div>
                     </button>
                     {!included ? (
@@ -266,7 +267,7 @@ function OverrideSheet({ id, onClose }: { id: string | null; onClose: () => void
   const content = (() => {
     if (!plan || !account) return null;
     const patch: AccountBehaviourPatch = plan.accountSettings[account.id] ?? {};
-    const effective = AccountBehaviour.parse({ ...account.behaviour, ...patch });
+    const effective = withDefaults(AccountBehaviour, { ...account.behaviour, ...patch });
     const write = (next: AccountBehaviourPatch, label: string) =>
       update(
         (p) => {

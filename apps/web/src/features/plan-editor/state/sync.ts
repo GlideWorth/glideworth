@@ -13,11 +13,13 @@ import { z } from "zod";
 import { toast } from "../../../components/ui/toaster";
 import { ApiRequestError, api, type FinancePath, isMissingRoute } from "../../../lib/api";
 import { DEMO_KEYS, isDemo } from "../../../lib/demo";
+import { heldFieldErrors } from "../../../lib/field-errors";
 import { useWorkspace, type Workspace } from "../../../lib/workspace";
 import {
   commitSaved,
   dirtyKeys,
   type EditorState,
+  type EntitySave,
   type EntityKey,
   getEntity,
   type HouseholdEntity,
@@ -30,6 +32,7 @@ import {
   useEditorStore,
 } from "./doc-store";
 import { deepEqual, merge3 } from "./merge";
+import { onlyItemIssues, savablePart } from "./partial-save";
 import { validate } from "./validation";
 
 const HouseholdBundle = z.object({ household: Household, finances: CurrentFinances });
@@ -97,6 +100,17 @@ function persistDrafts(s: EditorState) {
   writeJson(draftsKey(s.householdId), out);
 }
 
+/**
+ * A stored draft that can be put back on screen: a valid one, or one whose only problems are
+ * fields the user had not fixed yet (the rest of it is sound), so a reload never throws away an
+ * edit in progress.
+ */
+function restorable<T>(schema: z.ZodType<T>, raw: unknown): T | null {
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  return onlyItemIssues(schema, raw) ? (raw as T) : null;
+}
+
 /** Re-apply drafts saved by a previous session when they still sit on the server's version. */
 export function restoreDrafts(
   doc: GlideworthDocument,
@@ -108,17 +122,17 @@ export function restoreDrafts(
   let dropped = 0;
   if (stored.household) {
     const serverStamp = doc.household.updatedAt ?? doc.finances.updatedAt ?? null;
-    const parsed = HouseholdBundle.safeParse(stored.household.value);
-    if (parsed.success && stored.household.baseUpdatedAt === serverStamp) {
-      draft = setEntity(draft, "household", parsed.data);
+    const restored = restorable(HouseholdBundle, stored.household.value);
+    if (restored && stored.household.baseUpdatedAt === serverStamp) {
+      draft = setEntity(draft, "household", restored);
       keys.push("household");
     } else dropped++;
   }
   for (const [id, d] of Object.entries(stored.plans)) {
     const server = doc.plans.find((p) => p.id === id);
-    const parsed = Plan.safeParse(d.value);
-    if (server && parsed.success && server.version === d.baseVersion) {
-      draft = setEntity(draft, `plan:${id}`, parsed.data);
+    const restored = server ? restorable(Plan, d.value) : null;
+    if (server && restored && server.version === d.baseVersion) {
+      draft = setEntity(draft, `plan:${id}`, restored);
       keys.push(`plan:${id}`);
     } else dropped++;
   }
@@ -171,23 +185,41 @@ async function saveEntity(key: EntityKey) {
   if (!s.base || !s.draft) return;
   const st = s.save[key];
   if (st?.status === "conflict" || st?.status === "saving") return;
-  const value = getEntity(s.draft, key);
+  const draftValue = getEntity(s.draft, key);
   const baseValue = getEntity(s.base, key);
-  if (value === undefined) return;
+  if (draftValue === undefined) return;
 
-  const issues = key === "household" ? validate(HouseholdBundle, value) : validate(Plan, value);
-  if (issues.count) {
-    setSave(key, {
-      status: "invalid",
-      message: `${issues.count} ${issues.count === 1 ? "problem" : "problems"} to fix before saving`,
-    });
+  // A broken field holds back only its own item: the rest of the edit is saved without it, and the
+  // label keeps saying what still needs fixing.
+  const issues =
+    key === "household" ? validate(HouseholdBundle, draftValue) : validate(Plan, draftValue);
+  const invalid: EntitySave | null = issues.count
+    ? {
+        status: "invalid",
+        message: `Not saved: ${issues.count} ${issues.count === 1 ? "field needs" : "fields need"} fixing`,
+      }
+    : null;
+  const value = invalid
+    ? key === "household"
+      ? savablePart(HouseholdBundle, draftValue as HouseholdEntity, baseValue as HouseholdEntity)
+      : savablePart(Plan, draftValue as Plan, baseValue as Plan | undefined)
+    : draftValue;
+  if (invalid && (value === null || deepEqual(value, baseValue))) {
+    setSave(key, invalid);
     return;
   }
-  if (baseValue !== undefined && deepEqual(value, baseValue)) {
+  if (!invalid && baseValue !== undefined && deepEqual(value, baseValue)) {
     resolveEntity(key, baseValue, baseValue);
     return;
   }
+  await saveValue(key, s, value, baseValue);
+  // Saved what could be saved; the broken item is still waiting on screen.
+  const after = useEditorStore.getState().save[key]?.status;
+  if (invalid && after !== "conflict" && after !== "error" && after !== "invalid")
+    setSave(key, invalid);
+}
 
+async function saveValue(key: EntityKey, s: EditorState, value: unknown, baseValue: unknown) {
   if (s.source === "sample") {
     const stamp = new Date().toISOString();
     const stamped =
@@ -563,7 +595,8 @@ export function useEditorBridge() {
     const onUnload = (e: BeforeUnloadEvent) => {
       const st = useEditorStore.getState();
       persistDrafts(st);
-      const unsaved = dirtyKeys(st).some((k) => st.save[k]?.status !== "local");
+      const unsaved =
+        heldFieldErrors() > 0 || dirtyKeys(st).some((k) => st.save[k]?.status !== "local");
       if (unsaved) e.preventDefault();
     };
     window.addEventListener("beforeunload", onUnload);

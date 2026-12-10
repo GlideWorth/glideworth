@@ -9,7 +9,9 @@ import {
   guytonKlingerGuardrails,
   isUkPlan,
   optimiseTaxStrategy,
+  RiskGuardrails,
   sensitivityAnalysis,
+  simulate,
   ukDrawdownCandidates,
   ukStatePensionAge,
   type WithdrawalState,
@@ -258,6 +260,41 @@ describe("risk-based guardrails (shared simulation set)", () => {
       );
     expect(r.explanation).toMatch(/cut spending from £60,000 to about £/);
     expect(r.explanation).toMatch(/If your investments fall below £/);
+    // The band to store on the plan keeps the thresholds' proportions: cut when the portfolio is
+    // as far below plan as the lower threshold, raise when as far above as the upper one.
+    const band = r.withdrawalRateBand!;
+    expect(band.cutAbove / band.raiseBelow).toBeCloseTo(t.upperPortfolio! / t.lowerPortfolio!, 9);
+    expect(band.raiseBelow).toBeLessThan(band.cutAbove);
+  });
+
+  it("anchors the stored band at the year the guardrails start, so a plan on track holds there", async () => {
+    const later = { ...g, start: { kind: "planStart" as const, offsetMonths: 180 } };
+    const lo = await evaluateGuardrails(plan(2_000), g, {
+      evaluate: fakeMonteCarlo({ trials: 50 }),
+    });
+    const input = plan(lo.thresholds!.recommendedSpending - 20_000);
+    const r = await evaluateGuardrails(input, later, {
+      evaluate: fakeMonteCarlo({ trials: 50 }),
+    });
+    expect(r.current.action).toBe("hold");
+    const guarded = simulate({
+      ...input,
+      plan: {
+        ...input.plan,
+        riskGuardrails: {
+          ...RiskGuardrails.parse({ ...later, enabled: true }),
+          withdrawalRateBand: r.withdrawalRateBand,
+        },
+      },
+      options: { ...input.options, trace: "summary" },
+    });
+    // 15 years of withdrawals with no growth leave a smaller portfolio, so the withdrawal rate
+    // when the guardrails start is well above today's. The first guarded year still neither cuts
+    // nor raises: the band is anchored at the plan's own withdrawal rate there.
+    const acts = guarded.trace.filter(
+      (x) => x.code === "GUARDRAIL_CUT" || x.code === "GUARDRAIL_RAISE",
+    );
+    expect(acts.find((x) => x.periodIndex <= 16)).toBeUndefined();
   });
 
   it("holds when inside the band and raises when above it", async () => {

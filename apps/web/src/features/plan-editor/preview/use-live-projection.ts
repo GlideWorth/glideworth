@@ -15,6 +15,7 @@ import {
 } from "@glideworth/core";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
+import { plainNotImplemented } from "../../../components/charts/states";
 import { total } from "../../../lib/money";
 import { runSimulation, SimulationError } from "../../../workers/sim-client";
 import { useEditorStore } from "../state/doc-store";
@@ -63,8 +64,7 @@ function inputFor(doc: GlideworthDocument, plan: Plan): SimulationInput {
 
 function describeError(e: unknown): string {
   if (e instanceof SimulationError) {
-    if (e.payload.feature)
-      return `${e.payload.feature} is not modelled in this version of Glideworth yet.`;
+    if (e.payload.feature) return plainNotImplemented(e.payload.feature);
     return e.payload.message;
   }
   return e instanceof Error ? e.message : String(e);

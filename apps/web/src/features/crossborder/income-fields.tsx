@@ -145,6 +145,7 @@ export function IncomeCrossBorder({
               >
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     value={eos.basicShare}
                     onValueChange={(v) =>

@@ -112,7 +112,8 @@ import { type Issues, useIssues, validate } from "../state/validation";
 import { InflationCategorySelect } from "./assumption-extras";
 import { changedHidden, hiddenHasError, MoreOptions } from "../components/more-options";
 import { useViewMode } from "../../../lib/view-mode";
-import { mergeFxRates } from "@glideworth/core";
+import { type FxRate, mergeFxRates } from "@glideworth/core";
+import { toBase, type UnconvertedHolding, unconvertedSentence } from "../../../lib/fx-math";
 
 type Kind = "income" | "expense";
 type AnyEvent = IncomeEvent | ExpenseEvent;
@@ -294,6 +295,53 @@ export function eventFigureRejected(kind: Kind, event: AnyEvent): boolean {
   return issues.under("amount") !== undefined;
 }
 
+/**
+ * The currency an event's yearly figure (`annual`) is in: its own, or for a bonus set as a share of
+ * a salary, the salary's (the engine takes that share of the salary's converted amount).
+ */
+export function eventCurrency(
+  e: AnyEvent,
+  income: readonly IncomeEvent[] = [],
+): string | undefined {
+  const pb = percentBonus(e);
+  if (pb) return income.find((x) => x.id === pb.percentOfSalary.salaryIncomeId)?.currency;
+  return e.currency;
+}
+
+/**
+ * The yearly total of the events running at the plan start, in the household currency. Each
+ * foreign-currency item is converted with the plan's exchange rates at the start, as the projection
+ * does (household rates, plan pairs replacing them). An item whose currency has no rate is left out
+ * of the total and listed in `unconverted` instead of being counted at face value.
+ */
+export function eventsTotalNow(
+  kind: Kind,
+  items: readonly AnyEvent[],
+  income: readonly IncomeEvent[],
+  opts: { tctx: TimeContext; base: string; rates: readonly FxRate[] },
+): { total: number; unconverted: UnconvertedHolding[] } {
+  const { tctx, base, rates } = opts;
+  let total = 0;
+  const missing = new Map<string, number>();
+  for (const e of items) {
+    if (!e.enabled) continue;
+    const st = resolveRef(e.range.start, tctx);
+    const en = resolveRef(e.range.end, tctx);
+    const active = st !== null && st <= tctx.start && (en === null || en > tctx.start);
+    if (!active || eventFigureRejected(kind, e)) continue;
+    const yearly = annual(e, income) ?? 0;
+    const currency = eventCurrency(e, income);
+    const inBase = toBase(yearly, currency, base, rates);
+    if (inBase !== null) total += inBase;
+    else if (currency) missing.set(currency, (missing.get(currency) ?? 0) + yearly);
+  }
+  const unconverted = [...missing]
+    .filter(([, amount]) => amount !== 0)
+    .map(([currency, amount]) => ({ currency, amount }))
+    .sort((a, b) => a.currency.localeCompare(b.currency));
+  return { total, unconverted };
+}
+
 const INCOME_COMMON = [
   "id",
   "name",
@@ -414,16 +462,11 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
         : formatMonthIndex(s, f.locale)
       : `${fmt(s)}–${en === null ? "end" : fmt(en)}`;
   };
-  const totalNow = items
-    .filter((e) => e.enabled)
-    .reduce((s, e) => {
-      if (!tctx) return s;
-      const st = resolveRef(e.range.start, tctx);
-      const en = resolveRef(e.range.end, tctx);
-      const active = st !== null && st <= tctx.start && (en === null || en > tctx.start);
-      if (!active || eventFigureRejected(kind, e)) return s;
-      return s + (annual(e, plan.income) ?? 0);
-    }, 0);
+  const rates = finances ? mergeFxRates(finances.fxRates, plan.assumptions.fxRates) : [];
+  const { total: totalNow, unconverted } = tctx
+    ? eventsTotalNow(kind, items, plan.income, { tctx, base, rates })
+    : { total: 0, unconverted: [] };
+  const leftOut = unconvertedSentence(unconverted, base, (v, c) => f.moneyIn(v, c));
   return (
     <Card>
       <CardHeader
@@ -435,6 +478,7 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
               <span className="num text-[12px] font-normal text-ink-3">
                 {f.money(totalNow + loansNow)} a year today
                 {loansNow > 0 ? `, including ${f.money(loansNow)} of loan payments` : ""}
+                {leftOut ? `. ${leftOut.replace(/\.$/, "")}` : ""}
               </span>
             ) : null}
           </span>
@@ -533,7 +577,7 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
                     {rejected
                       ? "Not counted"
                       : yr !== null && (pb || e.frequency !== "yearly" || e.type === "hourly")
-                        ? `${pb ? "≈ " : ""}${f.money(yr, true)}/yr`
+                        ? `${pb ? "≈ " : ""}${f.moneyIn(yr, eventCurrency(e, plan.income) ?? base, true)}/yr`
                         : e.amount.basis === "nominal"
                           ? "future money"
                           : "today's money"}
@@ -794,7 +838,8 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
       ? incomeTypeOptions(ctx.household.location.country, event as IncomeEvent)
       : EXPENSE_TYPES.map((t) => ({ value: t.value, label: t.label }));
   const rangeEnd = end === null ? "never ends" : formatMonthIndex(end, f.locale);
-  const figure = rejected ? " · Invalid" : yr ? ` · ${f.money(yr)} a year` : "";
+  const yrCurrency = eventCurrency(event, plan.income) ?? f.currency;
+  const figure = rejected ? " · Invalid" : yr ? ` · ${f.moneyIn(yr, yrCurrency)} a year` : "";
   const timing =
     start !== null && tctx
       ? once
@@ -927,7 +972,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
           }
           hint={
             !rejected && yr !== null && (event.frequency !== "yearly" || event.type === "hourly")
-              ? `≈ ${f.money(yr)} a year`
+              ? `≈ ${f.moneyIn(yr, yrCurrency)} a year`
               : undefined
           }
         >
@@ -1471,6 +1516,7 @@ function SpendingSection({
         >
           {(fid) => (
             <PercentInput
+              share
               id={fid}
               className="w-[120px]"
               value={event.discretionaryShare ?? 0.5}
@@ -1527,7 +1573,7 @@ function BonusBasis({
   const peers = salaries.map((x) => ({
     id: x.id,
     name: x.name,
-    detail: f.money(annual(x) ?? x.amount.value),
+    detail: f.moneyIn(annual(x) ?? x.amount.value, x.currency ?? f.currency),
   }));
   const setLink = (next: typeof link, label: string, key?: string) =>
     set((e) => ({ ...e, percentOfSalary: next }) as AnyEvent, label, key);
@@ -1574,7 +1620,7 @@ function BonusBasis({
                   label: sourceOptionLabel(
                     x.id,
                     x.name,
-                    f.money(annual(x) ?? x.amount.value),
+                    f.moneyIn(annual(x) ?? x.amount.value, x.currency ?? f.currency),
                     peers,
                   ),
                 }))}
@@ -1587,7 +1633,7 @@ function BonusBasis({
             hint={
               rateError || annualAmount === null
                 ? undefined
-                : `≈ ${f.money(annualAmount)} a year today`
+                : `≈ ${f.moneyIn(annualAmount, salaries.find((x) => x.id === link.salaryIncomeId)?.currency ?? f.currency)} a year today`
             }
           >
             {(fid) => (
@@ -1664,6 +1710,7 @@ function IncomeSpecific({
             <FormField label="Share of full pay" error={issues.get("partTime.share")}>
               {(fid) => (
                 <PercentInput
+                  share
                   id={fid}
                   className="w-[120px]"
                   value={event.partTime!.share}
@@ -2024,6 +2071,7 @@ function IncomeSpecific({
             <FormField label="Expected share" help="Haircut for possible future benefit cuts.">
               {(fid) => (
                 <PercentInput
+                  share
                   id={fid}
                   value={est.expectedShare}
                   onValueChange={(v) =>
@@ -2206,6 +2254,7 @@ function IncomeSpecific({
         >
           {(fid) => (
             <PercentInput
+              share
               id={fid}
               className="w-[120px]"
               value={event.survivorShare ?? null}
@@ -2378,6 +2427,7 @@ function ExpenseSpecific({
             <FormField label="Advance credit taken">
               {(fid) => (
                 <PercentInput
+                  share
                   id={fid}
                   value={h.advanceCreditShare}
                   onValueChange={(v) =>

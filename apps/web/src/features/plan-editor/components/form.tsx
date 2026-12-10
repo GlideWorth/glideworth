@@ -208,7 +208,8 @@ export function DateRefField({
 
 // ------------------------------------------------------------------------------- schedules
 
-type PointKind = "percent" | "money" | "multiplier";
+/** "share" is a percentage of a whole, 0-100% (a glide path's bond share). */
+type PointKind = "percent" | "share" | "money" | "multiplier";
 
 export function SchedulePointsEditor<P extends { at: DateRef }>({
   points,
@@ -249,8 +250,9 @@ export function SchedulePointsEditor<P extends { at: DateRef }>({
                   allowNever={false}
                 />
                 <div className="w-[120px]">
-                  {kind === "percent" ? (
+                  {kind === "percent" || kind === "share" ? (
                     <PercentInput
+                      share={kind === "share"}
                       aria-label={`${label} ${i + 1} value`}
                       value={getValue(p)}
                       onValueChange={(v) =>

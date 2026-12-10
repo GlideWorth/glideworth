@@ -8,7 +8,8 @@
  * masks again on blur. Screen readers hear "amount hidden" instead of the dots.
  */
 import type { Amount, ValueBasis } from "@glideworth/core";
-import { type ComponentProps, useEffect, useId, useState } from "react";
+import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
+import { holdFieldError, releaseFieldError } from "../../lib/field-errors";
 import { cn } from "../../lib/cn";
 import {
   AMOUNT_MASK,
@@ -20,8 +21,15 @@ import {
 import { useFormat } from "../../lib/workspace";
 import { inputBase } from "./input";
 
-type BaseProps = Omit<ComponentProps<"input">, "value" | "onChange" | "prefix"> & {
+type BaseProps = Omit<ComponentProps<"input">, "value" | "onChange" | "prefix" | "min" | "max"> & {
   value: number | null;
+  /**
+   * Smallest and largest accepted value, in the units the field stores. Typed text outside them
+   * stays in the field with a message under it and is not passed on, so it can never reach the
+   * plan as an invalid value.
+   */
+  min?: number;
+  max?: number;
   onValueChange: (v: number | null) => void;
   decimals?: number;
   prefix?: string;
@@ -34,6 +42,8 @@ type BaseProps = Omit<ComponentProps<"input">, "value" | "onChange" | "prefix"> 
 export function NumberInput({
   value,
   onValueChange,
+  min,
+  max,
   decimals = 2,
   prefix,
   suffix,
@@ -49,54 +59,93 @@ export function NumberInput({
   const [text, setText] = useState(display(value));
   const [focused, setFocused] = useState(false);
   const maskNoteId = useId();
+  const errorId = useId();
+  const [error, setError] = useState<string | null>(null);
   const showMask = masked && !focused && value !== null;
   const describedBy =
-    [rest["aria-describedby"], showMask ? maskNoteId : null].filter(Boolean).join(" ") || undefined;
+    [rest["aria-describedby"], showMask ? maskNoteId : null, error ? errorId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
+  const bound = (b: number) =>
+    `${new Intl.NumberFormat(loc, { maximumFractionDigits: decimals }).format(b)}${suffix ?? ""}`;
+  const outOfRange = (n: number) =>
+    min !== undefined && n < min
+      ? `Must be at least ${bound(min)}`
+      : max !== undefined && n > max
+        ? `Must be at most ${bound(max)}`
+        : null;
+  const hold = (message: string | null) => {
+    setError(message);
+    if (message) holdFieldError(errorId);
+    else releaseFieldError(errorId);
+  };
+  useEffect(() => () => releaseFieldError(errorId), [errorId]);
+  // A new value from outside (undo, another tab, a reset) replaces text that was not accepted.
+  const lastValue = useRef(value);
   useEffect(() => {
-    if (!focused) setText(display(value));
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- re-sync display only when value/focus/locale change
-  }, [value, focused, loc]);
+    if (lastValue.current === value) return;
+    lastValue.current = value;
+    if (focused) return;
+    setError(null);
+    releaseFieldError(errorId);
+  }, [value, focused, errorId]);
+  useEffect(() => {
+    if (!focused && !error) setText(value === null ? "" : formatNumber(value, loc, decimals));
+  }, [value, focused, error, loc, decimals]);
   return (
-    <div
-      className={cn(
-        inputBase,
-        "flex items-center gap-1.5 px-2 focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20",
-        className,
-      )}
-    >
-      {prefix ? <span className="text-ink-3 text-[12px] select-none">{prefix}</span> : null}
-      <input
-        inputMode="decimal"
-        className="num min-w-0 flex-1 self-stretch bg-transparent text-right outline-none"
-        value={showMask ? AMOUNT_MASK : text}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          const n = parseLocaleNumber(text, loc);
-          // Non-empty text that is not a number ("1e", "12abc") is rejected. It must not be
-          // stripped down to a different number, and it must not clear the field.
-          if (n === null && text.trim() !== "") {
-            setText(display(value));
-            return;
-          }
-          onValueChange(n);
-          setText(display(n));
-        }}
-        onChange={(e) => {
-          setText(e.target.value);
-          const n = parseLocaleNumber(e.target.value, loc);
-          if (n !== null) onValueChange(n);
-        }}
-        {...rest}
-        aria-describedby={describedBy}
-      />
-      {showMask ? (
-        <span id={maskNoteId} className="sr-only">
-          {AMOUNT_MASK_SPOKEN}
-        </span>
+    <>
+      <div
+        className={cn(
+          inputBase,
+          "flex items-center gap-1.5 px-2 focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20",
+          error && "border-negative focus-within:border-negative focus-within:ring-negative/20",
+          className,
+        )}
+      >
+        {prefix ? <span className="text-ink-3 text-[12px] select-none">{prefix}</span> : null}
+        <input
+          inputMode="decimal"
+          className="num min-w-0 flex-1 self-stretch bg-transparent text-right outline-none"
+          value={showMask ? AMOUNT_MASK : text}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            if (error) return;
+            const n = parseLocaleNumber(text, loc);
+            if (n === null && text.trim() !== "") {
+              setText(display(value));
+              return;
+            }
+            onValueChange(n);
+            setText(display(n));
+          }}
+          onChange={(e) => {
+            setText(e.target.value);
+            const n = parseLocaleNumber(e.target.value, loc);
+            const message = n === null ? null : outOfRange(n);
+            hold(message);
+            if (n !== null && !message) {
+              lastValue.current = n;
+              onValueChange(n);
+            }
+          }}
+          {...rest}
+          aria-invalid={error ? true : rest["aria-invalid"]}
+          aria-describedby={describedBy}
+        />
+        {showMask ? (
+          <span id={maskNoteId} className="sr-only">
+            {AMOUNT_MASK_SPOKEN}
+          </span>
+        ) : null}
+        {suffix ? <span className="text-ink-3 text-[12px] select-none">{suffix}</span> : null}
+      </div>
+      {error ? (
+        <p id={errorId} role="alert" className="basis-full text-[11.5px] text-negative">
+          {error}. Not saved until it is fixed.
+        </p>
       ) : null}
-      {suffix ? <span className="text-ink-3 text-[12px] select-none">{suffix}</span> : null}
-    </div>
+    </>
   );
 }
 
@@ -116,13 +165,28 @@ export function CurrencyInput({
   );
 }
 
-/** Edits a decimal fraction (0.07) displayed as a percentage (7). */
-export function PercentInput({ value, onValueChange, decimals = 2, ...rest }: BaseProps) {
+/**
+ * Edits a decimal fraction (0.07) displayed as a percentage (7): the user types 30 for 30%.
+ * By default it accepts what a rate may be (-100% to 1000%); `share` limits it to 0-100% for
+ * fields that are a part of a whole (a bond share, occupancy, a tax-free share). `min` and `max`
+ * are fractions, like the value.
+ */
+export function PercentInput({
+  value,
+  onValueChange,
+  decimals = 2,
+  share = false,
+  min = share ? 0 : -1,
+  max = share ? 1 : 10,
+  ...rest
+}: BaseProps & { share?: boolean }) {
   return (
     <NumberInput
       {...rest}
       decimals={decimals}
       suffix="%"
+      min={Math.round(min * 100 * 1e6) / 1e6}
+      max={Math.round(max * 100 * 1e6) / 1e6}
       value={value === null ? null : Math.round(value * 100 * 1e6) / 1e6}
       onValueChange={(v) => onValueChange(v === null ? null : v / 100)}
     />

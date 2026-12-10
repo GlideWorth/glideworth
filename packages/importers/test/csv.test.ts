@@ -332,6 +332,15 @@ describe("account balances", () => {
     expect(JSON.stringify(d)).toBe(before);
   });
 
+  it("names the currency of a matched foreign-currency account", () => {
+    const d = doc();
+    const a = d.finances.accounts[0]!;
+    d.finances.accounts[0] = { ...a, currency: "GBP" };
+    const rows = parseAccountBalances(`Name,Balance\n${a.name},5000\n`).rows;
+    expect(reconcileBalances(d, rows).matched[0]?.currency).toBe("GBP");
+    expect(reconcileBalances(doc(), rows).matched[0]).not.toHaveProperty("currency");
+  });
+
   it("matches by name ignoring case and punctuation, and by explicit map", () => {
     const d = doc();
     const a = d.finances.accounts[0]!;

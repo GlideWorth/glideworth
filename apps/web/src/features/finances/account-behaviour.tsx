@@ -185,6 +185,7 @@ export function AccountBehaviourEditor({
                 >
                   {(id) => (
                     <PercentInput
+                      share
                       id={id}
                       className="w-[120px]"
                       value={value.dividends.qualifiedShare ?? 1}
@@ -346,6 +347,7 @@ export function AccountBehaviourEditor({
                   <FormField label="Tax-free share" error={err("taxFreeWithdrawalShare")}>
                     {(id) => (
                       <PercentInput
+                        share
                         id={id}
                         value={value.taxFreeWithdrawalShare ?? 0.25}
                         onValueChange={(v) => set("taxFreeWithdrawalShare", v ?? undefined)}
@@ -457,6 +459,7 @@ function BondAllocationEditor({
       </div>
       {value.kind === "fixed" ? (
         <PercentInput
+          share
           aria-label="Bond share"
           className="w-[120px]"
           value={value.share}
@@ -468,7 +471,7 @@ function BondAllocationEditor({
           onChange={(points) => onChange({ ...value, points })}
           getValue={(p) => p.value}
           setValue={(p, v) => ({ ...p, value: v })}
-          kind="percent"
+          kind="share"
           make={() => ({ at: { kind: "planStart", offsetMonths: 120 }, value: 0.4 })}
         />
       ) : null}

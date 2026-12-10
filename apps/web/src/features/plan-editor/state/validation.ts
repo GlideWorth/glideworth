@@ -99,3 +99,12 @@ export const NO_ISSUES: Issues = {
   get: () => undefined,
   under: () => undefined,
 };
+
+/**
+ * `schema.parse` for filling in defaults, without the throw: a value that does not pass yet comes
+ * back as it is, so the form shows the problem at its field instead of a raw error.
+ */
+export function withDefaults<T>(schema: z.ZodType<T>, value: unknown): T {
+  const r = schema.safeParse(value);
+  return r.success ? r.data : (value as T);
+}

@@ -577,6 +577,7 @@ export function AssetBehaviourSections({
               <FormField label="Occupancy" help="Share of the year it is let (allow for voids).">
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     value={b.rental!.occupancy}
                     onValueChange={(v) =>
@@ -591,6 +592,7 @@ export function AssetBehaviourSections({
               >
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     value={b.rental!.rentedShare}
                     onValueChange={(v) =>
@@ -694,6 +696,7 @@ export function AssetBehaviourSections({
               >
                 {(id) => (
                   <PercentInput
+                    share
                     id={id}
                     value={b.sale!.gainReduction}
                     onValueChange={(v) =>

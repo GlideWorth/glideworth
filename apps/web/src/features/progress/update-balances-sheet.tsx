@@ -154,7 +154,7 @@ export function UpdateBalancesSheet({
               key: `r:${r.id}`,
               name: r.name,
               sub: r.loan?.balance
-                ? `Current value · loan ${f.money(r.loan.balance)} (change it in Current finances)`
+                ? `Current value · loan ${f.moneyIn(r.loan.balance, r.currency ?? f.currency)} (change it in Current finances)`
                 : "Current value",
             })),
         )}

@@ -49,7 +49,7 @@ import { newId } from "../state/defaults";
 import { useEditorStore } from "../state/doc-store";
 import { HELP, REAL_ASSET_TYPES_LABEL } from "../state/labels";
 import { deepEqual } from "../state/merge";
-import { useIssues } from "../state/validation";
+import { useIssues, withDefaults } from "../state/validation";
 
 export function AssetsSection() {
   const plan = usePlan();
@@ -250,7 +250,7 @@ function AssetOverrideSheet({ id, onClose }: { id: string | null; onClose: () =>
     plan && asset
       ? (() => {
           const patch = plan.realAssetSettings[asset.id] ?? {};
-          const eff = RealAssetBehaviour.parse({ ...asset.behaviour, ...patch });
+          const eff = withDefaults(RealAssetBehaviour, { ...asset.behaviour, ...patch });
           const write = (next: RealAssetBehaviour, label: string, key?: string) =>
             update(
               (p) => {

@@ -16,7 +16,7 @@ import { useFormat } from "../../../lib/workspace";
 import { timelineYearAge } from "../state/finance-math";
 import { amountUnit } from "../state/labels";
 import { formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
-import { annual, eventFigureRejected } from "../sections/events";
+import { annual, eventCurrency, eventFigureRejected } from "../sections/events";
 import { useTimeCursor } from "../preview/plan-canvas";
 import { AXIS_RIGHT, CARD_PAD, type TimeScale, yearTicks } from "../preview/time-axis";
 import {
@@ -143,7 +143,7 @@ export function Timeline({
     if (eventFigureRejected(kind, e)) return "Invalid";
     const yr = annual(e, plan.income);
     if (e.type === "bonus" && "percentOfSalary" in e && e.percentOfSalary && yr !== null)
-      return `≈ ${money(yr, e.currency)}/yr`;
+      return `≈ ${money(yr, eventCurrency(e, plan.income))}/yr`;
     return `${money(e.amount.value, e.currency)}${amountUnit(e)}`;
   };
 

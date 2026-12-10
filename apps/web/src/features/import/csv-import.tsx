@@ -765,7 +765,7 @@ function Preview({
   setExcluded: (c: string[]) => void;
 }) {
   useAmountsHidden(); // re-render when amounts are hidden or shown: `money` masks then
-  const money = (v: number) => formatMoney(v, { locale, currency });
+  const money = (v: number, own?: string) => formatMoney(v, { locale, currency: own ?? currency });
   const nf = new Intl.NumberFormat(locale);
   if (o.analysis.missing.length)
     return (
@@ -820,9 +820,11 @@ function Preview({
                 <tr key={m.id} className="border-b border-border/70">
                   <td className="px-3 py-1.5 text-ink-2">{m.row.name}</td>
                   <td className="px-3 py-1.5">{m.name}</td>
-                  <td className="num px-3 py-1.5 text-right text-ink-3">{money(m.before)}</td>
+                  <td className="num px-3 py-1.5 text-right text-ink-3">
+                    {money(m.before, m.currency)}
+                  </td>
                   <td className="num px-3 py-1.5 text-right">
-                    {money(m.after)}{" "}
+                    {money(m.after, m.currency)}{" "}
                     <span
                       className={cn(
                         "text-[11px]",
@@ -830,7 +832,7 @@ function Preview({
                       )}
                     >
                       {m.delta >= 0 ? "+" : "−"}
-                      {money(Math.abs(m.delta))}
+                      {money(Math.abs(m.delta), m.currency)}
                     </span>
                   </td>
                 </tr>

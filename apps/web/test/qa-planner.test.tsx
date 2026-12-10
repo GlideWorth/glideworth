@@ -207,7 +207,7 @@ describe("Taxes: income by tax rate", () => {
 
 describe("dashboard chance of success", () => {
   it("falls back to the last check-in on the same plan version, never a stale one", async () => {
-    const { checkInChance } = await import("../src/features/dashboard/dashboard-view");
+    const { checkInChance } = await import("../src/features/chance/plan-chance");
     expect(checkInChance({ planVersion: 3, successRate: 0.07 }, 3)).toBe(0.07);
     expect(checkInChance({ planVersion: 2, successRate: 0.07 }, 3)).toBeNull();
     expect(checkInChance(null, 3)).toBeNull();

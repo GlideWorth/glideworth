@@ -6,6 +6,7 @@
  * time scale (gutter and month-to-pixel mapping) with the chart above it, and draws the chart's year
  * cursor. Layout rules: timeline-layout.ts.
  */
+import { datedByYear } from "../../results/milestone-date";
 import { type FxRate, FREQUENCY_PER_YEAR, type Frequency, type Plan } from "@glideworth/core";
 import { ChevronDown, ChevronRight, Flag, UserRound } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
@@ -13,7 +14,7 @@ import { AppearanceDot } from "../../../components/ui/appearance-picker";
 import { cn } from "../../../lib/cn";
 import { fxRateToBase } from "../../../lib/fx-math";
 import { useFormat } from "../../../lib/workspace";
-import { timelineYearAge } from "../state/finance-math";
+import { monthFromIndex, timelineYearAge } from "../state/finance-math";
 import { amountUnit } from "../state/labels";
 import { formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
 import { annual, eventCurrency, eventFigureRejected } from "../sections/events";
@@ -593,8 +594,8 @@ export function Timeline({
                     data-testid="timeline-milestone"
                     data-line={msLines.line[k]}
                     onClick={() => onOpen({ kind: "milestone", id: m.id })}
-                    aria-label={`${m.name}, ${formatMonthIndex(at, f.locale)}`}
-                    title={`${m.name}\n${formatMonthIndex(at, f.locale)}`}
+                    aria-label={`${m.name}, ${datedByYear(m) ? monthFromIndex(at).slice(0, 4) : formatMonthIndex(at, f.locale)}`}
+                    title={`${m.name}\n${datedByYear(m) ? monthFromIndex(at).slice(0, 4) : formatMonthIndex(at, f.locale)}`}
                     className={cn(
                       "group absolute flex items-center gap-1 rounded focus-visible:ring-2 focus-visible:ring-focus",
                       ext.flip && "flex-row-reverse",

@@ -2,6 +2,7 @@
  * Deterministic engine entry point. Pure: no clock, no I/O, no randomness. The same input always
  * yields the same output, in Node, browsers and Web Workers.
  */
+import { retirementMilestone } from "./milestone-facts.js";
 import { ScenarioError, ValidationError } from "../errors.js";
 import { ACCOUNT_TYPE_INFO } from "../schema/account-types.js";
 import type { Account, DrawdownCategory } from "../schema/accounts.js";
@@ -483,11 +484,11 @@ export function simulate(
   const periods = ctx.results;
   const last = periods[periods.length - 1];
   const shortfalls = periods.filter((p) => p.status === "shortfall");
-  const retirement = [...ctx.milestones.values()].find(
-    (m) =>
-      m.def.kind === "retirement" &&
-      (!m.def.personId || ctx.people.find((p) => p.id === m.def.personId)?.role === "primary"),
+  const retirementDef = retirementMilestone(
+    [...ctx.milestones.values()].map((m) => m.def),
+    ctx.people,
   );
+  const retirement = retirementDef ? ctx.milestones.get(retirementDef.id) : undefined;
   const result: ProjectionResult = {
     meta: {
       engineVersion: ENGINE_VERSION,

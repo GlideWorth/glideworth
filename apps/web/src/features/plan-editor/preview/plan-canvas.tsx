@@ -4,7 +4,12 @@
  * with an Undo. Hovering, or focusing the chart and using the arrow keys, picks a year; the timeline
  * draws the same line.
  */
-import type { Plan, ProjectionResult, ValueBasis } from "@glideworth/core";
+import {
+  type Plan,
+  type ProjectionResult,
+  retirementMilestone,
+  type ValueBasis,
+} from "@glideworth/core";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Undo2, X } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -16,7 +21,9 @@ import {
   useRef,
 } from "react";
 import { create } from "zustand";
+import { Link } from "@tanstack/react-router";
 import { Chart } from "../../../components/charts/echarts";
+import { missingFxRateInfo } from "../../../components/charts/states";
 import { labelWidth } from "../../../components/charts/label-layout";
 import { axisStyle, baseOption, type ChartTokens } from "../../../components/charts/tokens";
 import { Button } from "../../../components/ui/button";
@@ -147,7 +154,7 @@ export function PlanCanvas({
           className="mx-3 mb-2 flex items-start gap-2 rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-[12px] text-negative"
         >
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          <span>{error}</span>
+          <PreviewError error={error} />
         </div>
       ) : null}
       <ChangeNote tctx={tctx} change={change} basis={basis} />
@@ -348,11 +355,8 @@ export function valueAt(points: PeriodPoint[], month: number): number | null {
 
 /** When the plan's primary person stops working (the engine's retirement year), as a month index. */
 export function retiredFrom(plan: Plan, tctx: TimeContext): number | null {
-  const primary = tctx.people.find((p) => p.role === "primary");
-  const m = plan.milestones.find(
-    (x) => x.enabled && x.kind === "retirement" && (!x.personId || x.personId === primary?.id),
-  );
-  return m ? (tctx.milestoneMonth[m.id] ?? null) : null;
+  const m = retirementMilestone(plan.milestones, tctx.people);
+  return m?.enabled ? (tctx.milestoneMonth[m.id] ?? null) : null;
 }
 
 /**
@@ -773,4 +777,19 @@ function describePoint(
       </>
     ),
   };
+}
+
+/** The preview's error in plain words; a missing exchange rate links to where it is entered. */
+function PreviewError({ error }: { error: string }) {
+  const fx = missingFxRateInfo(error);
+  if (!fx) return <span>{error}</span>;
+  return (
+    <span>
+      Part of this plan is in {fx.currency}, and there is no rate yet to turn {fx.currency} into{" "}
+      {fx.base}, so it cannot be projected.{" "}
+      <Link to="/finances" hash="exchange-rates" className="font-semibold underline">
+        Add the {fx.currency} rate
+      </Link>
+    </span>
+  );
 }

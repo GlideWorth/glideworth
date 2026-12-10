@@ -2,13 +2,13 @@
  * Dashboard cards both views show: upcoming milestones and things to check. Simple view words their
  * labels more plainly; Detailed keeps its labels as they were.
  */
+import { milestoneWhen, resolvedByYear } from "../results/milestone-date";
 import type { Finding, ProjectionResult } from "@glideworth/core";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, Flag } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
 import { PrivateText } from "../../components/ui/private-text";
-import { formatMonth } from "../../lib/format";
 
 export function MilestonesCard({
   upcoming,
@@ -36,7 +36,7 @@ export function MilestonesCard({
                 <Flag className="size-3.5 text-ochre" /> {m.name}
               </span>
               <span className="num text-[12.5px] text-ink-2">
-                {formatMonth(m.month!, locale)}
+                {milestoneWhen(m.month!, resolvedByYear(m), locale)}
                 <span className="ml-2 text-ink-3">
                   {years <= 0
                     ? "this year"

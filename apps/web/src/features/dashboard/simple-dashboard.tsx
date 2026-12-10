@@ -65,10 +65,11 @@ export function SimpleDashboard(p: SimpleDashboardProps) {
             result,
             basis,
             (v) => f.money(v, true),
-            doc?.household.people.map((x) => ({ id: x.id, name: x.name })) ?? [],
+            doc?.household.people ?? [],
+            plan?.milestones ?? [],
           )
         : null,
-    [result, basis, f, doc],
+    [result, basis, f, doc, plan],
   );
   const startYear = result?.periods[0]?.year ?? 0;
 

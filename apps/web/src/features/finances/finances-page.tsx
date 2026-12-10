@@ -27,7 +27,7 @@ import {
   UserRound,
   Wallet,
 } from "lucide-react";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Page } from "../../components/layout/app-shell";
 import {
   ActionMenu,
@@ -1133,6 +1133,12 @@ function FxRatesCard() {
   const inUse = foreignCurrencies(doc, plans);
   const rates = doc.finances.fxRates ?? [];
   const [open, setOpen] = useState(false);
+  // "Add the rate" on an analysis page links here (/finances#exchange-rates).
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (typeof location !== "undefined" && location.hash === "#exchange-rates")
+      ref.current?.scrollIntoView({ block: "start" });
+  }, []);
   if (!inUse.length && !rates.length && !open)
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border border-dashed border-border px-4 py-3 text-[12.5px] text-ink-2">
@@ -1148,7 +1154,7 @@ function FxRatesCard() {
       </div>
     );
   return (
-    <Card>
+    <Card ref={ref} id="exchange-rates" className="scroll-mt-24">
       <CardHeader
         eyebrow="Currencies"
         title={`Exchange rates to ${base}`}

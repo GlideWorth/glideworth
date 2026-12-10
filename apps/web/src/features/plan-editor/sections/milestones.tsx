@@ -3,6 +3,8 @@
  * and a sheet with an AND/OR criteria builder (ages, dates, other milestones, metric thresholds)
  * and effects (filing status, withholding, death of a household member).
  */
+import { monthFromIndex } from "../state/finance-math";
+import { milestoneWhen, resolvedByYear } from "../../results/milestone-date";
 import {
   type Comparator,
   MILESTONE_KINDS,
@@ -378,7 +380,9 @@ function MilestoneSheetBody({ id, onClose }: { id: string; onClose: () => void }
       title={m.name || "Untitled"}
       description={
         month !== null && tctx
-          ? `Reached ${describeMonth(month, tctx, f.locale)}${r?.via === "metric" ? " (from the projection)" : ""}`
+          ? resolvedByYear(r, m)
+            ? `Reached in ${milestoneWhen(r?.month ?? monthFromIndex(month), true, f.locale)} (from the projection)`
+            : `Reached ${describeMonth(month, tctx, f.locale)}${r?.via === "metric" ? " (from the projection)" : ""}`
           : r?.status === "never"
             ? "Never reached in the current projection"
             : "Resolves when simulated"

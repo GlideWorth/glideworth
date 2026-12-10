@@ -2,11 +2,21 @@
  * The plan in five minutes, for a partner: plain words, few numbers, printable. The landing page of a
  * view-only partner.
  *
- * Signed in, the page shows the server's summary (`GET /plans/{id}/partner-summary`), which is built from
- * engine results only and lists every number with the result it came from. In the offline sample the same
- * builder from @glideworth/core runs on the projection already in the browser.
+ * The summary is built in the browser by the same builder the API uses (`buildPartnerSummary` from
+ * @glideworth/core), from the projection, survivor projections and audit the other pages use, and the
+ * chance of success the dashboard shows (`usePlanChance`). So this page never says the chance has not
+ * been worked out while the dashboard shows it. The server's copy (`GET /plans/{id}/partner-summary`)
+ * is the fallback when the browser cannot build it.
  */
-import { buildPartnerSummary } from "@glideworth/core";
+import {
+  buildPartnerSummary,
+  type PartnerSummarySurvivorRun,
+  partnerSummarySurvivorCases,
+  type ProjectionResult,
+  type SimulationInput,
+  simulate,
+} from "@glideworth/core";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dices, Printer } from "lucide-react";
 import { useMemo } from "react";
@@ -15,7 +25,38 @@ import { Button } from "../../components/ui/button";
 import { api, type PartnerSummary } from "../../lib/api";
 import { useAccess } from "../../lib/access";
 import { useUi } from "../../stores/ui";
+import { realRunResult, usePlanChance } from "../chance/plan-chance";
+import { attempt, auditPlan, bridge } from "../results/core-bridge";
 import { useAnalysis } from "../results/use-analysis";
+
+/** "If one of us dies" runs: one projection per survivor case, as the API's summary makes them. */
+function survivorRuns(input: SimulationInput): PartnerSummarySurvivorRun[] {
+  return partnerSummarySurvivorCases(input).flatMap((c) => {
+    const run = attempt(() =>
+      simulate({ ...input, plan: bridge.applyPlanPatch(input.plan, c.patch) }),
+    );
+    return run.value ? [{ personId: c.personId, age: c.age, result: run.value }] : [];
+  });
+}
+
+/** The summary from what the browser already has (see the module comment). */
+export function localPartnerSummary(
+  input: SimulationInput,
+  result: ProjectionResult,
+  monteCarlo: Parameters<typeof buildPartnerSummary>[0]["monteCarlo"],
+): PartnerSummary | undefined {
+  try {
+    return buildPartnerSummary({
+      input,
+      result,
+      monteCarlo,
+      survivors: survivorRuns(input),
+      findings: auditPlan(input, result).value ?? [],
+    });
+  } catch {
+    return undefined;
+  }
+}
 
 const PRINT_CSS = `
 @media print {
@@ -52,27 +93,26 @@ export function PartnerSummaryView() {
   const fromApi = workspace?.source === "api";
   const planId = plan?.id;
 
+  const mc = realRunResult(usePlanChance(plan));
+  const local = useMemo(
+    (): PartnerSummary | undefined =>
+      input && result ? localPartnerSummary(input, result, mc) : undefined,
+    [input, result, mc],
+  );
+  const useRemote = fromApi && !local && !isLoading;
   const remote = useQuery({
     queryKey: ["partner-summary", planId, plan?.version],
-    enabled: fromApi && !!planId,
+    enabled: useRemote && !!planId,
     queryFn: () => api.partnerSummary(planId!),
   });
-  const local = useMemo((): PartnerSummary | undefined => {
-    if (fromApi || !input || !result) return undefined;
-    try {
-      return buildPartnerSummary({ input, result });
-    } catch {
-      return undefined;
-    }
-  }, [fromApi, input, result]);
   const runChance = useMutation({
     mutationFn: () => api.runDefaultMonteCarlo(planId!),
     onSettled: () => qc.invalidateQueries({ queryKey: ["partner-summary", planId] }),
   });
 
-  const s = fromApi ? remote.data : local;
-  const loading = fromApi ? remote.isLoading : isLoading;
-  const failure = fromApi ? remote.error : error;
+  const s = local ?? (useRemote ? remote.data : undefined);
+  const loading = useRemote ? remote.isLoading : isLoading;
+  const failure = useRemote ? remote.error : error;
   const m = s ? masker(s, hidden) : (t: string) => t;
   const names = s?.people.map((p) => p.name) ?? [];
 
@@ -113,7 +153,7 @@ export function PartnerSummaryView() {
             {s.confidence.basis ? (
               <p className="mt-1 text-[13px] text-ink-2">{s.confidence.basis}</p>
             ) : null}
-            {s.confidence.level === "unknown" && fromApi ? (
+            {s.confidence.level === "unknown" && !local && fromApi ? (
               <Button
                 className="summary-noprint mt-2"
                 size="sm"
@@ -122,6 +162,12 @@ export function PartnerSummaryView() {
               >
                 <Dices />{" "}
                 {runChance.isPending ? "Working it out…" : "Work out the chance of success"}
+              </Button>
+            ) : s.confidence.level === "unknown" ? (
+              <Button className="summary-noprint mt-2" size="sm" asChild>
+                <Link to="/chance">
+                  <Dices /> Work out the chance of success
+                </Link>
               </Button>
             ) : null}
           </Block>

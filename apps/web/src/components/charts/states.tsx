@@ -2,7 +2,15 @@
  * Loading / empty / not-available / error states shared by every analysis view, plus helpers
  * to recognise NotImplementedError across the worker boundary.
  */
-import { AlertTriangle, Construction, FlaskConical, Inbox, Loader2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  Construction,
+  FlaskConical,
+  Inbox,
+  Loader2,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { SimulationError } from "../../workers/sim-client";
@@ -23,6 +31,46 @@ export function notImplementedInfo(e: unknown): { feature: string; workstream: s
     return { feature: x.feature ?? "unknown", workstream: x.workstream ?? "?" };
   }
   return null;
+}
+
+/**
+ * The currency pair when `e` is the engine's "no exchange rate" error (thrown when something in
+ * the plan is in a currency with no rate to the household's), across the worker boundary too.
+ */
+export function missingFxRateInfo(e: unknown): { currency: string; base: string } | null {
+  const details =
+    e && typeof e === "object"
+      ? ((e as { details?: unknown }).details ??
+        (e as { payload?: { details?: unknown } }).payload?.details)
+      : undefined;
+  if (details && typeof details === "object") {
+    const d = details as { currency?: unknown; base?: unknown };
+    if (typeof d.currency === "string" && typeof d.base === "string")
+      return { currency: d.currency, base: d.base };
+  }
+  const message = e instanceof Error ? e.message : typeof e === "string" ? e : "";
+  const m = /no exchange rate between (\S+) and the household currency (\S+?):/.exec(message);
+  return m ? { currency: m[1]!, base: m[2]! } : null;
+}
+
+/** Plain words for a missing exchange rate, with the way to add it. */
+export function MissingFxRateState({ currency, base }: { currency: string; base: string }) {
+  return (
+    <EmptyState
+      icon={<ArrowRightLeft className="size-5 text-ochre" />}
+      title={`Add a ${currency} exchange rate to see this`}
+      action={
+        <Button asChild size="sm">
+          <Link to="/finances" hash="exchange-rates">
+            Add the {currency} rate
+          </Link>
+        </Button>
+      }
+    >
+      Part of your plan is in {currency}, and there is no rate yet to turn {currency} into {base}.
+      Add one and this page fills in again.
+    </EmptyState>
+  );
 }
 
 /**
@@ -118,6 +166,8 @@ export function ErrorState({
   title?: string;
 }) {
   if (notImplementedInfo(error)) return <NotAvailable what="This analysis" error={error} />;
+  const fx = missingFxRateInfo(error);
+  if (fx) return <MissingFxRateState {...fx} />;
   return (
     <EmptyState icon={<AlertTriangle className="size-5 text-negative" />} title={title}>
       {error instanceof Error ? error.message : String(error)}

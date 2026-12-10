@@ -6,7 +6,9 @@ import {
   type Plan,
   type ProgressSnapshot,
   type ProjectionResult,
+  retirementResolution,
 } from "@glideworth/core";
+import { resolvedByYear } from "../results/milestone-date";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -43,11 +45,11 @@ import { formatWarning } from "../../lib/warning-text";
 import { useFormat, useProjection } from "../../lib/workspace";
 import { successTone } from "../../stores/prefs";
 import { useUi } from "../../stores/ui";
-import { ChangesSinceCheckInCard, useChangesSinceCheckin } from "../checkins/checkins";
+import { ChangesSinceCheckInCard } from "../checkins/checkins";
 import { CalculatorHandoffBanner } from "../cloud/handoff-notice";
 import { AssumptionsCard } from "./assumptions-card";
-import { useRememberedChance } from "../demo/demo-chance";
-import { attempt, bridge } from "../results/core-bridge";
+import { usePlanChance } from "../chance/plan-chance";
+import { auditPlan } from "../results/core-bridge";
 import {
   buildEntityIndex,
   CATEGORY_LABEL,
@@ -192,8 +194,15 @@ export function fiTargetLabel(plan: Plan | undefined): string | null {
   return null;
 }
 
-/** Headline FI metrics from a deterministic projection. */
-export function fiMetrics(result: ProjectionResult, plan: Plan | undefined) {
+/**
+ * Headline FI metrics from a deterministic projection. `people` decides whose retirement counts
+ * (the primary person's, as the engine's retirement year does).
+ */
+export function fiMetrics(
+  result: ProjectionResult,
+  plan: Plan | undefined,
+  people: readonly { id: string; role?: string }[],
+) {
   const isFi = (id: string) =>
     plan?.milestones.find((x) => x.id === id)?.kind === "financial-independence" || id === "ms-fi";
   const fiMs = result.milestones.find((m) => isFi(m.milestoneId));
@@ -202,9 +211,9 @@ export function fiMetrics(result: ProjectionResult, plan: Plan | undefined) {
   const first = result.periods[0];
   // The retirement year itself is usually part salary, part drawdown (retiring in June draws half a
   // year), so its withdrawal rate understates the real one. Use the first FULL drawdown year.
-  const retireMonth = result.milestones.find(
-    (m) => m.milestoneId === "ms-retire" || /retire/i.test(m.name),
-  )?.month;
+  const retireMonth = plan
+    ? retirementResolution(plan.milestones, people, result)?.month
+    : undefined;
   const retireP0 = retireIdx !== null ? result.periods[retireIdx] : undefined;
   const partialRetireYear =
     retireP0 !== undefined && !!retireMonth && retireMonth > retireP0.startMonth;
@@ -232,6 +241,11 @@ export function fiMetrics(result: ProjectionResult, plan: Plan | undefined) {
     hasFiMilestone,
     fiYear: fiMs?.month ? Number(fiMs.month.slice(0, 4)) : null,
     fiMonth: fiMs?.month ?? null,
+    /** The FI milestone is checked on year-end figures: say its year, not "Dec". */
+    fiByYear: resolvedByYear(
+      fiMs,
+      plan?.milestones.find((m) => m.id === fiMs?.milestoneId),
+    ),
     yearsToFi: fiMs?.month && first ? Number(fiMs.month.slice(0, 4)) - first.year : null,
     retireMonth: retireMonth ?? null,
     firstWithdrawalRate: firstWr,
@@ -347,16 +361,6 @@ function Quick({ to, icon, children }: { to: string; icon: ReactNode; children: 
   );
 }
 
-/** The last check-in's chance of success, when it was taken on the plan as it is now. */
-export function checkInChance(
-  last: { planVersion: number; successRate: number | null } | null | undefined,
-  planVersion: number | undefined,
-): number | null {
-  return last && planVersion !== undefined && last.planVersion === planVersion
-    ? last.successRate
-    : null;
-}
-
 /**
  * Who the dashboard greets. Hosted: the signed-in person (the household's first person may be a sample or
  * someone else in the workspace), or a plain "there" when the account has no name. Self-host keeps
@@ -389,14 +393,14 @@ export function DashboardView() {
         (amount, currency) => f.moneyIn(amount, currency),
       )
     : null;
-  const mc = useRememberedChance(plan);
-  // Without a run in this browser, the last check-in's chance of success (same plan version) stands in,
-  // so the headline agrees with the check-in card below it.
-  const lastCheckIn = useChangesSinceCheckin(plan?.id).data?.lastCheckIn;
-  const checkedRate = mc ? null : checkInChance(lastCheckIn, plan?.version);
+  // The same figure Plan in brief, the report and Compare show (`usePlanChance`): this browser's run on
+  // this plan version, else the last check-in's, so the headline agrees with the check-in card below.
+  const chance = usePlanChance(plan);
+  const mc = chance?.run;
+  const checkedRate = chance?.sub === "checkin" ? chance.rate : null;
   const primary = doc?.household.people.find((p) => p.role === "primary");
   const accountName = useCloudSession()?.user.name;
-  const fi = result ? fiMetrics(result, plan) : null;
+  const fi = result ? fiMetrics(result, plan, doc?.household.people ?? []) : null;
   const fiTarget = fiTargetLabel(plan);
   const history = useMemo(() => {
     if (!doc) return [];
@@ -407,8 +411,8 @@ export function DashboardView() {
   const spark = [...history, now.netWorth];
   const prevSnap = history.at(-1);
   const audit = useMemo((): { findings: Finding[]; source: "audit" | "warnings" } => {
-    if (input) {
-      const a = attempt(() => bridge.auditAssumptions(input));
+    if (input && result) {
+      const a = auditPlan(input, result);
       if (a.value) return { findings: a.value, source: "audit" };
     }
     const w = (result?.warnings ?? []).filter((x) => x.severity !== "info");
@@ -462,13 +466,7 @@ export function DashboardView() {
           previous={prevSnap}
           leftOut={leftOut}
           retireMonth={fi?.retireMonth ?? null}
-          chance={
-            mc
-              ? { rate: mc.result.successRate, sub: mc.example ? "example" : "run" }
-              : checkedRate !== null
-                ? { rate: checkedRate, sub: "checkin" }
-                : null
-          }
+          chance={chance ? { rate: chance.rate, sub: chance.sub } : null}
           upcoming={upcoming}
           audit={audit}
         />

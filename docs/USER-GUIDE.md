@@ -39,7 +39,16 @@ plan that stores only its differences from a parent and follows the parent when 
 "Life expectancy", "Financial independence" (say, when investments reach 25 times your spending). A milestone
 is a date, an age, or a condition ("net worth at least ..."), or several joined by AND/OR. Income, expenses and
 flows can start or end at a milestone, so moving retirement moves everything tied to it. If a milestone is
-never reached, the plan says so.
+never reached, the plan says so. A milestone set on a condition is checked on each year's closing figures, so
+the plan knows the year it is reached, not the month: pages show it as the year ("Mortgage paid off 2045"),
+while one set on a date or an age shows its month ("Retirement Mar 2041"). Current finances, which works the
+loan out month by month, can give the month within that year ("paid off Oct 2045"). Ages at a milestone are
+whole years on the day it is reached, the same on every page.
+
+**One figure on every page.** The dashboard, Plan in brief, the report and Compare show the same chance of
+success: your latest run on the plan as it is now (or the last check-in's, when you have not run it since).
+The dashboard's "Things to check" and Insights' "Checks on your inputs" run the same checks, and Plan in brief
+lists the most important of them among its risks.
 
 **Flows.** What happens to money left over each year, in priority order: top up the emergency fund to a
 target, contribute to the workplace pension (with the employer match), fill the ISA, then the SIPP, then
@@ -477,7 +486,10 @@ What else applies to things held abroad:
 - **Rules that follow the account.** Contribution limits and access ages come from the account's country, so a
   UK pension keeps its UK minimum pension age. Main-home relief follows the home's country.
 - **Exchange rates.** Taxes in each country are worked out in its currency with your exchange-rate table, so add a
-  rate for every currency involved (the audit lists missing ones).
+  rate for every currency involved (the audit lists missing ones). When you set an account, property, debt,
+  income, expense or event to a currency that has no rate yet, its form asks for one right there ("1 EUR = …
+  USD", **Save rate**). Until a rate exists, the analysis pages say which currency needs one, with an **Add the
+  rate** button that opens Exchange rates in Current finances.
 
 The **United Arab Emirates** is supported in full: no income, capital gains, dividend, interest, wealth or
 inheritance tax for individuals; the end-of-service gratuity on a salary (21 days of basic pay a year for five

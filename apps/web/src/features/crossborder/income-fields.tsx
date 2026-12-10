@@ -89,6 +89,7 @@ export function IncomeCrossBorder({
       {country ? (
         <CurrencyPrompt
           what="This income"
+          askForRate={false}
           country={country}
           currency={event.currency}
           onUseCurrency={(currency) => patch({ currency }, "Change currency")}

@@ -5,6 +5,7 @@ import type {
   ProjectionResult,
   SimulationInput,
 } from "@glideworth/core";
+import { runForVersion, useRememberedChances } from "../chance/plan-chance";
 import { SimulationOptions } from "@glideworth/core";
 import { useQueries } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -142,6 +143,8 @@ export function CompareView() {
   }, [all, preset, plan]);
 
   const chosen = ids.map((id) => all.find((c) => c.id === id)).filter((c): c is Candidate => !!c);
+  // Chance of success comes from the same remembered runs the dashboard and Plan in brief read.
+  useRememberedChances(chosen.filter((c) => c.kind === "plan").map((c) => c.plan));
   const queries = useQueries({
     queries: chosen.map((c) => ({
       queryKey: [
@@ -406,10 +409,13 @@ export function CompareView() {
                   <TR>
                     <TD className="px-2 text-ink-2 sm:px-3">Chance of success</TD>
                     {chosen.map((c) => {
-                      const e = mcByPlan[c.id];
+                      const e =
+                        c.kind === "plan"
+                          ? runForVersion(mcByPlan[c.id], c.plan.version)
+                          : undefined;
                       return (
                         <TD key={c.id} numeric className="px-2 sm:px-3">
-                          {e && e.planVersion === c.plan.version ? (
+                          {e ? (
                             <>
                               {`${f.percent(e.result.successRate, 0)}${e.example ? " (example)" : ""}`}
                               {e.example ? null : (

@@ -1,7 +1,9 @@
 /** Chance-of-success visuals: fan chart, failure histogram, milestone timing, sequence risk, trials. */
 
+import { datedByYear, milestoneWhen } from "../results/milestone-date";
 import {
   compareTrialOutcomes,
+  type Milestone,
   type MonteCarloResult,
   type MonteCarloSettings,
   type ProjectionResult,
@@ -14,7 +16,6 @@ import { EmptyState } from "../../components/charts/states";
 import { tooltipRow } from "../../components/charts/tokens";
 import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
 import { cn } from "../../lib/cn";
-import { formatMonth } from "../../lib/format";
 import { conv, measureOf, unconv } from "../../lib/money";
 import { useResolvedTheme } from "../../lib/theme";
 import { useFormat } from "../../lib/workspace";
@@ -280,12 +281,17 @@ export function FailureHistogram({
   );
 }
 
+const NO_MILESTONES: readonly Pick<Milestone, "id" | "criteria" | "combinator">[] = [];
+
 export function MilestoneTimingView({
   mc,
   startYear,
+  milestones = NO_MILESTONES,
 }: {
   mc: MonteCarloResult;
   startYear: number;
+  /** The plan's milestones: one set on a figure is dated by year ("2039"), as on every page. */
+  milestones?: readonly Pick<Milestone, "id" | "criteria" | "combinator">[];
 }) {
   const f = useFormat();
   if (!mc.milestoneTiming.length) return <EmptyState title="No milestones to time" />;
@@ -346,7 +352,13 @@ export function MilestoneTimingView({
               {median ? (
                 <>
                   median{" "}
-                  <span className="num font-medium text-ink">{formatMonth(median, f.locale)}</span>
+                  <span className="num font-medium text-ink">
+                    {milestoneWhen(
+                      median,
+                      datedByYear(milestones.find((m) => m.id === t.milestoneId)),
+                      f.locale,
+                    )}
+                  </span>
                   {variable && p10 !== null && p90 !== null ? (
                     <div className="num text-[11px] text-ink-3">
                       80% between {Math.floor(p10)}–{Math.floor(p90)}

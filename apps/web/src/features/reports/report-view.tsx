@@ -2,6 +2,7 @@
  * Print-optimised plan report (browser print → PDF): summary, assumptions, charts, milestones,
  * a year-by-year table and caveats. Printing always uses the light theme.
  */
+import { milestoneWhen, resolvedByYear } from "../results/milestone-date";
 import { ENGINE_VERSION, type Plan, type RateSpec, SAMPLING_METHOD_LABEL } from "@glideworth/core";
 import { Download, Printer } from "lucide-react";
 import { useMemo } from "react";
@@ -15,9 +16,8 @@ import { formatWarning } from "../../lib/warning-text";
 import { periodShortLabel } from "../../lib/period";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
-import { useMcStore } from "../chance/mc-store";
-import { useChangesSinceCheckin } from "../checkins/checkins";
-import { checkInChance, fiMetrics } from "../dashboard/dashboard-view";
+import { usePlanChance } from "../chance/plan-chance";
+import { fiMetrics } from "../dashboard/dashboard-view";
 import { cellValue, conv, downloadText, projectionCsv, tableColumns } from "../results/model";
 import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
@@ -118,11 +118,10 @@ export function ReportView() {
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
   const hidden = useUi((s) => s.hideAmounts);
-  const mcEntry = useMcStore((s) => (plan ? s.byPlan[plan.id] : undefined));
-  const mc = mcEntry && mcEntry.planVersion === plan?.version ? mcEntry : undefined;
-  const lastCheckIn = useChangesSinceCheckin(plan?.id).data?.lastCheckIn;
-  const checkedRate = mc ? null : checkInChance(lastCheckIn, plan?.version);
-  const fi = result ? fiMetrics(result, plan) : null;
+  const chance = usePlanChance(plan);
+  const mc = chance?.run;
+  const checkedRate = chance?.sub === "checkin" ? chance.rate : null;
+  const fi = result ? fiMetrics(result, plan, doc?.household.people ?? []) : null;
   const cols = useMemo(() => {
     if (!result) return [];
     const all = tableColumns(result, index);
@@ -224,7 +223,7 @@ export function ReportView() {
                   ["Retirement", fi?.retireMonth ? formatMonth(fi.retireMonth, f.locale) : "—"],
                   [
                     "Financial independence",
-                    fi?.fiMonth ? formatMonth(fi.fiMonth, f.locale) : "Not reached",
+                    fi?.fiMonth ? milestoneWhen(fi.fiMonth, fi.fiByYear, f.locale) : "Not reached",
                   ],
                   [
                     `Net worth in ${last.year}`,
@@ -323,7 +322,7 @@ export function ReportView() {
                     <tr key={m.milestoneId} className="border-b border-border last:border-0">
                       <td className="py-1">{m.name}</td>
                       <td className="num py-1 text-right">
-                        {m.month ? formatMonth(m.month, f.locale) : "Never"}
+                        {m.month ? milestoneWhen(m.month, resolvedByYear(m), f.locale) : "Never"}
                       </td>
                     </tr>
                   ))}

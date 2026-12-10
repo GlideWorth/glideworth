@@ -73,12 +73,15 @@ export function CurrencyPrompt({
   currency,
   onUseCurrency,
   what = "This",
+  askForRate = true,
 }: {
   country: string;
   /** The item's currency (undefined = household currency). */
   currency: string | undefined;
   onUseCurrency: (c: string) => void;
   what?: string;
+  /** False where the form already asks for the rate next to its currency field. */
+  askForRate?: boolean;
 }) {
   const doc = useDraftDoc();
   const rates = useNowFxRates();
@@ -88,7 +91,7 @@ export function CurrencyPrompt({
   const cur = currency ?? base;
   const suggest =
     local && local !== cur && country !== doc.household.location.country ? local : null;
-  const needsRate = cur !== base && !hasPair(rates, cur, base);
+  const needsRate = askForRate && cur !== base && !hasPair(rates, cur, base);
   if (!suggest && !needsRate) return null;
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-[12.5px]">
@@ -105,6 +108,31 @@ export function CurrencyPrompt({
         </div>
       ) : null}
       {needsRate ? <FxRateInline currency={cur} base={base} /> : null}
+    </div>
+  );
+}
+
+/**
+ * The exchange-rate prompt on its own, for a form with a currency field: shown only while the
+ * chosen currency has no rate to the household's (in the household's table or `planRates`).
+ */
+export function MissingFxRate({
+  currency,
+  planRates,
+}: {
+  /** The item's currency (undefined = household currency). */
+  currency: string | undefined;
+  planRates?: readonly FxRate[] | undefined;
+}) {
+  const doc = useDraftDoc();
+  const rates = useNowFxRates();
+  if (!doc || !currency) return null;
+  const base = doc.household.currency;
+  if (currency === base) return null;
+  if (hasPair(rates, currency, base) || hasPair(planRates ?? [], currency, base)) return null;
+  return (
+    <div className="rounded-md border border-border bg-surface-2 px-3 py-2 text-[12.5px] sm:col-span-2">
+      <FxRateInline currency={currency} base={base} />
     </div>
   );
 }

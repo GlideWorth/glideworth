@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { milestoneWhen, resolvedByYear } from "./milestone-date";
 import { AlertTriangle, Flag, Table2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -15,7 +16,6 @@ import { PartialYearToggle, useAnnualise } from "../../components/ui/partial-yea
 import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
 import { Stat } from "../../components/ui/stat";
-import { formatMonth } from "../../lib/format";
 import { formatWarning } from "../../lib/warning-text";
 import { hasPartialPeriods } from "../../lib/period";
 import { DismissDatasetNotice, isDatasetReplaced } from "./dataset-notice";
@@ -299,8 +299,8 @@ export function ResultsView() {
                     <span>{m.name}</span>
                   </span>
                   <span className="num text-ink-2">
-                    {m.month ? formatMonth(m.month, f.locale) : "Never"}
-                    {m.month && primary && m.ages[primary.id] !== undefined
+                    {m.month ? milestoneWhen(m.month, resolvedByYear(m), f.locale) : "Never"}
+                    {m.month && !resolvedByYear(m) && primary && m.ages[primary.id] !== undefined
                       ? ` · age ${Math.floor(m.ages[primary.id]!)}`
                       : ""}
                   </span>

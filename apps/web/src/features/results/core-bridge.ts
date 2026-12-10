@@ -67,13 +67,17 @@ export const bridge = {
       "insights.explainDifference",
       "d",
     )(base, other, diff),
-  /** With `result`, checks that need the projection (milestone-dated moves, penalties...) run too. */
-  auditAssumptions: (input: SimulationInput, result?: ProjectionResult): Finding[] =>
+  /**
+   * The assumption audit. Always pass the projection of `input`: checks that need it (a high early
+   * withdrawal rate, milestone-dated moves, penalties...) are skipped without it, and the dashboard
+   * and Insights must flag the same things. Use `auditPlan`.
+   */
+  auditAssumptions: (input: SimulationInput, result: ProjectionResult): Finding[] =>
     fn<(i: SimulationInput, o?: { result?: ProjectionResult }) => Finding[]>(
       "auditAssumptions",
       "insights.auditAssumptions",
       "d",
-    )(input, result ? { result } : undefined),
+    )(input, { result }),
   /** Pass `diffFormat(doc, locale, currency)` so changes read "£2,300 a month", not "2,300". */
   diffPlans: (base: Plan, other: Plan, format?: core.FormatContext): PlanDiff =>
     fn<(a: Plan, b: Plan, o?: core.FormatContext) => PlanDiff>(
@@ -183,4 +187,15 @@ export function attempt<T>(
   } catch (error) {
     return { error };
   }
+}
+
+/**
+ * The plan's assumption audit, as the dashboard's "Things to check" and Insights' "Checks on your
+ * inputs" both show it: the same input and the same projection, so they flag the same things.
+ */
+export function auditPlan(
+  input: SimulationInput,
+  result: ProjectionResult,
+): ReturnType<typeof attempt<Finding[]>> {
+  return attempt(() => bridge.auditAssumptions(input, result));
 }

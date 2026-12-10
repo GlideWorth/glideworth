@@ -69,6 +69,7 @@ import { toast } from "../../../components/ui/toaster";
 import { cn } from "../../../lib/cn";
 import { useFormat } from "../../../lib/workspace";
 import { IncomeCrossBorder } from "../../crossborder/income-fields";
+import { MissingFxRate } from "../../crossborder/fields";
 import { CurrencySelect } from "../../currency/fx";
 import {
   AccountRoutingEditor,
@@ -1056,6 +1057,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
           />
         )}
       </FormField>
+      <MissingFxRate currency={event.currency} planRates={plan.assumptions.fxRates} />
     </>
   );
   const fRises = (

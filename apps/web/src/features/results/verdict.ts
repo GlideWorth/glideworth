@@ -3,7 +3,13 @@
  * projection already has (its summary and its periods). It adds no calculation of its own: both pages
  * read the same facts here and only word the sentence for where it appears.
  */
-import type { ProjectionResult, ValueBasis } from "@glideworth/core";
+import {
+  agesAtMilestone,
+  type Milestone,
+  type ProjectionResult,
+  retirementResolution,
+  type ValueBasis,
+} from "@glideworth/core";
 import { conv, periodAge } from "./model";
 
 export interface Verdict {
@@ -17,6 +23,7 @@ export interface Verdict {
 interface Person {
   id: string;
   name: string;
+  role?: string;
 }
 
 /** What both verdicts are read from. */
@@ -59,15 +66,17 @@ export function resultsVerdict(
   };
 }
 
-/** "Avery is 57 and Jordan 55 when work stops." Empty when no one's age is known. */
-function agesWhenWorkStops(result: ProjectionResult, people: Person[]): string {
-  const year = result.summary.retirementYear;
-  const p = year !== null ? result.periods.find((x) => x.year === year) : undefined;
-  if (!p) return "";
-  const ages = people.flatMap((person) => {
-    const age = periodAge(p, person.id);
-    return age === null ? [] : [{ name: person.name, age }];
-  });
+/**
+ * "Avery is 57 and Jordan 54 when work stops." Each person's age on the day the plan's retirement
+ * milestone is reached, rounded down: the same ages Plan in brief gives (`agesAtMilestone`). Empty
+ * when no one's age is known.
+ */
+function agesWhenWorkStops(
+  result: ProjectionResult,
+  people: Person[],
+  milestones: readonly Milestone[],
+): string {
+  const ages = agesAtMilestone(retirementResolution(milestones, people, result), people);
   if (ages.length === 0) return "";
   if (ages.length === 1) return `${ages[0]!.name} is ${ages[0]!.age} when work stops. `;
   const [a, b] = ages;
@@ -92,10 +101,11 @@ export function dashboardVerdict(
   basis: ValueBasis,
   money: (v: number) => string,
   people: Person[],
+  milestones: readonly Milestone[],
 ): Verdict | null {
   const v = verdictFacts(result, basis, money);
   if (!v) return null;
-  const ages = agesWhenWorkStops(result, people);
+  const ages = agesWhenWorkStops(result, people, milestones);
   if (v.funded)
     return {
       tone: "positive",

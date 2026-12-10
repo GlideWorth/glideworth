@@ -4,6 +4,7 @@
  * every tile, chart and card, and Customise. Customise only changes the Detailed layout.
  */
 import {
+  buildPartnerSummary,
   buildSimulationInput,
   type GlideworthDocument,
   type Plan,
@@ -60,7 +61,7 @@ const plan = doc.plans.find((p) => p.isMain)!;
 const result = run(doc, plan);
 const f = fmt(doc);
 const money = (v: number) => f.money(v, true);
-const people = doc.household.people.map((p) => ({ id: p.id, name: p.name }));
+const people = doc.household.people;
 /** The same plan with spending far above what the household can afford. */
 const shortPlan: Plan = {
   ...plan,
@@ -113,7 +114,7 @@ afterEach(() => {
 describe("the dashboard verdict", () => {
   it("a funded plan: when work stops and how long the money lasts, by age", () => {
     expect(result.summary.success).toBe(true);
-    const v = dashboardVerdict(result, "real", money, people)!;
+    const v = dashboardVerdict(result, "real", money, people, plan.milestones)!;
     expect(v.tone).toBe("positive");
     const last = result.periods.at(-1)!;
     const who = people.find((p) => periodAge(last, p.id) !== null)!;
@@ -131,21 +132,53 @@ describe("the dashboard verdict", () => {
     const uk = createUkSampleDocument();
     const ukPlan = uk.plans.find((p) => p.isMain) ?? uk.plans[0]!;
     const r = run(uk, ukPlan);
-    const one = uk.household.people.map((p) => ({ id: p.id, name: p.name }));
+    const one = uk.household.people;
     expect(one).toHaveLength(1);
     const last = r.periods.at(-1)!;
-    const atStop = r.periods.find((p) => p.year === r.summary.retirementYear)!;
-    const v = dashboardVerdict(r, "real", fmt(uk).money, one)!;
+    const retire = ukPlan.milestones.find((m) => m.kind === "retirement")!;
+    const atStop = r.milestones.find((m) => m.milestoneId === retire.id)!;
+    const v = dashboardVerdict(r, "real", fmt(uk).money, one, ukPlan.milestones)!;
     expect(v.headline).toBe(
       `You can stop working in ${r.summary.retirementYear}, and your money lasts to age ${periodAge(last, one[0]!.id)}.`,
     );
     expect(v.detail).toMatch(
-      new RegExp(`^${one[0]!.name} is ${periodAge(atStop, one[0]!.id)} when work stops\\.`),
+      new RegExp(`^${one[0]!.name} is ${Math.floor(atStop.ages[one[0]!.id]!)} when work stops\\.`),
     );
   });
 
+  it("says each person's age on the day work stops, as Plan in brief does (finding 9)", () => {
+    // Jordan, born October 1986, is 54 when the sample retires in March 2041 (55 only later that
+    // year). The dashboard used to give the age reached during 2041 (55).
+    const summary = buildPartnerSummary({ input: buildSimulationInput(doc, plan.id), result });
+    const v = dashboardVerdict(result, "real", money, people, plan.milestones)!;
+    const retire = result.milestones.find((m) => m.milestoneId === "ms-retire")!;
+    expect(retire.month).toMatch(/^2041-/);
+    for (const p of people) {
+      const age = Math.floor(retire.ages[p.id]!);
+      expect(v.detail).toContain(`${p.name}${p === people[0] ? " is" : ""} ${age}`);
+      expect(summary.stopWork.text).toContain(`${p.name} is ${age}`);
+    }
+    const jordan = people.find((p) => p.name === "Jordan")!;
+    expect(Math.floor(retire.ages[jordan.id]!)).toBe(54);
+    expect(v.detail).toContain("Jordan 54 when work stops");
+  });
+
+  it("finds the retirement milestone by kind, so a renamed one still gives ages", () => {
+    const renamed: Plan = {
+      ...plan,
+      milestones: plan.milestones.map((m) =>
+        m.kind === "retirement" ? { ...m, id: "stop-work", name: "Stop work" } : m,
+      ),
+    };
+    const json = JSON.stringify(renamed).replaceAll('"ms-retire"', '"stop-work"');
+    const p2 = JSON.parse(json) as Plan;
+    const r2 = run({ ...doc, plans: [p2] }, p2);
+    const v = dashboardVerdict(r2, "real", money, people, p2.milestones)!;
+    expect(v.detail).toContain("when work stops");
+  });
+
   it("a plan with a shortfall says when the money runs short, like Results", () => {
-    const v = dashboardVerdict(shortResult, "real", money, people)!;
+    const v = dashboardVerdict(shortResult, "real", money, people, shortPlan.milestones)!;
     const r = resultsVerdict(shortResult, "real", money)!;
     expect(v.tone).toBe("negative");
     expect(v.headline).toBe(r.headline);

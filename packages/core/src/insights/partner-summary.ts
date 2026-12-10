@@ -6,6 +6,11 @@
  * appears in any sentence is listed in `figures` with the result field it was read from, so a test (and a
  * reviewer) can check each one against its source. Missing inputs give "not run yet" sentences, never a guess.
  */
+import {
+  agesAtMilestone,
+  retirementMilestone,
+  retirementResolution,
+} from "../engine/milestone-facts.js";
 import { type ProjectionResult, type SimulationInput, toBasis } from "../engine/types.js";
 import type { Plan } from "../schema/plan.js";
 import type { RateSpec } from "../schema/time.js";
@@ -211,21 +216,10 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
   };
 
   // ------------------------------------------------------------------ when can we stop working
-  const retirementDef =
-    plan.milestones.find(
-      (m) =>
-        m.kind === "retirement" &&
-        (!m.personId ||
-          input.household.people.find((p) => p.id === m.personId)?.role === "primary"),
-    ) ?? null;
-  const resolved = retirementDef
-    ? (result.milestones.find((m) => m.milestoneId === retirementDef.id) ?? null)
-    : null;
+  const retirementDef = retirementMilestone(plan.milestones, input.household.people);
+  const resolved = retirementResolution(plan.milestones, input.household.people, result);
   const retirementYear = result.summary.retirementYear;
-  const stopAges = resolved?.status === "reached" && resolved.month ? resolved.ages : {};
-  const ages = Object.entries(stopAges)
-    .filter(([id]) => people.some((p) => p.id === id))
-    .map(([personId, age]) => ({ personId, name: nameOf(personId), age }));
+  const ages = agesAtMilestone(resolved, people);
   let stopText: string;
   if (retirementYear === null) {
     stopText = retirementDef
@@ -235,7 +229,7 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
     const y = fig("retirementYear", "year", retirementYear, "projection.summary.retirementYear");
     const ageBits = ages.map(
       (a) =>
-        `${a.name} is ${fig(`retirementAge.${a.personId}`, "age", a.age, `projection.milestones[${retirementDef?.id}].ages.${a.personId}`)}`,
+        `${a.name} is ${fig(`retirementAge.${a.personId}`, "age", a.exact, `projection.milestones[${retirementDef?.id}].ages.${a.personId}`)}`,
     );
     stopText = `You can stop working in ${y}${ageBits.length ? `, when ${listNames(ageBits)}` : ""}.`;
   }

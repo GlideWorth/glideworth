@@ -969,6 +969,7 @@ export function ChanceView() {
                 <CardBody>
                   <MilestoneTimingView
                     mc={mc}
+                    milestones={plan?.milestones ?? []}
                     startYear={det?.periods[0]?.year ?? new Date().getFullYear()}
                   />
                 </CardBody>

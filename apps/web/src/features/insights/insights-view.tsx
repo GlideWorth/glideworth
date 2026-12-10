@@ -56,7 +56,7 @@ import { total } from "../../lib/money";
 import { useFormat } from "../../lib/workspace";
 import { createChancePool, runChanceOfSuccess } from "../chance/mc-pool";
 import { CrossBorderFix } from "../crossborder/audit-fix";
-import { attempt, bridge } from "../results/core-bridge";
+import { attempt, auditPlan, bridge } from "../results/core-bridge";
 import { exampleExplanation, exampleFindings, exampleGoalSeek } from "../results/fixtures";
 import type { EntityIndex } from "../results/model";
 import { yearNarrative } from "../results/narrative";
@@ -796,10 +796,7 @@ function GuardrailsPanel({ input, plan }: { input: SimulationInput; plan: Plan }
 // ---------------------------------------------------------------------------------------------
 
 function AuditPanel({ input, result }: { input: SimulationInput; result: ProjectionResult }) {
-  const audit = useMemo(
-    () => attempt(() => bridge.auditAssumptions(input, result)),
-    [input, result],
-  );
+  const audit = useMemo(() => auditPlan(input, result), [input, result]);
   const [example, setExample] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const findings = example ? exampleFindings(result) : (audit.value ?? null);

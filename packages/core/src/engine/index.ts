@@ -16,5 +16,6 @@ export {
   uniformLifetimeDivisor,
   usRmdStartAge,
 } from "./tables.js";
+export * from "./milestone-facts.js";
 export * from "./types.js";
 export { warningText } from "./warnings.js";

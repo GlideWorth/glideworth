@@ -153,6 +153,7 @@ function DebtSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
           payment={debt.monthlyPayment}
           issues={issues}
           asOf={doc.finances.asOf}
+          currency={debt.currency}
           onChange={(v) =>
             update(
               (d) => ({

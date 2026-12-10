@@ -118,6 +118,15 @@ under **More options** in the same form. When any of those settings differs from
 starts with, **More options** says how many ("2 settings changed"), and it opens by itself when a field inside it
 needs fixing. Folding a setting away never changes it. Detailed view shows every field without the fold.
 
+**Loan payments under Spending.** The plan editor's Spending section also lists the mortgage and loan payments
+from Current finances (a property's loan, a credit card, a student loan and so on), below your expenses, with
+when each one ends ("until 2045") or "does not pay it off" when the payment never clears the balance. You do not
+enter them as expenses: the projection pays them from the property or debt itself. They are read-only here; the
+arrow on each opens the property or debt on Current finances, where they are edited. The figure at the top counts
+them ("$106,080 a year today, including $34,680 of loan payments"), using the plan's payment override if it has
+one; an item the plan leaves out is shown but not counted. Amounts are in the loan's own currency and converted
+with your exchange rates for the yearly figure. The timeline does not draw them.
+
 **The plan editor's chart and timeline.** At the top of the plan editor ("Your plan" in Simple view) a chart
 shows what you have over time, and the timeline of your milestones, income, spending and saving sits right under
 it on the same time axis: a bar that ends in 2035 lines up with 2035 on the chart. The chart stays pinned at the
@@ -457,7 +466,10 @@ Where to find it in the app:
 - **Current finances → About you**: "Tax residence" is where you live, for the whole plan. Per person,
   "Citizenship" (collapsed until you use it): citizenships and a US green card.
 - **Accounts, property, debts and income** each have a **Country** field. When it implies another currency
-  Glideworth offers to switch (and asks for an exchange rate if it has none). Property abroad also takes the month you
+  Glideworth offers to switch (and asks for an exchange rate if it has none). A property's value, purchase price,
+  loan balance and payment, running costs and rent are all in the property's currency, and every field in its form
+  shows that currency; a specific assessed value for property tax is the one exception, in your household currency.
+  Property abroad also takes the month you
   bought it and past valuations (the UK taxes non-residents only on the gain since April 2015 for homes when you
   give that value). A salary in the UAE can carry the **end-of-service gratuity** (service start, basic-wage
   share). A pension can be marked as a government pension.

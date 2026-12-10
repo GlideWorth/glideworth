@@ -139,7 +139,7 @@ export function AssetsSection() {
                 row(
                   r.id,
                   r.name,
-                  `${REAL_ASSET_TYPES_LABEL[r.type]} · ${f.money(r.currentValue)}${r.loan ? ` · loan ${f.money(r.loan.balance)}` : ""}`,
+                  `${REAL_ASSET_TYPES_LABEL[r.type]} · ${f.moneyIn(r.currentValue, r.currency ?? f.currency)}${r.loan ? ` · loan ${f.moneyIn(r.loan.balance, r.currency ?? f.currency)}` : ""}`,
                   Object.keys(plan.realAssetSettings[r.id] ?? {}).length,
                 ),
               )}
@@ -149,7 +149,7 @@ export function AssetsSection() {
                 row(
                   d.id,
                   d.name,
-                  `Debt · ${f.money(d.balance)} at ${f.percent(d.interest.apr, 2)}`,
+                  `Debt · ${f.moneyIn(d.balance, d.currency ?? f.currency)} at ${f.percent(d.interest.apr, 2)}`,
                   Object.keys(plan.debtSettings[d.id] ?? {}).length,
                 ),
               )}
@@ -195,7 +195,8 @@ export function AssetsSection() {
                     {a.name}
                   </div>
                   <div className="truncate text-[11.5px] text-ink-3">
-                    {REAL_ASSET_TYPES_LABEL[a.type]} · {f.money(a.purchase.price.value)}
+                    {REAL_ASSET_TYPES_LABEL[a.type]} ·{" "}
+                    {f.moneyIn(a.purchase.price.value, a.currency ?? f.currency)}
                     {a.behaviour.recurrence
                       ? ` · every ${a.behaviour.recurrence.yearsBetween} yrs`
                       : ""}
@@ -307,6 +308,7 @@ function AssetOverrideSheet({ id, onClose }: { id: string | null; onClose: () =>
               </FormSection>
               <AssetBehaviourSections
                 behaviour={eff}
+                currency={asset.currency}
                 onChange={(b, label, key) => write(b, label, key)}
               />
             </SheetContent>
@@ -390,6 +392,7 @@ function DebtOverrideSheet({ id, onClose }: { id: string | null; onClose: () => 
                     {(fid) => (
                       <AmountInput
                         id={fid}
+                        currency={debt.currency}
                         value={eff.monthlyPaymentOverride!}
                         onChange={(monthlyPaymentOverride) =>
                           set({ monthlyPaymentOverride }, "Override payment", "pay")
@@ -551,6 +554,7 @@ function PlannedAssetSheet({ id, onClose }: { id: string | null; onClose: () => 
               {(fid) => (
                 <AmountInput
                   id={fid}
+                  currency={a.currency}
                   value={pur.price}
                   onChange={(price) =>
                     set(
@@ -566,6 +570,7 @@ function PlannedAssetSheet({ id, onClose }: { id: string | null; onClose: () => 
               {(fid) => (
                 <AmountInput
                   id={fid}
+                  currency={a.currency}
                   value={pur.downPayment ?? { value: 0, basis: "real" }}
                   onChange={(downPayment) =>
                     set(
@@ -632,6 +637,7 @@ function PlannedAssetSheet({ id, onClose }: { id: string | null; onClose: () => 
                 {(fid) => (
                   <AmountInput
                     id={fid}
+                    currency={a.currency}
                     value={pur.financing!.monthlyPayment}
                     onChange={(monthlyPayment) =>
                       set(
@@ -795,6 +801,7 @@ function PlannedAssetSheet({ id, onClose }: { id: string | null; onClose: () => 
         </FormSection>
         <AssetBehaviourSections
           behaviour={b}
+          currency={a.currency}
           onChange={(behaviour, label, key) => set((x) => ({ ...x, behaviour }), label, key)}
         />
       </SheetContent>

@@ -150,10 +150,10 @@ export function AmountInput({
         currency={currency}
         value={value.value}
         onValueChange={(v) => onChange({ ...value, value: v ?? 0 })}
-        className="flex-1"
+        className="min-w-0 flex-1"
       />
       <fieldset
-        className="m-0 flex h-8 pointer-coarse:h-11 min-w-0 overflow-hidden rounded-md border border-border p-0 text-[11px]"
+        className="m-0 flex h-8 pointer-coarse:h-11 shrink-0 overflow-hidden rounded-md border border-border p-0 text-[11px]"
         aria-label="Value basis"
       >
         {(["real", "nominal"] as const).map((b) => (

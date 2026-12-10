@@ -1,0 +1,129 @@
+/**
+ * A property in another currency: its loan is stored and simulated in the property's currency
+ * (engine: realAssets.ts loanPayments converts the payment with the asset's FX rate), so every
+ * money field and hint for the loan must show that currency, not the household's.
+ */
+import type { Debt, GlideworthDocument, RealAsset } from "@glideworth/core";
+import { createUkSampleDocument } from "@glideworth/core/samples";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AssetSheet } from "../src/features/finances/asset-sheet";
+import { DebtSheet } from "../src/features/finances/debt-sheet";
+import { loadDocument, resetEditorStore } from "../src/features/plan-editor/state/doc-store";
+
+afterEach(() => {
+  cleanup();
+});
+
+const FLAT: RealAsset = {
+  id: "flat-dubai",
+  name: "Marina flat",
+  type: "house",
+  owner: "joint",
+  currentValue: 1_500_000,
+  currency: "AED",
+  loan: {
+    id: "loan-flat",
+    balance: 1_000_000,
+    interest: { apr: 0.06, method: "compound", compounding: "monthly" },
+    // Below the 5,000/mo interest: the "doesn't cover interest" hint shows.
+    monthlyPayment: { value: 4_000, basis: "nominal" },
+  },
+  behaviour: {
+    usage: "investment",
+    appreciation: { kind: "inflation", plus: 0 },
+    maintenance: { kind: "amountPerYear", amount: { value: 6_000, basis: "real" } },
+    insurance: { kind: "none" },
+    improvements: { kind: "none" },
+    hoa: { kind: "none" },
+    liquidateIfNeeded: false,
+    excludeLoanFromLiquidNetWorth: false,
+  },
+  archived: false,
+};
+
+const CARD: Debt = {
+  id: "card-eur",
+  name: "Euro card",
+  type: "credit-card",
+  owner: "joint",
+  balance: 3_000,
+  interest: { apr: 0.2, method: "compound", compounding: "monthly" },
+  monthlyPayment: { value: 40, basis: "nominal" },
+  currency: "EUR",
+  behaviour: {
+    paymentsStart: { kind: "planStart", offsetMonths: 0 },
+    payFrom: { kind: "auto" },
+    interestTaxDeductible: false,
+  },
+  archived: false,
+};
+
+let doc: GlideworthDocument;
+
+beforeEach(() => {
+  // jsdom has no scrollIntoView; the currency picker (a Radix select) calls it when it opens.
+  Element.prototype.scrollIntoView ??= () => undefined;
+  resetEditorStore();
+  const base = createUkSampleDocument();
+  doc = {
+    ...base,
+    finances: {
+      ...base.finances,
+      realAssets: [...base.finances.realAssets, FLAT],
+      debts: [...base.finances.debts, CARD],
+    },
+  };
+  loadDocument(doc, "sample");
+});
+
+function withWorkspace(ui: React.ReactNode) {
+  const client = new QueryClient();
+  client.setQueryData(["workspace"], { doc, source: "sample" });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+/** The symbol drawn inside a money input (the prefix next to the textbox). */
+function prefixOf(label: string): string {
+  const input = screen.getByRole("textbox", { name: label });
+  return input.parentElement!.textContent!.trim();
+}
+
+describe("a foreign-currency asset's loan in a GBP household", () => {
+  it("shows the asset's currency on the loan fields and hint, and follows the currency picker", async () => {
+    expect(doc.household.currency).toBe("GBP");
+    withWorkspace(<AssetSheet id={FLAT.id} onClose={() => {}} />);
+
+    expect(prefixOf("Balance outstanding")).toBe("AED");
+    expect(prefixOf("Monthly payment")).toBe("AED");
+    const hint = screen.getByText(/Payment doesn’t cover interest/);
+    expect(hint.textContent).toMatch(/AED\s?5,000/);
+    expect(hint.textContent).not.toContain("£");
+    // Running costs entered as amounts are in the asset's currency too.
+    const maintenance = screen.getByText("Maintenance").closest("div")!.parentElement!;
+    expect(within(maintenance).getAllByText("AED").length).toBeGreaterThan(0);
+
+    // Switch the asset to euros in the same form: every loan figure follows at once.
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Currency" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /^EUR/ }));
+    expect(prefixOf("Balance outstanding")).toBe("€");
+    expect(prefixOf("Monthly payment")).toBe("€");
+    expect(screen.getByText(/Payment doesn’t cover interest/).textContent).toMatch(/€5,000/);
+
+    // Back to the household currency.
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Currency" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /^GBP/ }));
+    expect(prefixOf("Balance outstanding")).toBe("£");
+    expect(screen.getByText(/Payment doesn’t cover interest/).textContent).toMatch(/£5,000/);
+  });
+});
+
+describe("a foreign-currency debt in a GBP household", () => {
+  it("shows the debt's currency on its balance and payment", () => {
+    withWorkspace(<DebtSheet id={CARD.id} onClose={() => {}} />);
+    expect(prefixOf("Balance outstanding")).toBe("€");
+    expect(prefixOf("Monthly payment")).toBe("€");
+    expect(screen.getByText(/Payment doesn’t cover interest/).textContent).toMatch(/€50/);
+  });
+});

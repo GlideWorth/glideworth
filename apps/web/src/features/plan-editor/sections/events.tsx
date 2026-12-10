@@ -20,8 +20,18 @@ import {
   JOINT,
   type Plan,
 } from "@glideworth/core";
-import { Copy, HandCoins, MoreHorizontal, Plus, Receipt, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowUpRight,
+  Copy,
+  HandCoins,
+  Landmark,
+  MoreHorizontal,
+  Plus,
+  Receipt,
+  Trash2,
+} from "lucide-react";
+import { type ReactNode, useId } from "react";
 import {
   ActionMenu,
   ActionMenuContent,
@@ -73,6 +83,14 @@ import {
 } from "../components/form";
 import { replaceById, usePlan, useUpdatePlan } from "../components/plan-context";
 import { type Ctx, newExpense, newId, newIncome } from "../state/defaults";
+import { setIntent } from "../state/intent";
+import {
+  type LoanPaymentRow,
+  loanPaymentRows,
+  loanPaymentsNow,
+  planFinances,
+} from "../state/loan-payments";
+import { usePreview } from "../preview/use-live-projection";
 import { useEditorStore } from "../state/doc-store";
 import {
   defaultsToReplace,
@@ -89,11 +107,12 @@ import {
   incomeTypeOptions,
   type TypeMeta,
 } from "../state/labels";
-import { describeMonth, formatMonthIndex, resolveRef } from "../state/resolve";
+import { describeMonth, formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
 import { type Issues, useIssues, validate } from "../state/validation";
 import { InflationCategorySelect } from "./assumption-extras";
 import { changedHidden, hiddenHasError, MoreOptions } from "../components/more-options";
 import { useViewMode } from "../../../lib/view-mode";
+import { mergeFxRates } from "@glideworth/core";
 
 type Kind = "income" | "expense";
 type AnyEvent = IncomeEvent | ExpenseEvent;
@@ -363,8 +382,24 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
   const update = useUpdatePlan();
   const f = useFormat();
   const { people, tctx } = useScope();
+  const finances = useEditorStore((s) => s.draft?.finances);
+  const base = useEditorStore((s) => s.draft?.household.currency) ?? f.currency;
+  const result = usePreview((s) => s.result);
   if (!plan) return null;
   const items: AnyEvent[] = kind === "income" ? plan.income : plan.expenses;
+  // Spending also lists the loan payments the projection makes from Current finances (read-only).
+  const loans =
+    kind === "expense" && finances && tctx
+      ? loanPaymentRows({
+          plan,
+          finances: planFinances(plan, finances),
+          base,
+          rates: mergeFxRates(finances.fxRates, plan.assumptions.fxRates),
+          tctx,
+          result,
+        })
+      : [];
+  const loansNow = loanPaymentsNow(loans);
   const field = kind === "income" ? "income" : "expenses";
   const setItems = (fn: (xs: AnyEvent[]) => AnyEvent[], label: string) =>
     update((p) => ({ ...p, [field]: fn(p[field] as AnyEvent[]) }) as Plan, label);
@@ -394,11 +429,12 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
       <CardHeader
         eyebrow={kind === "income" ? "Money coming in" : "Money going out"}
         title={
-          <span className="flex items-baseline gap-2">
+          <span className="flex flex-wrap items-baseline gap-x-2 whitespace-normal">
             {kind === "income" ? "Income" : "Expenses"}
-            {items.length ? (
+            {items.length || loans.length ? (
               <span className="num text-[12px] font-normal text-ink-3">
-                {f.money(totalNow)} a year today
+                {f.money(totalNow + loansNow)} a year today
+                {loansNow > 0 ? `, including ${f.money(loansNow)} of loan payments` : ""}
               </span>
             ) : null}
           </span>
@@ -573,7 +609,114 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
           })}
         </ul>
       )}
+      {loans.length ? (
+        <LoanPaymentList
+          rows={loans}
+          tctx={tctx}
+          fixedStart={plan.startingConditions.kind === "snapshot"}
+        />
+      ) : null}
     </Card>
+  );
+}
+
+/**
+ * Mortgage and loan payments, read-only: the projection pays them from the property or debt on
+ * Current finances, where they are edited. Shown so Spending accounts for every payment going out.
+ */
+function LoanPaymentList({
+  rows,
+  tctx,
+  fixedStart,
+}: {
+  rows: LoanPaymentRow[];
+  tctx: TimeContext | null;
+  /** The plan starts from a fixed snapshot: editing Current finances would not change it. */
+  fixedStart: boolean;
+}) {
+  const f = useFormat();
+  const headingId = useId();
+  const year = (m: number) => String(Math.floor(m / 12));
+  const source = fixedStart ? "from this plan’s fixed starting finances" : "from Current finances";
+  return (
+    <div className="border-t border-border">
+      <div
+        id={headingId}
+        className="px-3 pt-2.5 pb-1 text-[11px] font-medium tracking-wide text-ink-3 uppercase sm:px-4"
+      >
+        Loan payments · {source}
+      </div>
+      <ul aria-labelledby={headingId} className="divide-y divide-border">
+        {rows.map((r) => {
+          const ends =
+            r.end?.kind === "never"
+              ? "does not pay it off"
+              : r.end && tctx && r.end.month >= tctx.start
+                ? `until ${year(r.end.month)}`
+                : null;
+          const detail = [
+            r.kindLabel,
+            r.startsAt !== null ? `from ${year(r.startsAt)}` : null,
+            ends,
+            r.excluded ? "left out of this plan" : null,
+            !r.excluded && r.yearlyInBase === null ? "not in the total (no exchange rate)" : null,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          const cur = r.currency ?? f.currency;
+          return (
+            <li
+              key={`${r.source}:${r.itemId}`}
+              className={cn(
+                "flex items-center gap-3 px-3 py-2 sm:px-4",
+                r.excluded && "opacity-55",
+              )}
+            >
+              <span
+                aria-hidden
+                className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-border-strong text-ink-3"
+              >
+                <Landmark className="size-3.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-medium">{r.name}</div>
+                <div className="truncate text-[11.5px] text-ink-3">{detail}</div>
+              </div>
+              <div className="text-right">
+                <div className="num text-[13px]">
+                  {f.moneyIn(r.monthly, cur)}
+                  <span className="text-ink-3"> /mo</span>
+                </div>
+                <div className="num text-[11px] text-ink-3">
+                  {f.moneyIn(r.monthly * 12, cur, true)}/yr
+                </div>
+              </div>
+              {fixedStart ? (
+                <span className="w-7 shrink-0" />
+              ) : (
+                <Button
+                  asChild
+                  size="icon"
+                  variant="ghost"
+                  className="size-7 shrink-0 pointer-coarse:size-11"
+                >
+                  <Link
+                    to="/finances"
+                    aria-label={`Edit ${r.name} in Current finances`}
+                    title="Edit in Current finances"
+                    onClick={() =>
+                      setIntent({ kind: "open-finance-item", item: r.source, id: r.itemId })
+                    }
+                  >
+                    <ArrowUpRight />
+                  </Link>
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

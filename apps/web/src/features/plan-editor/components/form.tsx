@@ -611,12 +611,15 @@ export function AssetCostEditor({
   label,
   help,
   allowMonthly = true,
+  currency,
 }: {
   value: AssetCost;
   onChange: (v: AssetCost) => void;
   label: string;
   help?: ReactNode;
   allowMonthly?: boolean;
+  /** Currency of the amount when it is not the household's (a foreign asset). */
+  currency?: string | undefined;
 }) {
   return (
     <FormField label={label} help={help}>
@@ -654,6 +657,7 @@ export function AssetCostEditor({
           ) : value.kind === "amountPerYear" || value.kind === "amountPerMonth" ? (
             <div className="min-w-[220px] flex-1">
               <AmountInput
+                currency={currency}
                 value={value.amount}
                 onChange={(amount) => onChange({ kind: value.kind, amount })}
               />

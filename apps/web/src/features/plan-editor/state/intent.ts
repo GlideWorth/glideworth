@@ -54,6 +54,8 @@ export type Intent =
   | { kind: "add-asset"; type: RealAssetType; financed?: boolean }
   | { kind: "add-debt"; type: Debt["type"] }
   | { kind: "edit-household" }
+  /** Open an asset or debt on Current finances (where its loan is edited). */
+  | { kind: "open-finance-item"; item: "asset" | "debt"; id: string }
   | { kind: "new-plan" };
 
 /** The editor section that lists each kind of plan item. */

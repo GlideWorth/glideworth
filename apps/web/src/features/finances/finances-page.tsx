@@ -138,6 +138,7 @@ function FinancesContent() {
     else if (i.kind === "add-asset") addAsset(i.type, i.financed);
     else if (i.kind === "add-debt") addDebt(i.type);
     else if (i.kind === "edit-household") setEditing({ kind: "household" });
+    else if (i.kind === "open-finance-item") setEditing({ kind: i.item, id: i.id });
     else return false;
     return true;
   }, ready);
@@ -1016,11 +1017,14 @@ function DebtsCard({
                   {r.name} mortgage
                 </div>
                 <div className="truncate text-[11.5px] text-ink-3">
-                  {f.percent(r.loan!.interest.apr, 2)} · {f.money(r.loan!.monthlyPayment.value)}/mo
-                  · {payoff(r.loan!.balance, r.loan!.interest.apr, r.loan!.monthlyPayment.value)}
+                  {f.percent(r.loan!.interest.apr, 2)} ·{" "}
+                  {f.moneyIn(r.loan!.monthlyPayment.value, r.currency ?? f.currency)}/mo ·{" "}
+                  {payoff(r.loan!.balance, r.loan!.interest.apr, r.loan!.monthlyPayment.value)}
                 </div>
               </div>
-              <span className="num text-[13px] text-negative">−{f.money(r.loan!.balance)}</span>
+              <span className="num text-[13px] text-negative">
+                −{f.moneyIn(r.loan!.balance, r.currency ?? f.currency)}
+              </span>
             </button>
           ))}
           <SortableList

@@ -257,6 +257,7 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
             issues={scopeIssues(issues, "loan")}
             onChange={(loan) => update((a) => ({ ...a, loan }), "Edit loan", "loan")}
             asOf={doc.finances.asOf}
+            currency={asset.currency}
           />
         ) : null}
       </FormSection>
@@ -278,6 +279,7 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
 
       <AssetBehaviourSections
         behaviour={asset.behaviour}
+        currency={asset.currency}
         onChange={(behaviour, label, key) => update((a) => ({ ...a, behaviour }), label, key)}
       />
 
@@ -302,10 +304,14 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
 export function AssetBehaviourSections({
   behaviour: b,
   onChange,
+  currency,
 }: {
   behaviour: RealAssetBehaviour;
   onChange: (b: RealAssetBehaviour, label: string, coalesce?: string) => void;
+  /** The asset's currency when it is not the household's: its cost and rent amounts are in it. */
+  currency?: string | undefined;
 }) {
+  const f = useFormat();
   const set = <K extends keyof RealAssetBehaviour>(k: K, v: RealAssetBehaviour[K], label: string) =>
     onChange({ ...b, [k]: v }, label, k);
   return (
@@ -316,21 +322,25 @@ export function AssetBehaviourSections({
       >
         <AssetCostEditor
           label="Maintenance"
+          currency={currency}
           value={b.maintenance}
           onChange={(v) => set("maintenance", v, "Edit maintenance")}
         />
         <AssetCostEditor
           label="Insurance"
+          currency={currency}
           value={b.insurance}
           onChange={(v) => set("insurance", v, "Edit insurance")}
         />
         <AssetCostEditor
           label="Improvements"
+          currency={currency}
           value={b.improvements}
           onChange={(v) => set("improvements", v, "Edit improvements")}
         />
         <AssetCostEditor
           label="Service charge / HOA"
+          currency={currency}
           value={b.hoa}
           onChange={(v) => set("hoa", v, "Edit service charge")}
         />
@@ -356,6 +366,7 @@ export function AssetBehaviourSections({
           <div className="grid gap-3 rounded-lg border border-border p-3">
             <AssetCostEditor
               label="Tax"
+              currency={currency}
               value={b.propertyTax.cost}
               onChange={(cost) =>
                 set("propertyTax", { ...b.propertyTax!, cost }, "Edit property tax")
@@ -384,7 +395,14 @@ export function AssetBehaviourSections({
                 ]}
               />
               {b.propertyTax.assessedValue.kind === "specific" ? (
-                <FormField label="Assessed value">
+                <FormField
+                  label="Assessed value"
+                  hint={
+                    currency && currency !== f.currency
+                      ? `In ${f.currency}, your household currency.`
+                      : undefined
+                  }
+                >
                   {(id) => (
                     <CurrencyInput
                       id={id}
@@ -534,6 +552,7 @@ export function AssetBehaviourSections({
                   ) : (
                     <div className="min-w-[220px] flex-1">
                       <AmountInput
+                        currency={currency}
                         value={b.rental!.income.amount}
                         onChange={(amount) =>
                           set(
@@ -583,6 +602,7 @@ export function AssetBehaviourSections({
             </FieldGrid>
             <AssetCostEditor
               label="Letting / management fees"
+              currency={currency}
               value={b.rental!.management}
               onChange={(management) =>
                 set("rental", { ...b.rental!, management }, "Edit management")
@@ -737,14 +757,18 @@ export function LoanEditor({
   onChange,
   issues,
   asOf,
+  currency,
 }: {
   loan: NonNullable<RealAsset["loan"]>;
   onChange: (l: NonNullable<RealAsset["loan"]>) => void;
   issues: Issues;
   asOf: string;
+  /** The asset's currency when it is not the household's. */
+  currency?: string | undefined;
 }) {
   return (
     <InterestPaymentFields
+      currency={currency}
       balance={loan.balance}
       interest={loan.interest}
       payment={loan.monthlyPayment}
@@ -767,6 +791,7 @@ export function InterestPaymentFields({
   asOf,
   termEnd,
   onTermEnd,
+  currency,
 }: {
   balance: number;
   interest: NonNullable<RealAsset["loan"]>["interest"];
@@ -780,8 +805,11 @@ export function InterestPaymentFields({
   asOf: string;
   termEnd?: NonNullable<RealAsset["loan"]>["termEnd"];
   onTermEnd?: (t: NonNullable<RealAsset["loan"]>["termEnd"]) => void;
+  /** Currency of the balance and payment when it is not the household's. */
+  currency?: string | undefined;
 }) {
   const f = useFormat();
+  const money = (v: number) => (currency ? f.moneyIn(v, currency) : f.money(v));
   const months = monthsToPayoff(balance, interest.apr, payment.value, interest.compounding);
   const payoff = months === null ? null : addMonths(asOf, months);
   const minPayment = balance * (interest.apr / 12);
@@ -792,6 +820,7 @@ export function InterestPaymentFields({
           {(id) => (
             <CurrencyInput
               id={id}
+              currency={currency}
               value={balance}
               onValueChange={(v) => onChange({ balance: Math.max(0, v ?? 0) })}
             />
@@ -811,6 +840,7 @@ export function InterestPaymentFields({
           {(id) => (
             <AmountInput
               id={id}
+              currency={currency}
               value={payment}
               onChange={(monthlyPayment) => onChange({ monthlyPayment })}
             />
@@ -821,7 +851,7 @@ export function InterestPaymentFields({
           help="Edit this to work out the payment needed."
           hint={
             months === null
-              ? `Payment doesn’t cover interest (min ${f.money(minPayment)}/mo)`
+              ? `Payment doesn’t cover interest (min ${money(minPayment)}/mo)`
               : payoff
                 ? `Paid off ≈ ${new Intl.DateTimeFormat(f.locale, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${payoff}-01T00:00:00Z`))}`
                 : undefined

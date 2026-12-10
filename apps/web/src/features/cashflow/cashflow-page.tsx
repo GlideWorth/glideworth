@@ -13,6 +13,7 @@ import {
   tooltipRow,
 } from "../../components/charts/tokens";
 import { Page } from "../../components/layout/app-shell";
+import { DetailsToggle, SimpleLead, usePageDetails } from "../../components/layout/simple-details";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
@@ -147,6 +148,7 @@ export function CashFlowView() {
   const [rangeEnd, setRangeEnd] = useState(0);
   const [grouping, setGrouping] = useState<SankeyGrouping>("grouped");
   const [playing, setPlaying] = useState(false);
+  const details = usePageDetails("cashflow");
 
   useEffect(() => {
     if (n) {
@@ -253,7 +255,9 @@ export function CashFlowView() {
       title="Cash flow"
       description={
         plan
-          ? `Where every unit of money came from and went in “${plan.name}”, straight from the engine's ledger.`
+          ? details.simple
+            ? `Where your money comes from and where it goes in “${plan.name}”, one year at a time.`
+            : `Where every unit of money came from and went in “${plan.name}”, straight from the engine's ledger.`
           : undefined
       }
     >
@@ -261,6 +265,12 @@ export function CashFlowView() {
       {error ? <ErrorState error={error} title="Simulation failed" /> : null}
       {result && p && pe && graph ? (
         <>
+          {spanMode === "year" ? (
+            <SimpleLead
+              headline={`In ${p.year}, ${f.money(graph.totals.inflow, true)} comes in.`}
+              detail={`${f.money(graph.totals.taxes, true)} goes in tax, ${f.money(spendParts?.spending ?? 0, true)} on spending${spendParts && spendParts.loans > 0.5 ? " (loan payments included)" : ""}, and ${f.money(graph.totals.saved, true)} into savings and pensions. Move the slider to see another year.`}
+            />
+          ) : null}
           <Card>
             <CardHeader
               eyebrow={spanMode === "year" ? "Single year" : "Year range"}
@@ -282,31 +292,35 @@ export function CashFlowView() {
             />
             {spanMode === "year" ? <PartialYearNote period={p} className="mx-4 mt-3" /> : null}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2.5">
-              <Segmented
-                aria-label="Span"
-                size="sm"
-                value={spanMode}
-                onChange={(v) => {
-                  setSpanMode(v);
-                  setPlaying(false);
-                }}
-                options={[
-                  { value: "year", label: "One year" },
-                  { value: "range", label: "Range" },
-                ]}
-              />
-              <Segmented
-                aria-label="Grouping"
-                size="sm"
-                value={grouping}
-                onChange={setGrouping}
-                options={[
-                  { value: "grouped", label: "Grouped" },
-                  { value: "detail", label: "Every line" },
-                ]}
-              />
+              {details.show ? (
+                <>
+                  <Segmented
+                    aria-label="Span"
+                    size="sm"
+                    value={spanMode}
+                    onChange={(v) => {
+                      setSpanMode(v);
+                      setPlaying(false);
+                    }}
+                    options={[
+                      { value: "year", label: "One year" },
+                      { value: "range", label: "Range" },
+                    ]}
+                  />
+                  <Segmented
+                    aria-label="Grouping"
+                    size="sm"
+                    value={grouping}
+                    onChange={setGrouping}
+                    options={[
+                      { value: "grouped", label: "Grouped" },
+                      { value: "detail", label: "Every line" },
+                    ]}
+                  />
+                </>
+              ) : null}
               <div className="flex min-w-[260px] flex-1 items-center gap-2">
-                {spanMode === "year" ? (
+                {spanMode === "year" && details.show ? (
                   <>
                     <Button
                       size="icon"
@@ -363,61 +377,63 @@ export function CashFlowView() {
                 </span>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4 border-b border-border px-4 py-3 sm:grid-cols-3 lg:grid-cols-6">
-              <Stat
-                label="Money in"
-                value={f.money(graph.totals.inflow, true)}
-                sub={
-                  graph.totals.withdrawn > 0.5
-                    ? `incl. ${f.money(graph.totals.withdrawn, true)} withdrawn`
-                    : "Income, nothing withdrawn"
-                }
-              />
-              <Stat label="Taxes" value={f.money(graph.totals.taxes, true)} />
-              <Stat
-                label="Spending"
-                value={f.money(spendParts?.spending ?? 0, true)}
-                sub={
-                  spendParts && spendParts.loans > 0.5
-                    ? `incl. ${f.money(spendParts.loans, true)} of loan payments`
-                    : "Living costs"
-                }
-              />
-              <Stat
-                label="Purchases & extra repayments"
-                value={f.money(
-                  Math.max(0, graph.totals.debt - (spendParts?.loansRequested ?? 0)),
-                  true,
-                )}
-                sub="Not counted as spending"
-              />
-              <Stat
-                label="Saved"
-                value={f.money(graph.totals.saved, true)}
-                sub={
-                  // One-off money that paid for spending never reached an account, so the part
-                  // named here is capped at what was paid in.
-                  Math.min(savingParts?.oneOff ?? 0, graph.totals.saved) > 0.5
-                    ? `Paid into accounts, with ${f.money(Math.min(savingParts?.oneOff ?? 0, graph.totals.saved), true)} from sales and windfalls`
-                    : "Paid into savings and pensions"
-                }
-              />
-              <Stat
-                label="Savings rate"
-                value={
-                  savingParts?.rate !== null && savingParts?.rate !== undefined
-                    ? f.percent(savingParts.rate)
-                    : spanMode === "year" && p.totals.savingsRate !== null
-                      ? f.percent(p.totals.savingsRate)
-                      : "—"
-                }
-                sub={
-                  savingParts
-                    ? savingsRateSub(graph.totals, savingParts, (v) => f.money(v, true))
-                    : "Saved, less withdrawals, ÷ after-tax income"
-                }
-              />
-            </div>
+            {details.show ? (
+              <div className="grid grid-cols-2 gap-4 border-b border-border px-4 py-3 sm:grid-cols-3 lg:grid-cols-6">
+                <Stat
+                  label="Money in"
+                  value={f.money(graph.totals.inflow, true)}
+                  sub={
+                    graph.totals.withdrawn > 0.5
+                      ? `incl. ${f.money(graph.totals.withdrawn, true)} withdrawn`
+                      : "Income, nothing withdrawn"
+                  }
+                />
+                <Stat label="Taxes" value={f.money(graph.totals.taxes, true)} />
+                <Stat
+                  label="Spending"
+                  value={f.money(spendParts?.spending ?? 0, true)}
+                  sub={
+                    spendParts && spendParts.loans > 0.5
+                      ? `incl. ${f.money(spendParts.loans, true)} of loan payments`
+                      : "Living costs"
+                  }
+                />
+                <Stat
+                  label="Purchases & extra repayments"
+                  value={f.money(
+                    Math.max(0, graph.totals.debt - (spendParts?.loansRequested ?? 0)),
+                    true,
+                  )}
+                  sub="Not counted as spending"
+                />
+                <Stat
+                  label="Saved"
+                  value={f.money(graph.totals.saved, true)}
+                  sub={
+                    // One-off money that paid for spending never reached an account, so the part
+                    // named here is capped at what was paid in.
+                    Math.min(savingParts?.oneOff ?? 0, graph.totals.saved) > 0.5
+                      ? `Paid into accounts, with ${f.money(Math.min(savingParts?.oneOff ?? 0, graph.totals.saved), true)} from sales and windfalls`
+                      : "Paid into savings and pensions"
+                  }
+                />
+                <Stat
+                  label="Savings rate"
+                  value={
+                    savingParts?.rate !== null && savingParts?.rate !== undefined
+                      ? f.percent(savingParts.rate)
+                      : spanMode === "year" && p.totals.savingsRate !== null
+                        ? f.percent(p.totals.savingsRate)
+                        : "—"
+                  }
+                  sub={
+                    savingParts
+                      ? savingsRateSub(graph.totals, savingParts, (v) => f.money(v, true))
+                      : "Saved, less withdrawals, ÷ after-tax income"
+                  }
+                />
+              </div>
+            ) : null}
             <CardBody>
               <ScrollRegion label="Cash flow diagram, scrolls sideways if it does not fit">
                 <div className="min-w-[620px]">
@@ -437,145 +453,153 @@ export function CashFlowView() {
             </CardBody>
           </Card>
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card>
-              <CardHeader eyebrow="Over time" title="Income vs outgoings" />
-              <CardBody>
-                <ProjectionChart
-                  result={result}
-                  basis={basis}
-                  locale={f.locale}
-                  currency={f.currency}
-                  index={index}
-                  plan={plan}
-                  mode="incomeExpenses"
-                  kind="bar"
-                  compact
-                  height={280}
-                  selected={year}
-                  onSelectYear={onPick}
-                  annualise={annualise}
-                />
-                <p className="mt-1 text-[11.5px] text-ink-3">
-                  Income and withdrawals above zero; spending and taxes below. Click a year to load
-                  it above.
-                </p>
-              </CardBody>
-            </Card>
-            <Card>
-              <CardHeader eyebrow="Over time" title="Savings rate" />
-              <CardBody>
-                <SeriesChart
-                  labels={labels}
-                  format="percent"
-                  locale={f.locale}
-                  height={280}
-                  ariaLabel="Savings rate by year"
-                  onClickIndex={onPick}
-                  markers={[{ index: year, label: "", tone: "accent" }]}
-                  yMin={0}
-                  yMax={1}
-                  series={[
-                    {
-                      name: "Savings rate",
-                      color: (t) => roleColor(t.theme, "savings", t.negative),
-                      type: "area",
-                      values: savingsRate,
-                    },
-                  ]}
-                  tooltipExtra={(i) => {
-                    const x = result.periods[i];
-                    if (!x || x.totals.afterTaxIncome === undefined) return "";
-                    return [
-                      tooltipRow(
-                        null,
-                        "Saved from income",
-                        f.money(total(x, "savedFromIncome", basis)),
-                      ),
-                      tooltipRow(
-                        null,
-                        "After-tax income",
-                        f.money(total(x, "afterTaxIncome", basis)),
-                      ),
-                      (x.totals.oneOffInflows ?? 0) > 0.5
-                        ? tooltipRow(
+          <DetailsToggle
+            details={details}
+            what="Totals, ranges of years, money over time and withdrawals"
+          />
+          {details.show ? (
+            <>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Card>
+                  <CardHeader eyebrow="Over time" title="Income vs outgoings" />
+                  <CardBody>
+                    <ProjectionChart
+                      result={result}
+                      basis={basis}
+                      locale={f.locale}
+                      currency={f.currency}
+                      index={index}
+                      plan={plan}
+                      mode="incomeExpenses"
+                      kind="bar"
+                      compact
+                      height={280}
+                      selected={year}
+                      onSelectYear={onPick}
+                      annualise={annualise}
+                    />
+                    <p className="mt-1 text-[11.5px] text-ink-3">
+                      Income and withdrawals above zero; spending and taxes below. Click a year to
+                      load it above.
+                    </p>
+                  </CardBody>
+                </Card>
+                <Card>
+                  <CardHeader eyebrow="Over time" title="Savings rate" />
+                  <CardBody>
+                    <SeriesChart
+                      labels={labels}
+                      format="percent"
+                      locale={f.locale}
+                      height={280}
+                      ariaLabel="Savings rate by year"
+                      onClickIndex={onPick}
+                      markers={[{ index: year, label: "", tone: "accent" }]}
+                      yMin={0}
+                      yMax={1}
+                      series={[
+                        {
+                          name: "Savings rate",
+                          color: (t) => roleColor(t.theme, "savings", t.negative),
+                          type: "area",
+                          values: savingsRate,
+                        },
+                      ]}
+                      tooltipExtra={(i) => {
+                        const x = result.periods[i];
+                        if (!x || x.totals.afterTaxIncome === undefined) return "";
+                        return [
+                          tooltipRow(
                             null,
-                            "One-off money (not counted)",
-                            f.money(total(x, "oneOffInflows", basis)),
-                          )
-                        : "",
-                    ].join("");
-                  }}
+                            "Saved from income",
+                            f.money(total(x, "savedFromIncome", basis)),
+                          ),
+                          tooltipRow(
+                            null,
+                            "After-tax income",
+                            f.money(total(x, "afterTaxIncome", basis)),
+                          ),
+                          (x.totals.oneOffInflows ?? 0) > 0.5
+                            ? tooltipRow(
+                                null,
+                                "One-off money (not counted)",
+                                f.money(total(x, "oneOffInflows", basis)),
+                              )
+                            : "",
+                        ].join("");
+                      }}
+                    />
+                    {savingParts ? (
+                      <dl className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
+                        <div>
+                          <dt className="text-ink-3">Saved from income</dt>
+                          <dd className="num font-medium">{f.money(savingParts.saved, true)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-ink-3">After-tax income</dt>
+                          <dd className="num font-medium">{f.money(savingParts.afterTax, true)}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-ink-3">One-off money</dt>
+                          <dd className="num font-medium">{f.money(savingParts.oneOff, true)}</dd>
+                        </div>
+                      </dl>
+                    ) : null}
+                    <p className="mt-1 text-[11.5px] text-ink-3">
+                      Share of after-tax income saved, between 0% and 100%. Sale proceeds,
+                      inheritances and windfalls you save are not counted as saving from income.{" "}
+                      {spanMode === "range"
+                        ? "Figures above cover the selected years."
+                        : `Figures above are for ${p?.year ?? ""}.`}
+                    </p>
+                  </CardBody>
+                </Card>
+              </div>
+              <Card>
+                <CardHeader
+                  eyebrow={details.simple ? "Taking money out" : "Drawdown"}
+                  title="Withdrawals by account type"
+                  actions={
+                    penalties.some((x) => x !== null) ? (
+                      <Badge tone="negative">Early-withdrawal penalties</Badge>
+                    ) : null
+                  }
                 />
-                {savingParts ? (
-                  <dl className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
-                    <div>
-                      <dt className="text-ink-3">Saved from income</dt>
-                      <dd className="num font-medium">{f.money(savingParts.saved, true)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-3">After-tax income</dt>
-                      <dd className="num font-medium">{f.money(savingParts.afterTax, true)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-3">One-off money</dt>
-                      <dd className="num font-medium">{f.money(savingParts.oneOff, true)}</dd>
-                    </div>
-                  </dl>
-                ) : null}
-                <p className="mt-1 text-[11.5px] text-ink-3">
-                  Share of after-tax income saved, between 0% and 100%. Sale proceeds, inheritances
-                  and windfalls you save are not counted as saving from income.{" "}
-                  {spanMode === "range"
-                    ? "Figures above cover the selected years."
-                    : `Figures above are for ${p?.year ?? ""}.`}
-                </p>
-              </CardBody>
-            </Card>
-          </div>
-          <Card>
-            <CardHeader
-              eyebrow="Drawdown"
-              title="Withdrawals by account type"
-              actions={
-                penalties.some((x) => x !== null) ? (
-                  <Badge tone="negative">Early-withdrawal penalties</Badge>
-                ) : null
-              }
-            />
-            <CardBody>
-              {drawdown.length === 0 ? (
-                <EmptyState title="No withdrawals in this plan">
-                  The plan never needs to draw on its accounts.
-                </EmptyState>
-              ) : (
-                <SeriesChart
-                  labels={labels}
-                  format="money"
-                  locale={f.locale}
-                  currency={f.currency}
-                  height={280}
-                  zoom
-                  ariaLabel="Withdrawals by account type each year, with early-withdrawal penalties"
-                  onClickIndex={onPick}
-                  series={[
-                    ...drawdown,
-                    ...(penalties.some((x) => x !== null)
-                      ? [
-                          {
-                            name: "Penalty paid",
-                            color: (t: ChartTokens) => t.negative,
-                            type: "line" as const,
-                            values: penalties,
-                            symbol: true,
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              )}
-            </CardBody>
-          </Card>
+                <CardBody>
+                  {drawdown.length === 0 ? (
+                    <EmptyState title="No withdrawals in this plan">
+                      The plan never needs to draw on its accounts.
+                    </EmptyState>
+                  ) : (
+                    <SeriesChart
+                      labels={labels}
+                      format="money"
+                      locale={f.locale}
+                      currency={f.currency}
+                      height={280}
+                      zoom
+                      ariaLabel="Withdrawals by account type each year, with early-withdrawal penalties"
+                      onClickIndex={onPick}
+                      series={[
+                        ...drawdown,
+                        ...(penalties.some((x) => x !== null)
+                          ? [
+                              {
+                                name: "Penalty paid",
+                                color: (t: ChartTokens) => t.negative,
+                                type: "line" as const,
+                                values: penalties,
+                                symbol: true,
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  )}
+                </CardBody>
+              </Card>
+            </>
+          ) : null}
         </>
       ) : null}
     </Page>

@@ -2,16 +2,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  DATA_NAV,
-  footerItemFor,
-  hiddenInSimple,
-  NAV,
-  navFor,
-  SETTINGS_NAV,
-} from "../src/components/layout/nav";
-import { SECTIONS, SIMPLE_SECTIONS } from "../src/features/plan-editor/state/intent";
-import { sectionsForMode, sectionsInView } from "../src/features/settings/sections";
+import { NAV, navFor } from "../src/components/layout/nav";
+import { SECTIONS, SIMPLE_LABELS } from "../src/features/plan-editor/state/intent";
+import { SETTINGS_SECTIONS } from "../src/features/settings/sections";
 import { effectiveViewMode } from "../src/lib/view-mode";
 import type { Workspace } from "../src/lib/workspace";
 import { mockFetch } from "./cloud-helpers";
@@ -26,25 +19,13 @@ const paths = (mode: "simple" | "detailed") =>
 describe("navigation by view", () => {
   it("Detailed is exactly today's menu", () => {
     expect(navFor("detailed")).toBe(NAV);
-    expect(footerItemFor(DATA_NAV, "detailed")).toBe(DATA_NAV);
-    expect(footerItemFor(SETTINGS_NAV, "detailed")).toBe(SETTINGS_NAV);
   });
 
-  it("Simple lists the essentials with plainer labels and hides the advanced pages", () => {
-    expect(paths("simple")).toEqual([
-      "/",
-      "/summary",
-      "/finances",
-      "/plans",
-      "/plans/active",
-      "/results",
-      "/chance",
-      "/insights",
-    ]);
-    const labels = navFor("simple").flatMap((g) => g.items.map((i) => i.label));
-    expect(labels).toContain("Your plan");
-    expect(labels).toContain("Current finances");
-    expect(labels).not.toContain("Plan editor");
+  // Simple view used to hide Progress, Cash flow, Taxes, Compare, Report, Estate, Custom charts and
+  // Import & export. It now lists every page; overwhelming pages fold their details instead.
+  it("Simple lists every page Detailed lists, in the same groups and order", () => {
+    expect(paths("simple")).toEqual(paths("detailed"));
+    expect(navFor("simple").map((g) => g.group)).toEqual(NAV.map((g) => g.group));
     for (const hidden of [
       "/progress",
       "/cashflow",
@@ -53,59 +34,26 @@ describe("navigation by view", () => {
       "/reports",
       "/estate",
       "/builder",
-    ]) {
-      expect(paths("simple")).not.toContain(hidden);
-      expect(hiddenInSimple(hidden)).toBe(true);
-    }
-    expect(footerItemFor(DATA_NAV, "simple")).toBeNull();
-    expect(footerItemFor(SETTINGS_NAV, "simple")).toBe(SETTINGS_NAV);
-    // A direct link to a hidden page is recognised (the page offers "Switch to Detailed"); shown pages are not.
-    expect(hiddenInSimple("/import")).toBe(true);
-    expect(hiddenInSimple("/taxes/2031")).toBe(true);
-    for (const shown of ["/", "/results", "/plans/plan-main", "/settings/keys"])
-      expect(hiddenInSimple(shown)).toBe(false);
+    ])
+      expect(paths("simple")).toContain(hidden);
   });
 
-  it("Simple settings keep the basics; developer and advanced sections are Detailed-only", () => {
-    const ids = (m: "selfhost" | "cloud", v: "simple" | "detailed") =>
-      sectionsInView(m, v).map((s) => s.id);
-    expect(ids("selfhost", "detailed")).toEqual(sectionsForMode("selfhost").map((s) => s.id));
-    expect(ids("selfhost", "simple")).toEqual([
-      "profile",
-      "appearance",
-      "planning",
-      "people",
-      "data",
-      "about",
-    ]);
-    // Hosted keeps account, security, workspace, members and billing.
-    expect(ids("cloud", "simple")).toEqual([
-      "account",
-      "security",
-      "workspace",
-      "members",
-      "billing",
-      "profile",
-      "appearance",
-      "planning",
-      "data",
-      "about",
-    ]);
-    for (const hidden of ["keys", "webhooks", "ai", "apps", "audit", "checkins", "sharing"])
-      expect(ids("selfhost", "simple")).not.toContain(hidden);
+  it("Simple swaps in a plainer label only where one helps", () => {
+    const labels = navFor("simple").flatMap((g) => g.items.map((i) => i.label));
+    expect(labels).toContain("Your plan");
+    expect(labels).toContain("Ideas and checks");
+    expect(labels).toContain("Current finances");
+    expect(labels).not.toContain("Plan editor");
+    const changed = navFor("simple")
+      .flatMap((g) => g.items)
+      .filter((i, k) => i.label !== NAV.flatMap((g) => g.items)[k]!.label);
+    expect(changed.map((i) => i.to)).toEqual(["/plans/active", "/insights"]);
   });
 
-  it("Simple plan editor: milestones, income, spending, assumptions, what-if, details", () => {
-    expect([...SIMPLE_SECTIONS.keys()]).toEqual([
-      "milestones",
-      "income",
-      "expenses",
-      "assumptions",
-      "whatif",
-      "details",
-    ]);
-    expect(SIMPLE_SECTIONS.get("expenses")).toBe("Spending");
-    for (const id of SIMPLE_SECTIONS.keys()) expect(SECTIONS.some((s) => s.id === id)).toBe(true);
+  it("no settings section or plan-editor section is left out of Simple view", () => {
+    expect(SETTINGS_SECTIONS.some((s) => "simple" in s)).toBe(false);
+    expect([...SIMPLE_LABELS.keys()].every((id) => SECTIONS.some((s) => s.id === id))).toBe(true);
+    expect(SIMPLE_LABELS.get("expenses")).toBe("Spending");
   });
 
   it("someone who has not chosen sees Detailed (existing users keep today's app)", () => {
@@ -145,25 +93,5 @@ describe("switching view", () => {
     await waitFor(() => expect(simple.getAttribute("aria-checked")).toBe("true"));
     // Only the preference is written: no plan, household or settings request.
     expect(api.calls.every((c) => c.path === "/api/v1/me/preferences")).toBe(true);
-  });
-
-  it("a Detailed-only page opened from a link offers one click back to Detailed", async () => {
-    const { DetailedOnlyNote } = await import("../src/components/layout/app-shell");
-    const api = mockFetch({
-      "GET /api/v1/me/preferences": { viewMode: "simple" },
-      "PATCH /api/v1/me/preferences": ({ body }) => ({ viewMode: "simple", ...(body as object) }),
-    });
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    qc.setQueryData(["workspace"], { source: "api", doc: {} } as unknown as Workspace);
-    render(
-      <QueryClientProvider client={qc}>
-        <DetailedOnlyNote what="This page" />
-      </QueryClientProvider>,
-    );
-    expect(screen.getByRole("note").textContent).toMatch(/This page is part of Detailed view/);
-    fireEvent.click(screen.getByRole("button", { name: "Switch to Detailed" }));
-    await waitFor(() =>
-      expect(api.last("PATCH /api/v1/me/preferences")?.body).toEqual({ viewMode: "detailed" }),
-    );
   });
 });

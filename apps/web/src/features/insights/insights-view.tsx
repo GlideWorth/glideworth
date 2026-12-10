@@ -10,7 +10,6 @@ import {
   currentYearSpending,
   scalableFlowIds,
 } from "@glideworth/core";
-import { useViewMode } from "../../lib/view-mode";
 import {
   AlertTriangle,
   CircleAlert,
@@ -44,6 +43,8 @@ import {
   tooltipRow,
 } from "../../components/charts/tokens";
 import { Page } from "../../components/layout/app-shell";
+import { DetailsToggle, usePageDetails } from "../../components/layout/simple-details";
+import { useViewMode } from "../../lib/view-mode";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
@@ -259,6 +260,7 @@ function GoalSeekPanel({
   asOf: string;
 }) {
   const f = useFormat();
+  const simple = useViewMode().mode === "simple";
   const [kind, setKind] = useState<SeekKind>("spending");
   const [target, setTarget] = useState(0.9);
   const [trials, setTrials] = useState(GOAL_SEEK_TRIALS_DEFAULT);
@@ -445,6 +447,7 @@ function GoalSeekPanel({
             onCommit={setTrials}
             format={f.number}
             disabled={state.status === "running"}
+            plain={simple}
           />
         </div>
         {kind === "savings" && unsolvable.length ? (
@@ -1195,8 +1198,8 @@ function ScenarioGallery({
 
 export function InsightsView() {
   const { plan, input, result, isLoading, error, index, doc } = useAnalysis();
-  const { mode, setMode } = useViewMode();
-  const simple = mode === "simple";
+  const details = usePageDetails("insights");
+  const simple = details.simple;
   return (
     <Page
       title={simple ? "Ideas and checks" : "Insights"}
@@ -1215,19 +1218,11 @@ export function InsightsView() {
             <AuditPanel input={input} result={result} />
           </div>
           <GoalSeekPanel input={input} result={result} plan={plan} asOf={input.finances.asOf} />
-          {simple ? (
-            <p className="text-[12.5px] text-ink-3">
-              Tax strategy, Roth conversions, strategy comparisons, scenarios, survivor, sensitivity
-              and guardrail analyses are in Detailed view.{" "}
-              <button
-                type="button"
-                onClick={() => setMode("detailed")}
-                className="font-medium text-accent underline underline-offset-2"
-              >
-                Switch to Detailed
-              </button>
-            </p>
-          ) : (
+          <DetailsToggle
+            details={details}
+            what="Tax strategy, other ways to run the plan, scenarios and stress tests"
+          />
+          {details.show ? (
             <>
               <TaxStrategyPanel input={input} plan={plan} />
               {input.household.location.country === "US" ? (
@@ -1242,7 +1237,7 @@ export function InsightsView() {
                 <GuardrailsPanel input={input} plan={plan} />
               </div>
             </>
-          )}
+          ) : null}
         </>
       ) : null}
     </Page>

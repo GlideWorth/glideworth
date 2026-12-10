@@ -19,6 +19,7 @@ import { Select } from "../../components/ui/select";
 import { FieldGrid, FormSection, Sheet, SheetClose, SheetContent } from "../../components/ui/sheet";
 import { SwitchField } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
+import { useViewMode } from "../../lib/view-mode";
 import { useFormat } from "../../lib/workspace";
 import { AcquisitionFields } from "../crossborder/asset-fields";
 import { CurrencyPrompt, ItemCountryField } from "../crossborder/fields";
@@ -34,7 +35,8 @@ import {
   FormField,
   OwnerSelect,
 } from "../plan-editor/components/form";
-import { newId } from "../plan-editor/state/defaults";
+import { changedHidden, MoreOptions } from "../plan-editor/components/more-options";
+import { newId, newRealAsset } from "../plan-editor/state/defaults";
 import {
   addMonths,
   loanPaymentWarning,
@@ -59,6 +61,7 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
   const asset = doc?.finances.realAssets.find((r) => r.id === id);
   const issues = useIssues(RealAsset, asset);
   const plan = useReferencePlan();
+  const simple = useViewMode().mode === "simple";
   const rates = useNowFxRates();
   const currencyChange = useCurrencyChange({
     kind: "realAsset",
@@ -97,12 +100,67 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
   const equity = asset.currentValue - (asset.loan?.balance ?? 0);
   const crossBorder = isCrossBorder(doc, plan);
   const m = (v: number) => (asset.currency ? f.moneyIn(v, asset.currency) : f.money(v));
+  const more = (
+    <>
+      <FormSection title="Value over time">
+        <ChangeEditor
+          label="Appreciation"
+          help={HELP.appreciation}
+          value={asset.behaviour.appreciation}
+          onChange={(appreciation) =>
+            update(
+              (a) => ({ ...a, behaviour: { ...a.behaviour, appreciation } }),
+              "Edit appreciation",
+              "appr",
+            )
+          }
+        />
+      </FormSection>
+
+      <AssetBehaviourSections
+        behaviour={asset.behaviour}
+        currency={asset.currency}
+        onChange={(behaviour, label, key) => update((a) => ({ ...a, behaviour }), label, key)}
+      />
+
+      <FormSection title="Notes & appearance">
+        <Textarea
+          aria-label="Notes"
+          value={asset.notes ?? ""}
+          onChange={(e) =>
+            update((a) => ({ ...a, notes: e.target.value || undefined }), "Edit notes", "notes")
+          }
+        />
+        <AppearancePicker
+          value={asset.appearance}
+          onChange={(appearance) => update((a) => ({ ...a, appearance }), "Change appearance")}
+        />
+      </FormSection>
+    </>
+  );
+  // Simple view folds how it changes in value, its costs, rent, sale and notes into "More options".
+  const changed = simple
+    ? changedHidden(
+        { behaviour: asset.behaviour, notes: asset.notes, appearance: asset.appearance },
+        {
+          behaviour: newRealAsset(asset.type, { household: doc.household, finances: doc.finances })
+            .behaviour,
+        },
+        [],
+      )
+    : [];
 
   return (
     <SheetContent
       eyebrow="Property & possessions"
       title={asset.name || "Untitled asset"}
-      description={`Equity ${m(equity)}${asset.loan ? ` · loan ${m(asset.loan.balance)}` : ""}`}
+      description={
+        simple
+          ? asset.loan
+            ? `Yours after the loan: ${m(equity)} · loan ${m(asset.loan.balance)}`
+            : `Worth ${m(equity)}`
+          : `Equity ${m(equity)}${asset.loan ? ` · loan ${m(asset.loan.balance)}` : ""}`
+      }
       width={620}
       footer={
         <>
@@ -278,40 +336,7 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
         ) : null}
       </FormSection>
 
-      <FormSection title="Value over time">
-        <ChangeEditor
-          label="Appreciation"
-          help={HELP.appreciation}
-          value={asset.behaviour.appreciation}
-          onChange={(appreciation) =>
-            update(
-              (a) => ({ ...a, behaviour: { ...a.behaviour, appreciation } }),
-              "Edit appreciation",
-              "appr",
-            )
-          }
-        />
-      </FormSection>
-
-      <AssetBehaviourSections
-        behaviour={asset.behaviour}
-        currency={asset.currency}
-        onChange={(behaviour, label, key) => update((a) => ({ ...a, behaviour }), label, key)}
-      />
-
-      <FormSection title="Notes & appearance">
-        <Textarea
-          aria-label="Notes"
-          value={asset.notes ?? ""}
-          onChange={(e) =>
-            update((a) => ({ ...a, notes: e.target.value || undefined }), "Edit notes", "notes")
-          }
-        />
-        <AppearancePicker
-          value={asset.appearance}
-          onChange={(appearance) => update((a) => ({ ...a, appearance }), "Change appearance")}
-        />
-      </FormSection>
+      {simple ? <MoreOptions changed={changed.length}>{more}</MoreOptions> : more}
     </SheetContent>
   );
 }
@@ -831,6 +856,7 @@ export function InterestPaymentFields({
   endsAnotherWay?: boolean;
 }) {
   const f = useFormat();
+  const simple = useViewMode().mode === "simple";
   const money = (v: number) => (currency ? f.moneyIn(v, currency) : f.money(v));
   const months = monthsToPayoff(balance, interest.apr, payment.value, interest.compounding);
   const payoff = months === null ? null : addMonths(asOf, months);
@@ -856,7 +882,10 @@ export function InterestPaymentFields({
             />
           )}
         </FormField>
-        <FormField label="Interest rate (APR)" error={issues.under("interest.apr")}>
+        <FormField
+          label={simple ? "Interest rate a year" : "Interest rate (APR)"}
+          error={issues.under("interest.apr")}
+        >
           {(id) => (
             <PercentInput
               id={id}

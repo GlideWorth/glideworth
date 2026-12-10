@@ -75,21 +75,39 @@ the plan. Prefer today's money when you think about whether you can afford a lif
 2060 is not a pound today. Be careful when you type "£2,000 a month": the frequency matters as much as the
 number.
 
-**Simple and Detailed view.** Glideworth has two views. **Simple** shows the essentials: the dashboard, Plan in
-brief, Current finances, your plans and the plan editor ("Your plan": milestones,
-income, spending, assumptions, what-if and plan details), Results, Chance of success, Ideas and checks (why the
-plan works, checks on your inputs and the goal-seek solvers) and the basic settings. **Detailed** shows every page
-and setting. You choose once on the welcome screen (Simple is preselected) and can switch at any time from the
-**View** toggle at the bottom of the sidebar (or the phone menu) or in Settings → Appearance. Switching only
-changes what is listed: your plans and numbers are never changed or hidden, and a link to a Detailed page still
-opens it, with a "Switch to Detailed" button. The choice is saved with your sign-in, so it follows you to other
-devices. If you used Glideworth before this choice existed, you stay in Detailed until you switch.
+**Simple and Detailed view.** Glideworth has two views, and both list every page and setting in the same place.
+**Simple** uses plain words and keeps busy pages short: a page that could overwhelm leads with a sentence or two
+that answers its question and its one key chart, and folds the rest (extra charts, controls and big tables)
+under **Show details**. Nothing is out of reach; it is one click further. **Detailed** shows everything at once,
+with the precise financial terms. You choose once on the welcome screen (Simple is preselected) and can switch at
+any time from the **View** toggle at the bottom of the sidebar (or the phone menu) or in Settings → Appearance.
+Switching only changes how pages are shown: your plans and numbers are never changed. The choice is saved with
+your sign-in, so it follows you to other devices. If you used Glideworth before this choice existed, you stay in
+Detailed until you switch.
 
-The pages and settings only Detailed lists: Progress, Cash flow, Taxes, Compare, Report, Estate and legacy, Custom
-charts, Import & export; in the plan editor Flows, Accounts, Property & debts, Withdrawals, Taxes and Chance of
-success settings; in Ideas and checks the tax strategy, Roth conversion, strategy matrix, scenario, survivor,
-sensitivity and guardrail panels; and in Settings check-ins, share links, connected apps, the audit log, API keys,
-webhooks and AI & integrations.
+In Simple view, **Show details** starts closed, and each page remembers in this browser whether you opened it.
+What each page leads with:
+
+- **Progress**: what you were worth at your latest record and how much that has moved, then the chart of your
+  net worth against what the plan expected. Details: the totals, other series and ranges, each account's history
+  and the list of records with import and export.
+- **Cash flow**: what comes in during a year and where it goes (tax, spending, debts, savings), then the flow
+  diagram with its year slider. Details: the totals, a range of years, every line, money over time and
+  withdrawals by account type.
+- **Taxes**: the tax you pay over the plan and as a share of your income, then tax by type each year. Details:
+  rates, bands, the year inspector, the lifetime table and the sources.
+- **Compare**: how much more or less each plan ends with than the first one, and when you stop working in each,
+  then the chart. Details: every figure side by side, what differs and where the difference comes from.
+- **Estate and legacy**: what would reach your heirs at the year on the slider, then the chart. Details: tax,
+  what the estate is made of, the year inspector and who gets what.
+- **Chance of success**: the gauge and how the replays end. Details: the method and settings, the spread of
+  outcomes, single replays, failures and every trial.
+- **Ideas and checks**: why the plan works, checks on your inputs and the goal-seek solvers. Details: tax
+  strategy, Roth conversions, other ways to run the plan, scenarios, survivor, sensitivity and guardrails.
+- **Custom charts**: tick what to draw and see it. Details: chart style, today's or future money, and axes.
+
+Report and Import & export look the same in both views (Report uses plainer wording in Simple). The plan editor
+lists every section in both views; Simple calls Expenses "Spending" and Flows "Savings and transfers".
 
 **Results in Simple view.** The Results page opens with one sentence on whether every year's spending is covered
 (or the year the money runs short), then a single line of what you have over time, the same chart as the plan
@@ -133,6 +151,13 @@ other setting, such as the owner, how it grows, tax, repeats, the employer contr
 under **More options** in the same form. When any of those settings differs from what a new item of that type
 starts with, **More options** says how many ("2 settings changed"), and it opens by itself when a field inside it
 needs fixing. Folding a setting away never changes it. Detailed view shows every field without the fold.
+
+The forms on Current finances work the same way in Simple view. An account shows its name, type, owner, currency
+and balance, and its contributions; the country, ISA type, provider, cost basis, contributions to date, how it
+grows and pays out, and notes are under **More options**. A debt shows who owes it, its currency, balance,
+interest and repayments; the lender's country, when payments start and what pays them, a write-off and notes are
+folded. Property shows its details and mortgage; how its value changes, running costs, rent, selling and notes
+are folded.
 
 **Loan payments under Spending.** The plan editor's Spending section also lists the mortgage and loan payments
 from Current finances (a property's loan, a credit card, a student loan and so on), below your expenses, with

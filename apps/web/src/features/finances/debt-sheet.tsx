@@ -7,6 +7,7 @@ import { Input } from "../../components/ui/input";
 import { FieldGrid, FormSection, Sheet, SheetClose, SheetContent } from "../../components/ui/sheet";
 import { SwitchField } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
+import { useViewMode } from "../../lib/view-mode";
 import { useFormat } from "../../lib/workspace";
 import { CurrencyPrompt, ItemCountryField } from "../crossborder/fields";
 import { useCurrencyChange } from "../currency/currency-change";
@@ -18,10 +19,23 @@ import {
   FormField,
   OwnerSelect,
 } from "../plan-editor/components/form";
+import { changedHidden, hiddenHasError, MoreOptions } from "../plan-editor/components/more-options";
+import { newDebt } from "../plan-editor/state/defaults";
 import { DEBT_TYPES_LABEL } from "../plan-editor/state/labels";
 import { useIssues } from "../plan-editor/state/validation";
 import { InterestPaymentFields } from "./asset-sheet";
 import { updateFinances, useDraftDoc, useNowFxRates } from "./use-finances";
+
+/** What Simple view shows outside "More options": who, what currency, the balance and repayments. */
+const SIMPLE_SHOWN = [
+  "name",
+  "type",
+  "owner",
+  "currency",
+  "balance",
+  "interest",
+  "monthlyPayment",
+] as const;
 
 export function DebtSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   return (
@@ -36,6 +50,7 @@ function DebtSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
   const f = useFormat();
   const debt = doc?.finances.debts.find((d) => d.id === id);
   const issues = useIssues(Debt, debt);
+  const simple = useViewMode().mode === "simple";
   const rates = useNowFxRates();
   const currencyChange = useCurrencyChange({
     kind: "debt",
@@ -73,115 +88,18 @@ function DebtSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
       `Delete ${debt.name}`,
     );
   };
-  return (
-    <SheetContent
-      eyebrow="Debt"
-      title={debt.name || "Untitled debt"}
-      description={`${debt.currency ? f.moneyIn(debt.balance, debt.currency) : f.money(debt.balance)} at ${f.percent(debt.interest.apr, 2)} APR`}
-      width={580}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" className="text-negative" onClick={remove}>
-            <Trash2 /> Delete
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => update((d) => ({ ...d, archived: !d.archived }), "Archive debt")}
-          >
-            <Archive /> {debt.archived ? "Restore" : "Archive"}
-          </Button>
-          <SheetClose asChild>
-            <Button variant="primary" className="ml-auto">
-              Done
-            </Button>
-          </SheetClose>
-        </>
-      }
-    >
-      <FormSection title="Details">
-        <FieldGrid>
-          <FormField label="Name" error={issues.get("name")}>
-            {(fid) => (
-              <Input
-                id={fid}
-                value={debt.name}
-                onChange={(e) =>
-                  update((d) => ({ ...d, name: e.target.value }), "Rename debt", "name")
-                }
-              />
-            )}
-          </FormField>
-          <EnumField
-            label="Type"
-            value={debt.type}
-            onChange={(type) => update((d) => ({ ...d, type }), "Change debt type")}
-            options={DEBT_TYPES.map((t) => ({ value: t, label: DEBT_TYPES_LABEL[t] ?? t }))}
-          />
-          <FormField label="Owner">
-            {(fid) => (
-              <OwnerSelect
-                id={fid}
-                value={debt.owner}
-                onChange={(owner) => update((d) => ({ ...d, owner }), "Change owner")}
-              />
-            )}
-          </FormField>
-          <ItemCountryField
-            value={debt.country}
-            inherited={doc.household.location.country}
-            inheritedWhy="household"
-            label="Lender's country"
-            onChange={(country) => update((d) => ({ ...d, country }), "Change debt country")}
-            help="Where the lender is. Debts are not taxed, but a debt abroad is usually in that country's currency."
-          />
-          <FormField
-            label="Currency"
-            hint={debt.currency ? "The balance and payments are in this currency." : undefined}
-          >
-            {(fid) => (
-              <CurrencySelect
-                id={fid}
-                value={debt.currency}
-                base={doc.household.currency}
-                onChange={currencyChange.request}
-              />
-            )}
-          </FormField>
-          {currencyChange.choice}
-          <div className="sm:col-span-2">
-            <CurrencyPrompt
-              what="This debt"
-              country={debt.country ?? doc.household.location.country}
-              currency={debt.currency}
-              onUseCurrency={currencyChange.request}
-            />
-          </div>
-        </FieldGrid>
-      </FormSection>
-      <FormSection title="Balance & repayments">
-        <InterestPaymentFields
-          balance={debt.balance}
-          interest={debt.interest}
-          payment={debt.monthlyPayment}
-          issues={issues}
-          asOf={doc.finances.asOf}
-          currency={debt.currency}
-          endsAnotherWay={!!debt.behaviour.forgiveness}
-          onChange={(v) =>
-            update(
-              (d) => ({
-                ...d,
-                ...(v.balance !== undefined ? { balance: v.balance } : {}),
-                ...(v.interest ? { interest: v.interest } : {}),
-                ...(v.monthlyPayment ? { monthlyPayment: v.monthlyPayment } : {}),
-              }),
-              "Edit repayments",
-              "terms",
-            )
-          }
-        />
-      </FormSection>
+  const countryField = (
+    <ItemCountryField
+      value={debt.country}
+      inherited={doc.household.location.country}
+      inheritedWhy="household"
+      label="Lender's country"
+      onChange={(country) => update((d) => ({ ...d, country }), "Change debt country")}
+      help="Where the lender is. Debts are not taxed, but a debt abroad is usually in that country's currency."
+    />
+  );
+  const more = (
+    <>
       <FormSection title="Payments">
         <DateRefField
           label="Payments start"
@@ -275,6 +193,128 @@ function DebtSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
           onChange={(appearance) => update((d) => ({ ...d, appearance }), "Change appearance")}
         />
       </FormSection>
+    </>
+  );
+  const changed = simple
+    ? changedHidden(
+        debt as unknown as Record<string, unknown>,
+        newDebt(debt.type, {
+          household: doc.household,
+          finances: doc.finances,
+        }) as unknown as Record<string, unknown>,
+        SIMPLE_SHOWN,
+      )
+    : [];
+  return (
+    <SheetContent
+      eyebrow="Debt"
+      title={debt.name || "Untitled debt"}
+      description={`${debt.currency ? f.moneyIn(debt.balance, debt.currency) : f.money(debt.balance)} at ${f.percent(debt.interest.apr, 2)} ${simple ? "interest a year" : "APR"}`}
+      width={580}
+      footer={
+        <>
+          <Button variant="ghost" size="sm" className="text-negative" onClick={remove}>
+            <Trash2 /> Delete
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => update((d) => ({ ...d, archived: !d.archived }), "Archive debt")}
+          >
+            <Archive /> {debt.archived ? "Restore" : "Archive"}
+          </Button>
+          <SheetClose asChild>
+            <Button variant="primary" className="ml-auto">
+              Done
+            </Button>
+          </SheetClose>
+        </>
+      }
+    >
+      <FormSection title="Details">
+        <FieldGrid>
+          <FormField label="Name" error={issues.get("name")}>
+            {(fid) => (
+              <Input
+                id={fid}
+                value={debt.name}
+                onChange={(e) =>
+                  update((d) => ({ ...d, name: e.target.value }), "Rename debt", "name")
+                }
+              />
+            )}
+          </FormField>
+          <EnumField
+            label="Type"
+            value={debt.type}
+            onChange={(type) => update((d) => ({ ...d, type }), "Change debt type")}
+            options={DEBT_TYPES.map((t) => ({ value: t, label: DEBT_TYPES_LABEL[t] ?? t }))}
+          />
+          <FormField label="Owner">
+            {(fid) => (
+              <OwnerSelect
+                id={fid}
+                value={debt.owner}
+                onChange={(owner) => update((d) => ({ ...d, owner }), "Change owner")}
+              />
+            )}
+          </FormField>
+          {simple ? null : countryField}
+          <FormField
+            label="Currency"
+            hint={debt.currency ? "The balance and payments are in this currency." : undefined}
+          >
+            {(fid) => (
+              <CurrencySelect
+                id={fid}
+                value={debt.currency}
+                base={doc.household.currency}
+                onChange={currencyChange.request}
+              />
+            )}
+          </FormField>
+          {currencyChange.choice}
+          <div className="sm:col-span-2">
+            <CurrencyPrompt
+              what="This debt"
+              country={debt.country ?? doc.household.location.country}
+              currency={debt.currency}
+              onUseCurrency={currencyChange.request}
+            />
+          </div>
+        </FieldGrid>
+      </FormSection>
+      <FormSection title="Balance & repayments">
+        <InterestPaymentFields
+          endsAnotherWay={!!debt.behaviour.forgiveness}
+          balance={debt.balance}
+          interest={debt.interest}
+          payment={debt.monthlyPayment}
+          issues={issues}
+          asOf={doc.finances.asOf}
+          currency={debt.currency}
+          onChange={(v) =>
+            update(
+              (d) => ({
+                ...d,
+                ...(v.balance !== undefined ? { balance: v.balance } : {}),
+                ...(v.interest ? { interest: v.interest } : {}),
+                ...(v.monthlyPayment ? { monthlyPayment: v.monthlyPayment } : {}),
+              }),
+              "Edit repayments",
+              "terms",
+            )
+          }
+        />
+      </FormSection>
+      {simple ? (
+        <MoreOptions changed={changed.length} forceOpen={hiddenHasError(issues, SIMPLE_SHOWN)}>
+          <FormSection title="Lender">{countryField}</FormSection>
+          {more}
+        </MoreOptions>
+      ) : (
+        more
+      )}
     </SheetContent>
   );
 }

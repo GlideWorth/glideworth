@@ -12,6 +12,7 @@ import {
   tooltipRow,
 } from "../../components/charts/tokens";
 import { Page } from "../../components/layout/app-shell";
+import { DetailsToggle, usePageDetails } from "../../components/layout/simple-details";
 import { Button } from "../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
@@ -25,6 +26,7 @@ import { downloadText, toCsv } from "../results/model";
 import { useAnalysis } from "../results/use-analysis";
 import {
   buildCatalog,
+  SIMPLE_CATALOG_LABELS,
   buildSeries,
   type CatalogEntry,
   type ChartType,
@@ -107,7 +109,19 @@ function Picker({
 
 export function BuilderView() {
   const { plan, result, isLoading, error, index, basis, f } = useAnalysis();
-  const catalog = useMemo(() => (result ? buildCatalog(result, index) : []), [result, index]);
+  const details = usePageDetails("builder");
+  const simple = details.simple;
+  const catalog = useMemo(
+    () =>
+      result
+        ? buildCatalog(result, index).map((c) =>
+            simple && SIMPLE_CATALOG_LABELS[c.ref]
+              ? { ...c, label: SIMPLE_CATALOG_LABELS[c.ref]! }
+              : c,
+          )
+        : [],
+    [result, index, simple],
+  );
   const byRef = useMemo(() => new Map(catalog.map((c) => [c.ref, c])), [catalog]);
   const [views, setViews] = useState<ChartView[]>([]);
   const [view, setView] = useState<ChartView>(emptyView);
@@ -329,9 +343,11 @@ export function BuilderView() {
     <Page
       title="Custom charts"
       description={
-        plan
-          ? `Chart any series from “${plan.name}”: accounts, categories, tax lines and metrics. Save views for this plan.`
-          : undefined
+        plan && details.simple
+          ? `Draw any part of “${plan.name}” on one chart: an account, a kind of spending, a tax, and more. Tick what you want on the left.`
+          : plan
+            ? `Chart any series from “${plan.name}”: accounts, categories, tax lines and metrics. Save views for this plan.`
+            : undefined
       }
     >
       {isLoading ? <ChartLoading /> : null}
@@ -374,39 +390,45 @@ export function BuilderView() {
                 }
               />
               <CardBody className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Segmented<ChartType>
-                    aria-label="Chart type"
-                    size="sm"
-                    value={view.chartType}
-                    onChange={(chartType) => setView({ ...view, chartType })}
-                    options={[
-                      { value: "line", label: "Lines" },
-                      { value: "bar", label: "Bars" },
-                      { value: "area", label: "Areas" },
-                    ]}
-                  />
-                  <label className="flex items-center gap-1.5 text-[12.5px]">
-                    <input
-                      type="checkbox"
-                      checked={view.stacked}
-                      onChange={(e) => setView({ ...view, stacked: e.target.checked })}
-                      className="accent-[var(--accent)]"
+                <DetailsToggle
+                  details={details}
+                  what="Chart style, today’s or future money, and axes"
+                />
+                {details.show ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Segmented<ChartType>
+                      aria-label="Chart type"
+                      size="sm"
+                      value={view.chartType}
+                      onChange={(chartType) => setView({ ...view, chartType })}
+                      options={[
+                        { value: "line", label: "Lines" },
+                        { value: "bar", label: "Bars" },
+                        { value: "area", label: "Areas" },
+                      ]}
                     />
-                    Stack money series
-                  </label>
-                  <Segmented<"follow" | ValueBasis>
-                    aria-label="Money basis"
-                    size="sm"
-                    value={view.basis}
-                    onChange={(b) => setView({ ...view, basis: b })}
-                    options={[
-                      { value: "follow", label: "App setting" },
-                      { value: "real", label: "Today's money" },
-                      { value: "nominal", label: "Future money" },
-                    ]}
-                  />
-                </div>
+                    <label className="flex items-center gap-1.5 text-[12.5px]">
+                      <input
+                        type="checkbox"
+                        checked={view.stacked}
+                        onChange={(e) => setView({ ...view, stacked: e.target.checked })}
+                        className="accent-[var(--accent)]"
+                      />
+                      Stack money series
+                    </label>
+                    <Segmented<"follow" | ValueBasis>
+                      aria-label="Money basis"
+                      size="sm"
+                      value={view.basis}
+                      onChange={(b) => setView({ ...view, basis: b })}
+                      options={[
+                        { value: "follow", label: "App setting" },
+                        { value: "real", label: "Today's money" },
+                        { value: "nominal", label: "Future money" },
+                      ]}
+                    />
+                  </div>
+                ) : null}
                 {built.series.length === 0 ? (
                   <EmptyState title="Pick at least one series" icon={<Plus className="size-5" />}>
                     Tick accounts, categories, tax lines or metrics on the left.
@@ -444,32 +466,36 @@ export function BuilderView() {
                             }}
                           />
                           <span className="min-w-0 flex-1 truncate">{e.label}</span>
-                          <Select
-                            aria-label={`Type for ${e.label}`}
-                            className="w-[112px]"
-                            value={s.type ?? "inherit"}
-                            onValueChange={(t) =>
-                              setSeries(s.ref, {
-                                type: t === "inherit" ? undefined : (t as ChartType),
-                              })
-                            }
-                            options={[
-                              { value: "inherit", label: "Chart type" },
-                              { value: "line", label: "Line" },
-                              { value: "bar", label: "Bars" },
-                              { value: "area", label: "Area" },
-                            ]}
-                          />
-                          <Segmented<"left" | "right">
-                            aria-label={`Axis for ${e.label}`}
-                            size="sm"
-                            value={s.axis}
-                            onChange={(axis) => setSeries(s.ref, { axis })}
-                            options={[
-                              { value: "left", label: "Left axis" },
-                              { value: "right", label: "Right axis" },
-                            ]}
-                          />
+                          {details.show ? (
+                            <>
+                              <Select
+                                aria-label={`Type for ${e.label}`}
+                                className="w-[112px]"
+                                value={s.type ?? "inherit"}
+                                onValueChange={(t) =>
+                                  setSeries(s.ref, {
+                                    type: t === "inherit" ? undefined : (t as ChartType),
+                                  })
+                                }
+                                options={[
+                                  { value: "inherit", label: "Chart type" },
+                                  { value: "line", label: "Line" },
+                                  { value: "bar", label: "Bars" },
+                                  { value: "area", label: "Area" },
+                                ]}
+                              />
+                              <Segmented<"left" | "right">
+                                aria-label={`Axis for ${e.label}`}
+                                size="sm"
+                                value={s.axis}
+                                onChange={(axis) => setSeries(s.ref, { axis })}
+                                options={[
+                                  { value: "left", label: "Left axis" },
+                                  { value: "right", label: "Right axis" },
+                                ]}
+                              />
+                            </>
+                          ) : null}
                           <Button
                             size="icon"
                             variant="ghost"

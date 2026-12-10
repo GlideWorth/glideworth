@@ -18,6 +18,7 @@ import {
 } from "@glideworth/core/samples";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { JARGON, plainText } from "./jargon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useChartPrefs } from "../src/components/charts/chart-prefs";
 import { periodAge } from "../src/features/results/model";
@@ -328,5 +329,13 @@ describe("Dashboard in Detailed view is unchanged", () => {
     expect(screen.getByRole("button", { name: /Customise/ })).toBeTruthy();
     expect(screen.queryByText("What you have over time")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Next steps" })).toBeNull();
+  });
+});
+
+describe("plain words on the Simple dashboard", () => {
+  it("shows no unexplained jargon", async () => {
+    const { container } = await mount("simple");
+    const text = plainText(container);
+    for (const term of JARGON) expect(text, String(term)).not.toMatch(term);
   });
 });

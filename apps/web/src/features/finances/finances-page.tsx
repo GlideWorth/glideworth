@@ -59,6 +59,7 @@ import {
   unconvertedHoldings,
   unconvertedSentence,
 } from "../../lib/fx-math";
+import { useViewMode } from "../../lib/view-mode";
 import { useFormat, useWorkspace } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
 import { FxRatesEditor, foreignCurrencies } from "../currency/fx";
@@ -284,6 +285,7 @@ const CATEGORY_ORDER = [
 ] as const;
 
 function NetWorthCard() {
+  const simple = useViewMode().mode === "simple";
   const doc = useDraftDoc()!;
   const readOnly = useUi((s) => s.readOnly);
   const f = useFormat();
@@ -337,7 +339,9 @@ function NetWorthCard() {
             <div className="display num text-[34px] leading-none font-semibold" aria-live="polite">
               {f.money(nw.netWorth)}
             </div>
-            <div className="mt-1.5 text-[12px] text-ink-3">Liquid {f.money(nw.liquid)}</div>
+            <div className="mt-1.5 text-[12px] text-ink-3">
+              {simple ? "Easy to get at" : "Liquid"} {f.money(nw.liquid)}
+            </div>
             {leftOut ? <p className="mt-2 max-w-sm text-[12px] text-ochre">{leftOut}</p> : null}
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[12.5px]">
@@ -602,8 +606,11 @@ function AccountRow({
   const f = useFormat();
   const info = ACCOUNT_TYPE_INFO[a.type];
   const idx = doc.finances.accounts.indexOf(a);
-  const basis =
-    a.costBasis !== undefined
+  const simple = useViewMode().mode === "simple";
+  // Cost basis and contributions to date are under "More options" in Simple view's account form.
+  const basis = simple
+    ? null
+    : a.costBasis !== undefined
       ? `basis ${f.moneyIn(a.costBasis, a.currency ?? f.currency, true)}`
       : a.contributionBasis !== undefined
         ? `contrib. ${f.moneyIn(a.contributionBasis, a.currency ?? f.currency, true)}`
@@ -760,6 +767,7 @@ function AssetsCard({
   onOpen: (id: string) => void;
   onAdd: (t: RealAssetType, financed?: boolean) => void;
 }) {
+  const simple = useViewMode().mode === "simple";
   const readOnly = useUi((s) => s.readOnly);
   const doc = useDraftDoc()!;
   const rates = useNowFxRates();
@@ -797,7 +805,7 @@ function AssetsCard({
         eyebrow="Property & possessions"
         title={
           <span className="flex items-baseline gap-2">
-            Real assets{" "}
+            {simple ? "What you own" : "Real assets"}{" "}
             <span className="num text-[12.5px] font-normal text-ink-3">{f.money(total)}</span>
           </span>
         }
@@ -816,8 +824,9 @@ function AssetsCard({
             )
           }
         >
-          Add property with its mortgage so repayments, running costs and equity are modelled for
-          you. No need to add the mortgage as an expense.
+          {simple
+            ? "Add property with its mortgage so repayments, running costs and how much of it you own are worked out for you. No need to add the mortgage as an expense."
+            : "Add property with its mortgage so repayments, running costs and equity are modelled for you. No need to add the mortgage as an expense."}
         </EmptyState>
       ) : (
         <SortableList
@@ -1124,6 +1133,7 @@ function DebtsCard({
 
 /** Household exchange rates (`CurrentFinances.fxRates`): saved with the rest of Current finances. */
 function FxRatesCard() {
+  const simple = useViewMode().mode === "simple";
   const doc = useDraftDoc()!;
   const f = useFormat();
   const readOnly = useUi((s) => s.readOnly);
@@ -1180,11 +1190,9 @@ function FxRatesCard() {
           }
         />
         <p className="mt-3 text-[11.5px] text-ink-3">
-          Rates as of {formatMonth(doc.finances.asOf, f.locale)}. Plans move them by the drift each
-          year (a plan can override a pair, in either direction, in its Assumptions). Monte Carlo
-          follows the same path unless you turn on exchange-rate risk in Chance of success. Saved
-          with the rest of Current finances; changes made through the API’s FX routes appear here
-          after a refresh.
+          {simple
+            ? `Rates as of ${formatMonth(doc.finances.asOf, f.locale)}. Plans move them a little each year by the change you set (a plan can use its own rates in its Assumptions). Chance of success uses the same rates unless you turn on exchange-rate risk there. Saved with the rest of Current finances; changes made through the API appear here after a refresh.`
+            : `Rates as of ${formatMonth(doc.finances.asOf, f.locale)}. Plans move them by the drift each year (a plan can override a pair, in either direction, in its Assumptions). Monte Carlo follows the same path unless you turn on exchange-rate risk in Chance of success. Saved with the rest of Current finances; changes made through the API’s FX routes appear here after a refresh.`}
         </p>
       </div>
     </Card>

@@ -10,13 +10,14 @@ import type {
   ValueBasis,
 } from "@glideworth/core";
 import { ExternalLink } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { ShareBar } from "../../components/charts/mini";
 import { slotColor, taxKindColor } from "../../components/charts/palette";
 import { SeriesChart } from "../../components/charts/series-chart";
 import { ChartLoading, EmptyState, ErrorState } from "../../components/charts/states";
 import { type ChartTokens, escapeHtml } from "../../components/charts/tokens";
 import { Page } from "../../components/layout/app-shell";
+import { DetailsToggle, SimpleLead, usePageDetails } from "../../components/layout/simple-details";
 import { Badge } from "../../components/ui/badge";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
 import { Segmented } from "../../components/ui/segmented";
@@ -554,42 +555,53 @@ function TaxesBody({
     return [...c];
   }, [result, doc]);
 
+  const details = usePageDetails("taxes");
+  const tagged = (node: ReactNode) => (details.show ? node : null);
+
   return (
     <>
-      {!stackRes.ok ? (
-        <Card>
-          <CardBody className="text-[12.5px] text-ink-2">
-            Bracket-level analytics are unavailable: {stackRes.reason} Totals below still come from
-            the simulation.
-          </CardBody>
-        </Card>
-      ) : null}
-      <Card>
-        <CardBody className="py-3">
-          <TaxSimplifications tax={plan.tax} location={doc.household.location} compact />
-        </CardBody>
-      </Card>
-      {crossCountries ? <CrossBorderCaveats countries={crossCountries} /> : null}
-      <div className="grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-4 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-4">
-        <Stat
-          label="Lifetime tax"
-          value={f.money(lifeTotal, true)}
-          sub={basis === "real" ? "Today's money" : "Future money"}
-        />
-        <Stat
-          label="Average effective rate"
-          value={f.percent(weightedEffectiveRate(result))}
-          sub="Lifetime tax ÷ lifetime income"
-        />
-        <Stat label="Peak marginal rate" value={f.percent(peakMarginal)} />
-        <Stat
-          label={`Tax in ${p.year}`}
-          value={f.money(conv(p, p.taxes.total, basis, "taxes"), true)}
-          sub={`${f.percent(p.taxes.effectiveRate)} effective`}
-        />
-      </div>
+      <SimpleLead
+        headline={`You pay about ${f.money(lifeTotal, true)} in tax over the plan.`}
+        detail={`That is about ${f.percent(weightedEffectiveRate(result), 0)} of your income over the whole plan, before tax. In ${p.year} it is ${f.money(conv(p, p.taxes.total, basis, "taxes"), true)}.`}
+      />
+      {tagged(
+        <>
+          {!stackRes.ok ? (
+            <Card>
+              <CardBody className="text-[12.5px] text-ink-2">
+                Bracket-level analytics are unavailable: {stackRes.reason} Totals below still come
+                from the simulation.
+              </CardBody>
+            </Card>
+          ) : null}
+          <Card>
+            <CardBody className="py-3">
+              <TaxSimplifications tax={plan.tax} location={doc.household.location} compact />
+            </CardBody>
+          </Card>
+          {crossCountries ? <CrossBorderCaveats countries={crossCountries} /> : null}
+          <div className="grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-4 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-4">
+            <Stat
+              label="Lifetime tax"
+              value={f.money(lifeTotal, true)}
+              sub={basis === "real" ? "Today's money" : "Future money"}
+            />
+            <Stat
+              label="Average effective rate"
+              value={f.percent(weightedEffectiveRate(result))}
+              sub="Lifetime tax ÷ lifetime income"
+            />
+            <Stat label="Peak marginal rate" value={f.percent(peakMarginal)} />
+            <Stat
+              label={`Tax in ${p.year}`}
+              value={f.money(conv(p, p.taxes.total, basis, "taxes"), true)}
+              sub={`${f.percent(p.taxes.effectiveRate)} effective`}
+            />
+          </div>
+        </>,
+      )}
 
-      {crossCountries ? (
+      {crossCountries && details.show ? (
         <CrossBorderTaxCard
           result={result}
           doc={doc}
@@ -604,16 +616,18 @@ function TaxesBody({
           eyebrow="Over time"
           title="Tax by type"
           actions={
-            <Segmented
-              aria-label="Split taxes by"
-              size="sm"
-              value={split}
-              onChange={setSplit}
-              options={[
-                { value: "kind", label: "By type" },
-                { value: "jurisdiction", label: "By jurisdiction" },
-              ]}
-            />
+            details.show ? (
+              <Segmented
+                aria-label="Split taxes by"
+                size="sm"
+                value={split}
+                onChange={setSplit}
+                options={[
+                  { value: "kind", label: "By type" },
+                  { value: "jurisdiction", label: "By jurisdiction" },
+                ]}
+              />
+            ) : null
           }
         />
         <CardBody>
@@ -639,201 +653,214 @@ function TaxesBody({
         </CardBody>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader eyebrow="Rates" title="Effective and marginal rate" />
-          <CardBody>
-            <SeriesChart
-              labels={labels}
-              format="percent"
-              locale={f.locale}
-              height={260}
-              ariaLabel="Effective and marginal tax rates by year"
-              onClickIndex={onPick}
-              stepX
-              series={[
-                {
-                  name: "Marginal",
-                  color: (t) => t.ochre,
-                  values: result.periods.map((x) => x.taxes.marginalRate),
-                  dashed: true,
-                },
-                {
-                  name: "Effective",
-                  color: (t) => t.accent,
-                  values: result.periods.map((x) => x.taxes.effectiveRate),
-                  width: 2.5,
-                },
-              ]}
-            />
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader eyebrow="Composition" title="What the income is made of" />
-          <CardBody>
-            <SeriesChart
-              labels={labels}
-              format="money"
-              locale={f.locale}
-              currency={f.currency}
-              height={260}
-              ariaLabel="Gross income by tax character each year"
-              onClickIndex={onPick}
-              series={[
-                ...comp.groups.map((g, i) => ({
-                  name: g.key,
-                  color: (t: ChartTokens) => slotColor(t.theme, [0, 6, 5, 1, 2, 4, 7][i % 7]!),
-                  type: "bar" as const,
-                  stack: "c",
-                  values: g.values,
-                })),
-                {
-                  name: "Account withdrawals",
-                  color: (t: ChartTokens) => t.stone,
-                  type: "bar" as const,
-                  stack: "c",
-                  values: comp.withdrawals,
-                  hatch: true,
-                },
-              ]}
-            />
-          </CardBody>
-        </Card>
-      </div>
-
-      {input ? (
-        <IncomeByRateCard
-          input={input}
-          basis={basis}
-          planKey={`${plan.id}:${plan.version}:${doc.finances.asOf}`}
-          onPickYear={(y) =>
-            setYear(
-              Math.max(
-                0,
-                result.periods.findIndex((x) => x.year === y),
-              ),
-            )
-          }
-        />
-      ) : null}
-
-      {stack && plan ? (
-        <MarginalCards
-          doc={doc}
-          plan={plan}
-          result={result}
-          stack={stack}
-          index={index}
-          yearIdx={yearIdx}
-          basis={basis}
-          labels={labels}
-          onPick={onPick}
-          marginalByType={value?.analysis.marginalByType}
-          inputPriceIndex={value?.input.priceIndex ?? p.priceIndex}
-          progressionInput={value?.input}
-        />
-      ) : null}
-
-      <Card>
-        <CardHeader
-          eyebrow="Selected year"
-          title={`${p.year} · ${agesLabel(p, index.people)}`}
-          actions={
-            <input
-              type="range"
-              min={0}
-              max={result.periods.length - 1}
-              value={yearIdx}
-              aria-label="Year"
-              aria-valuetext={String(p.year)}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="w-[180px] accent-[var(--accent)] sm:w-[260px]"
-            />
-          }
-        />
-        <CardBody className="grid gap-6 lg:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            {value ? (
-              <BracketFillView fills={value.analysis.brackets} index={index} p={p} basis={basis} />
-            ) : yearA && "error" in yearA ? (
-              <ErrorState error={yearA.error} title="Bands could not be computed" />
-            ) : (
-              <EmptyState title="No bands to show">
-                {regime === "flat"
-                  ? "This plan uses flat effective rates, which have no bands."
-                  : "The tax stack for this plan is unavailable."}
-              </EmptyState>
-            )}
-            {crossCountries && value ? (
-              <p className="text-[11.5px] text-ink-3">
-                Bands show {countryLabel(doc.household.location.country)}'s calculation as if
-                everything were taxed there; in a cross-border plan the tax by country and reason
-                above is what the plan pays.
-              </p>
-            ) : value && value.analysis.brackets.length > 0 && Math.abs(value.drift) > 0.03 ? (
-              <p className="text-[11.5px] text-ink-3">
-                Bands are rebuilt from this year's income and withdrawals and differ from the
-                simulated tax by {f.percent(Math.abs(value.drift), 0)} of that year's tax, so treat
-                band amounts as approximate.
-              </p>
-            ) : null}
+      <DetailsToggle details={details} what="Rates, bands, each year in detail and the sources" />
+      {tagged(
+        <>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Card>
+              <CardHeader eyebrow="Rates" title="Effective and marginal rate" />
+              <CardBody>
+                <SeriesChart
+                  labels={labels}
+                  format="percent"
+                  locale={f.locale}
+                  height={260}
+                  ariaLabel="Effective and marginal tax rates by year"
+                  onClickIndex={onPick}
+                  stepX
+                  series={[
+                    {
+                      name: "Marginal",
+                      color: (t) => t.ochre,
+                      values: result.periods.map((x) => x.taxes.marginalRate),
+                      dashed: true,
+                    },
+                    {
+                      name: "Effective",
+                      color: (t) => t.accent,
+                      values: result.periods.map((x) => x.taxes.effectiveRate),
+                      width: 2.5,
+                    },
+                  ]}
+                />
+              </CardBody>
+            </Card>
+            <Card>
+              <CardHeader eyebrow="Composition" title="What the income is made of" />
+              <CardBody>
+                <SeriesChart
+                  labels={labels}
+                  format="money"
+                  locale={f.locale}
+                  currency={f.currency}
+                  height={260}
+                  ariaLabel="Gross income by tax character each year"
+                  onClickIndex={onPick}
+                  series={[
+                    ...comp.groups.map((g, i) => ({
+                      name: g.key,
+                      color: (t: ChartTokens) => slotColor(t.theme, [0, 6, 5, 1, 2, 4, 7][i % 7]!),
+                      type: "bar" as const,
+                      stack: "c",
+                      values: g.values,
+                    })),
+                    {
+                      name: "Account withdrawals",
+                      color: (t: ChartTokens) => t.stone,
+                      type: "bar" as const,
+                      stack: "c",
+                      values: comp.withdrawals,
+                      hatch: true,
+                    },
+                  ]}
+                />
+              </CardBody>
+            </Card>
           </div>
-          <JurisdictionDetail result={result} p={p} regime={regime} basis={basis} />
-        </CardBody>
-      </Card>
 
-      {crossCountries && input ? (
-        <ItemTaxationPanel input={input} result={result} yearIdx={yearIdx} onPick={onPick} />
-      ) : null}
+          {input ? (
+            <IncomeByRateCard
+              input={input}
+              basis={basis}
+              planKey={`${plan.id}:${plan.version}:${doc.finances.asOf}`}
+              onPickYear={(y) =>
+                setYear(
+                  Math.max(
+                    0,
+                    result.periods.findIndex((x) => x.year === y),
+                  ),
+                )
+              }
+            />
+          ) : null}
 
-      <Card>
-        <CardHeader eyebrow="Lifetime" title="Total tax by type" />
-        <CardBody className="flex flex-col gap-3">
-          <ShareBar
-            ariaLabel="Share of lifetime tax by type"
-            height={12}
-            parts={lifetime.map((l) => ({
-              label: l.label,
-              value: l.total,
-              color: taxKindColor(theme, l.kind),
-            }))}
-          />
-          <Table>
-            <THead>
-              <TR>
-                <TH>Tax</TH>
-                <TH>Jurisdiction</TH>
-                <TH numeric>Lifetime</TH>
-                <TH numeric>Share</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {lifetime.map((l) => (
-                <TR key={`${l.jurisdiction}${l.label}`}>
-                  <TD>{l.label}</TD>
-                  <TD className="text-ink-2">{l.jurisdiction}</TD>
-                  <TD numeric>{f.money(l.total)}</TD>
-                  <TD numeric>{lifeTotal > 0 ? f.percent(l.total / lifeTotal) : "—"}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </CardBody>
-      </Card>
+          {stack && plan ? (
+            <MarginalCards
+              doc={doc}
+              plan={plan}
+              result={result}
+              stack={stack}
+              index={index}
+              yearIdx={yearIdx}
+              basis={basis}
+              labels={labels}
+              onPick={onPick}
+              marginalByType={value?.analysis.marginalByType}
+              inputPriceIndex={value?.input.priceIndex ?? p.priceIndex}
+              progressionInput={value?.input}
+            />
+          ) : null}
 
-      <SourcesCard sources={sources} plan={plan} regime={regime} />
+          <Card>
+            <CardHeader
+              eyebrow="Selected year"
+              title={`${p.year} · ${agesLabel(p, index.people)}`}
+              actions={
+                <input
+                  type="range"
+                  min={0}
+                  max={result.periods.length - 1}
+                  value={yearIdx}
+                  aria-label="Year"
+                  aria-valuetext={String(p.year)}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                  className="w-[180px] accent-[var(--accent)] sm:w-[260px]"
+                />
+              }
+            />
+            <CardBody className="grid gap-6 lg:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                {value ? (
+                  <BracketFillView
+                    fills={value.analysis.brackets}
+                    index={index}
+                    p={p}
+                    basis={basis}
+                  />
+                ) : yearA && "error" in yearA ? (
+                  <ErrorState error={yearA.error} title="Bands could not be computed" />
+                ) : (
+                  <EmptyState title="No bands to show">
+                    {regime === "flat"
+                      ? "This plan uses flat effective rates, which have no bands."
+                      : "The tax stack for this plan is unavailable."}
+                  </EmptyState>
+                )}
+                {crossCountries && value ? (
+                  <p className="text-[11.5px] text-ink-3">
+                    Bands show {countryLabel(doc.household.location.country)}'s calculation as if
+                    everything were taxed there; in a cross-border plan the tax by country and
+                    reason above is what the plan pays.
+                  </p>
+                ) : value && value.analysis.brackets.length > 0 && Math.abs(value.drift) > 0.03 ? (
+                  <p className="text-[11.5px] text-ink-3">
+                    Bands are rebuilt from this year's income and withdrawals and differ from the
+                    simulated tax by {f.percent(Math.abs(value.drift), 0)} of that year's tax, so
+                    treat band amounts as approximate.
+                  </p>
+                ) : null}
+              </div>
+              <JurisdictionDetail result={result} p={p} regime={regime} basis={basis} />
+            </CardBody>
+          </Card>
+
+          {crossCountries && input ? (
+            <ItemTaxationPanel input={input} result={result} yearIdx={yearIdx} onPick={onPick} />
+          ) : null}
+
+          <Card>
+            <CardHeader eyebrow="Lifetime" title="Total tax by type" />
+            <CardBody className="flex flex-col gap-3">
+              <ShareBar
+                ariaLabel="Share of lifetime tax by type"
+                height={12}
+                parts={lifetime.map((l) => ({
+                  label: l.label,
+                  value: l.total,
+                  color: taxKindColor(theme, l.kind),
+                }))}
+              />
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Tax</TH>
+                    <TH>Jurisdiction</TH>
+                    <TH numeric>Lifetime</TH>
+                    <TH numeric>Share</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {lifetime.map((l) => (
+                    <TR key={`${l.jurisdiction}${l.label}`}>
+                      <TD>{l.label}</TD>
+                      <TD className="text-ink-2">{l.jurisdiction}</TD>
+                      <TD numeric>{f.money(l.total)}</TD>
+                      <TD numeric>{lifeTotal > 0 ? f.percent(l.total / lifeTotal) : "—"}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </CardBody>
+          </Card>
+
+          <SourcesCard sources={sources} plan={plan} regime={regime} />
+        </>,
+      )}
     </>
   );
 }
 
 export function TaxesView() {
   const { plan, doc, result, isLoading, error, index, basis, input } = useAnalysis();
+  const simple = usePageDetails("taxes").simple;
   return (
     <Page
       title="Taxes"
       description={
         plan
-          ? `Lifetime and per-year tax analytics for “${plan.name}”. Click any year to inspect it.`
+          ? simple
+            ? `How much tax “${plan.name}” pays, and when.`
+            : `Lifetime and per-year tax analytics for “${plan.name}”. Click any year to inspect it.`
           : undefined
       }
     >

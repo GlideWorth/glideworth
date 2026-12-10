@@ -13,11 +13,13 @@ import { Textarea } from "../../components/ui/textarea";
 import { toast } from "../../components/ui/toaster";
 import { formatMonth } from "../../lib/format";
 import { fxRateToBase } from "../../lib/fx-math";
+import { useViewMode } from "../../lib/view-mode";
 import { useFormat } from "../../lib/workspace";
 import { CurrencyPrompt, ItemCountryField } from "../crossborder/fields";
 import { useCurrencyChange } from "../currency/currency-change";
 import { CurrencySelect } from "../currency/fx";
 import { FormField, OwnerSelect } from "../plan-editor/components/form";
+import { changedHidden, hiddenHasError, MoreOptions } from "../plan-editor/components/more-options";
 import { newAccount, newFlow, newId } from "../plan-editor/state/defaults";
 import { editPlan } from "../plan-editor/state/doc-store";
 import { setIntent } from "../plan-editor/state/intent";
@@ -31,6 +33,9 @@ import {
   useNowFxRates,
   useReferencePlan,
 } from "./use-finances";
+
+/** What Simple view shows outside "More options" (the rest folds, as in the plan editor's forms). */
+const SIMPLE_SHOWN = ["name", "type", "owner", "currency", "balance"] as const;
 
 export function AccountSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   return (
@@ -47,6 +52,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
   const plan = useReferencePlan();
   const account = doc?.finances.accounts.find((a) => a.id === id);
   const issues = useIssues(Account, account);
+  const simple = useViewMode().mode === "simple";
   const inherit = useInheritLabels(
     account ? ACCOUNT_TYPE_INFO[account.type].assetClass : "portfolio",
   );
@@ -121,6 +127,94 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
     );
   };
 
+  const changed = simple
+    ? changedHidden(
+        account as unknown as Record<string, unknown>,
+        newAccount(account.type, {
+          household: doc.household,
+          finances: doc.finances,
+        }) as unknown as Record<string, unknown>,
+        SIMPLE_SHOWN,
+      )
+    : [];
+
+  const contributions = (
+    <FormSection
+      title="Contributions"
+      description={
+        plan
+          ? simple
+            ? `How much you save into this account is set in each plan. Showing “${plan.name}”.`
+            : `Saving into this account is planned per plan, as Flows. Showing “${plan.name}”.`
+          : "Create a plan to add contributions."
+      }
+    >
+      {flows?.length ? (
+        <ul className="flex flex-col gap-1">
+          {flows.map((fl) => (
+            <li
+              key={fl.id}
+              className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-1.5 text-[12.5px]"
+            >
+              <span className="truncate">{fl.name}</span>
+              <Badge tone={fl.kind === "contribution" ? "accent" : "neutral"}>
+                {fl.kind === "contribution" ? "Contribution" : "Transfer"}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {plan ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            onClick={() => {
+              const fl = newFlow(
+                "contribution",
+                { household: doc.household, finances: doc.finances },
+                plan,
+              );
+              const flow =
+                fl.kind === "contribution"
+                  ? {
+                      ...fl,
+                      accountId: id,
+                      owner: account.owner,
+                      name: `Save into ${account.name}`,
+                      limit: info.hasContributionLimit
+                        ? ({ kind: "jurisdiction" } as const)
+                        : ({ kind: "none" } as const),
+                    }
+                  : fl;
+              editPlan(
+                plan.id,
+                (p) => ({ ...p, flows: [...p.flows, flow] }),
+                `Add contribution to ${account.name}`,
+              );
+              toast({
+                title: `Contribution added to “${plan.name}”`,
+                description: simple
+                  ? "Set the amount in the plan, under Savings and transfers."
+                  : "Fine-tune the amount in the plan’s Flows.",
+              });
+            }}
+          >
+            <Plus /> Add a contribution
+          </Button>
+          <Button size="sm" variant="ghost" asChild>
+            <Link
+              to="/plans/$planId"
+              params={{ planId: plan.id }}
+              onClick={() => setIntent({ kind: "section", section: "flows" })}
+            >
+              {simple ? "Open Savings and transfers" : "Open Flows"}
+            </Link>
+          </Button>
+        </div>
+      ) : null}
+    </FormSection>
+  );
+
   return (
     <SheetContent
       eyebrow="Account"
@@ -173,309 +267,487 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
         </>
       }
     >
-      <FormSection title="Details">
-        <FieldGrid>
-          <FormField label="Name" error={issues.get("name")}>
-            {(fid) => (
-              <Input
-                id={fid}
-                value={account.name}
-                aria-invalid={!!issues.get("name")}
-                onChange={(e) =>
-                  update((a) => ({ ...a, name: e.target.value }), "Rename account", "name")
-                }
-              />
-            )}
-          </FormField>
-          <FormField
-            label="Type"
-            help="Changing the type keeps balances; default rules for the new type apply unless you customised them."
-          >
-            {(fid) => (
-              <Select<AccountType>
-                id={fid}
-                value={account.type}
-                onValueChange={changeType}
-                options={typeOptions}
-              />
-            )}
-          </FormField>
-          <FormField label="Owner" error={issues.get("owner")}>
-            {(fid) => (
-              <OwnerSelect
-                id={fid}
-                value={account.owner}
-                onChange={(owner) => update((a) => ({ ...a, owner }), "Change owner")}
-              />
-            )}
-          </FormField>
-          <ItemCountryField
-            value={account.jurisdiction}
-            inherited={ACCOUNT_TYPE_INFO[account.type].country ?? doc.household.location.country}
-            inheritedWhy={
-              ACCOUNT_TYPE_INFO[account.type].country ? "the account type" : "household"
-            }
-            onChange={(jurisdiction) =>
-              update((a) => ({ ...a, jurisdiction }), "Change account country")
-            }
-            help="The country whose rules the account follows (contribution limits, access ages, wrapper). It keeps that country when you move; the country you live in may not recognise a foreign tax-free wrapper."
-          />
-          <FormField
-            label="Currency"
-            hint={
+      {simple ? (
+        <>
+          <FormSection
+            title="This account"
+            description={`As of ${formatMonth(doc.finances.asOf, f.locale)}${
               account.currency
-                ? `Balances are in ${account.currency}; Glideworth converts them to ${doc.household.currency} with your exchange rates.`
-                : undefined
-            }
+                ? (() => {
+                    const r = fxRateToBase(account.currency, doc.household.currency, rates);
+                    return r === null
+                      ? ` · no exchange rate to ${doc.household.currency} yet: add one under Exchange rates`
+                      : ` · ${f.money(account.balance * r)} in ${doc.household.currency}`;
+                  })()
+                : ""
+            }`}
           >
-            {(fid) => (
-              <CurrencySelect
-                id={fid}
-                value={account.currency}
-                base={doc.household.currency}
-                onChange={currencyChange.request}
-              />
-            )}
-          </FormField>
-          {currencyChange.choice}
-          <div className="sm:col-span-2">
-            <CurrencyPrompt
-              what="This account"
-              country={
-                account.jurisdiction ??
-                ACCOUNT_TYPE_INFO[account.type].country ??
-                doc.household.location.country
-              }
-              currency={account.currency}
-              onUseCurrency={currencyChange.request}
-            />
-          </div>
-          {account.type === "uk-isa" ? (
-            <FormField
-              label="ISA type"
-              hint="Cash ISAs count toward the £20,000 allowance, and toward a cash ISA limit if your plan sets one."
-            >
-              {(fid) => (
-                <Select<"stocks-and-shares" | "cash" | "innovative-finance">
-                  id={fid}
-                  value={account.ukIsaType ?? "stocks-and-shares"}
-                  onValueChange={(t) =>
-                    update(
-                      (a) => ({ ...a, ukIsaType: t === "stocks-and-shares" ? undefined : t }),
-                      "Change ISA type",
-                    )
+            <FieldGrid>
+              <FormField label="Name" error={issues.get("name")}>
+                {(fid) => (
+                  <Input
+                    id={fid}
+                    value={account.name}
+                    aria-invalid={!!issues.get("name")}
+                    onChange={(e) =>
+                      update((a) => ({ ...a, name: e.target.value }), "Rename account", "name")
+                    }
+                  />
+                )}
+              </FormField>
+              <FormField
+                label="Type"
+                help="Changing the type keeps balances; default rules for the new type apply unless you customised them."
+              >
+                {(fid) => (
+                  <Select<AccountType>
+                    id={fid}
+                    value={account.type}
+                    onValueChange={changeType}
+                    options={typeOptions}
+                  />
+                )}
+              </FormField>
+              <FormField label="Owner" error={issues.get("owner")}>
+                {(fid) => (
+                  <OwnerSelect
+                    id={fid}
+                    value={account.owner}
+                    onChange={(owner) => update((a) => ({ ...a, owner }), "Change owner")}
+                  />
+                )}
+              </FormField>
+              <FormField
+                label="Currency"
+                hint={
+                  account.currency
+                    ? `Balances are in ${account.currency}; Glideworth converts them to ${doc.household.currency} with your exchange rates.`
+                    : undefined
+                }
+              >
+                {(fid) => (
+                  <CurrencySelect
+                    id={fid}
+                    value={account.currency}
+                    base={doc.household.currency}
+                    onChange={currencyChange.request}
+                  />
+                )}
+              </FormField>
+              {currencyChange.choice}
+              <div className="sm:col-span-2">
+                <CurrencyPrompt
+                  what="This account"
+                  country={
+                    account.jurisdiction ??
+                    ACCOUNT_TYPE_INFO[account.type].country ??
+                    doc.household.location.country
                   }
-                  options={[
-                    { value: "stocks-and-shares", label: "Stocks & shares ISA" },
-                    { value: "cash", label: "Cash ISA" },
-                    { value: "innovative-finance", label: "Innovative Finance ISA" },
-                  ]}
+                  currency={account.currency}
+                  onUseCurrency={currencyChange.request}
                 />
-              )}
-            </FormField>
-          ) : null}
-          <FormField label="Provider" hint="Optional, e.g. the platform or bank.">
-            {(fid) => (
-              <Input
-                id={fid}
-                value={account.institution ?? ""}
+              </div>
+              <FormField label="Balance" error={issues.get("balance")}>
+                {(fid) => (
+                  <CurrencyInput
+                    id={fid}
+                    currency={account.currency}
+                    value={account.balance}
+                    onValueChange={(v) =>
+                      update((a) => ({ ...a, balance: v ?? 0 }), "Update balance", "balance")
+                    }
+                  />
+                )}
+              </FormField>
+            </FieldGrid>
+          </FormSection>
+          {contributions}
+          <MoreOptions changed={changed.length} forceOpen={hiddenHasError(issues, SIMPLE_SHOWN)}>
+            <FormSection title="More about this account">
+              <FieldGrid>
+                <ItemCountryField
+                  value={account.jurisdiction}
+                  inherited={
+                    ACCOUNT_TYPE_INFO[account.type].country ?? doc.household.location.country
+                  }
+                  inheritedWhy={
+                    ACCOUNT_TYPE_INFO[account.type].country ? "the account type" : "household"
+                  }
+                  onChange={(jurisdiction) =>
+                    update((a) => ({ ...a, jurisdiction }), "Change account country")
+                  }
+                  help="The country whose rules the account follows (contribution limits, access ages, wrapper). It keeps that country when you move; the country you live in may not recognise a foreign tax-free wrapper."
+                />
+                {account.type === "uk-isa" ? (
+                  <FormField
+                    label="ISA type"
+                    hint="Cash ISAs count toward the £20,000 allowance, and toward a cash ISA limit if your plan sets one."
+                  >
+                    {(fid) => (
+                      <Select<"stocks-and-shares" | "cash" | "innovative-finance">
+                        id={fid}
+                        value={account.ukIsaType ?? "stocks-and-shares"}
+                        onValueChange={(t) =>
+                          update(
+                            (a) => ({ ...a, ukIsaType: t === "stocks-and-shares" ? undefined : t }),
+                            "Change ISA type",
+                          )
+                        }
+                        options={[
+                          { value: "stocks-and-shares", label: "Stocks & shares ISA" },
+                          { value: "cash", label: "Cash ISA" },
+                          { value: "innovative-finance", label: "Innovative Finance ISA" },
+                        ]}
+                      />
+                    )}
+                  </FormField>
+                ) : null}
+                <FormField label="Provider" hint="Optional, e.g. the platform or bank.">
+                  {(fid) => (
+                    <Input
+                      id={fid}
+                      value={account.institution ?? ""}
+                      onChange={(e) =>
+                        update(
+                          (a) => ({ ...a, institution: e.target.value || undefined }),
+                          "Edit provider",
+                          "inst",
+                        )
+                      }
+                    />
+                  )}
+                </FormField>
+                {info.tracksCostBasis ? (
+                  <FormField
+                    label="Cost basis"
+                    help={HELP.costBasis}
+                    error={issues.get("costBasis")}
+                    hint={
+                      account.balance > 0 && account.costBasis !== undefined
+                        ? `${f.percent(account.costBasis / account.balance, 0)} of balance · gain ${f.moneyIn(account.balance - account.costBasis, account.currency ?? f.currency)}`
+                        : undefined
+                    }
+                  >
+                    {(fid) => (
+                      <CurrencyInput
+                        id={fid}
+                        currency={account.currency}
+                        value={account.costBasis ?? null}
+                        onValueChange={(v) =>
+                          update(
+                            (a) => ({ ...a, costBasis: v ?? undefined }),
+                            "Update cost basis",
+                            "cost",
+                          )
+                        }
+                      />
+                    )}
+                  </FormField>
+                ) : null}
+                {info.tracksContributionBasis ? (
+                  <FormField
+                    label="Contributions to date"
+                    help={HELP.contributionBasis}
+                    error={issues.get("contributionBasis")}
+                  >
+                    {(fid) => (
+                      <CurrencyInput
+                        id={fid}
+                        currency={account.currency}
+                        value={account.contributionBasis ?? null}
+                        onValueChange={(v) =>
+                          update(
+                            (a) => ({ ...a, contributionBasis: v ?? undefined }),
+                            "Update contributions",
+                            "contrib",
+                          )
+                        }
+                      />
+                    )}
+                  </FormField>
+                ) : null}
+              </FieldGrid>
+            </FormSection>
+            <AccountBehaviourEditor
+              type={account.type}
+              value={account.behaviour}
+              issues={issues}
+              inheritGrowth={inherit.growth}
+              inheritDividend={inherit.dividend}
+              loans={[
+                ...doc.finances.realAssets
+                  .filter((r) => r.loan)
+                  .map((r) => ({ id: r.loan!.id, name: `${r.name} loan` })),
+                ...doc.finances.debts.map((d) => ({ id: d.id, name: d.name })),
+              ]}
+              onChange={(behaviour) =>
+                update(
+                  (a) => ({ ...a, behaviour: withDefaults(AccountBehaviour, behaviour) }),
+                  "Edit account behaviour",
+                  "behaviour",
+                )
+              }
+            />
+            <FormSection title="Notes & appearance">
+              <Textarea
+                aria-label="Notes"
+                placeholder="Anything worth remembering: fund choices, login hints (no passwords), transfer plans…"
+                value={account.notes ?? ""}
                 onChange={(e) =>
                   update(
-                    (a) => ({ ...a, institution: e.target.value || undefined }),
-                    "Edit provider",
-                    "inst",
+                    (a) => ({ ...a, notes: e.target.value || undefined }),
+                    "Edit notes",
+                    "notes",
                   )
                 }
               />
-            )}
-          </FormField>
-        </FieldGrid>
-      </FormSection>
-
-      <FormSection
-        title="Balance"
-        description={`As of ${formatMonth(doc.finances.asOf, f.locale)}${
-          account.currency
-            ? (() => {
-                const r = fxRateToBase(account.currency, doc.household.currency, rates);
-                return r === null
-                  ? ` · no exchange rate to ${doc.household.currency} yet: add one under Exchange rates`
-                  : ` · ${f.money(account.balance * r)} in ${doc.household.currency}`;
-              })()
-            : ""
-        }`}
-      >
-        <FieldGrid>
-          <FormField label="Balance" error={issues.get("balance")}>
-            {(fid) => (
-              <CurrencyInput
-                id={fid}
-                currency={account.currency}
-                value={account.balance}
-                onValueChange={(v) =>
-                  update((a) => ({ ...a, balance: v ?? 0 }), "Update balance", "balance")
+              <AppearancePicker
+                value={account.appearance}
+                onChange={(appearance) =>
+                  update((a) => ({ ...a, appearance }), "Change appearance")
                 }
               />
-            )}
-          </FormField>
-          {info.tracksCostBasis ? (
-            <FormField
-              label="Cost basis"
-              help={HELP.costBasis}
-              error={issues.get("costBasis")}
-              hint={
-                account.balance > 0 && account.costBasis !== undefined
-                  ? `${f.percent(account.costBasis / account.balance, 0)} of balance · gain ${f.moneyIn(account.balance - account.costBasis, account.currency ?? f.currency)}`
-                  : undefined
-              }
-            >
-              {(fid) => (
-                <CurrencyInput
-                  id={fid}
-                  currency={account.currency}
-                  value={account.costBasis ?? null}
-                  onValueChange={(v) =>
-                    update(
-                      (a) => ({ ...a, costBasis: v ?? undefined }),
-                      "Update cost basis",
-                      "cost",
-                    )
-                  }
-                />
-              )}
-            </FormField>
-          ) : null}
-          {info.tracksContributionBasis ? (
-            <FormField
-              label="Contributions to date"
-              help={HELP.contributionBasis}
-              error={issues.get("contributionBasis")}
-            >
-              {(fid) => (
-                <CurrencyInput
-                  id={fid}
-                  currency={account.currency}
-                  value={account.contributionBasis ?? null}
-                  onValueChange={(v) =>
-                    update(
-                      (a) => ({ ...a, contributionBasis: v ?? undefined }),
-                      "Update contributions",
-                      "contrib",
-                    )
-                  }
-                />
-              )}
-            </FormField>
-          ) : null}
-        </FieldGrid>
-      </FormSection>
-
-      <FormSection
-        title="Contributions"
-        description={
-          plan
-            ? `Saving into this account is planned per plan, as Flows. Showing “${plan.name}”.`
-            : "Create a plan to add contributions."
-        }
-      >
-        {flows?.length ? (
-          <ul className="flex flex-col gap-1">
-            {flows.map((fl) => (
-              <li
-                key={fl.id}
-                className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-1.5 text-[12.5px]"
+            </FormSection>
+          </MoreOptions>
+        </>
+      ) : (
+        <>
+          <FormSection title="Details">
+            <FieldGrid>
+              <FormField label="Name" error={issues.get("name")}>
+                {(fid) => (
+                  <Input
+                    id={fid}
+                    value={account.name}
+                    aria-invalid={!!issues.get("name")}
+                    onChange={(e) =>
+                      update((a) => ({ ...a, name: e.target.value }), "Rename account", "name")
+                    }
+                  />
+                )}
+              </FormField>
+              <FormField
+                label="Type"
+                help="Changing the type keeps balances; default rules for the new type apply unless you customised them."
               >
-                <span className="truncate">{fl.name}</span>
-                <Badge tone={fl.kind === "contribution" ? "accent" : "neutral"}>
-                  {fl.kind === "contribution" ? "Contribution" : "Transfer"}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {plan ? (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              onClick={() => {
-                const fl = newFlow(
-                  "contribution",
-                  { household: doc.household, finances: doc.finances },
-                  plan,
-                );
-                const flow =
-                  fl.kind === "contribution"
-                    ? {
-                        ...fl,
-                        accountId: id,
-                        owner: account.owner,
-                        name: `Save into ${account.name}`,
-                        limit: info.hasContributionLimit
-                          ? ({ kind: "jurisdiction" } as const)
-                          : ({ kind: "none" } as const),
+                {(fid) => (
+                  <Select<AccountType>
+                    id={fid}
+                    value={account.type}
+                    onValueChange={changeType}
+                    options={typeOptions}
+                  />
+                )}
+              </FormField>
+              <FormField label="Owner" error={issues.get("owner")}>
+                {(fid) => (
+                  <OwnerSelect
+                    id={fid}
+                    value={account.owner}
+                    onChange={(owner) => update((a) => ({ ...a, owner }), "Change owner")}
+                  />
+                )}
+              </FormField>
+              <ItemCountryField
+                value={account.jurisdiction}
+                inherited={
+                  ACCOUNT_TYPE_INFO[account.type].country ?? doc.household.location.country
+                }
+                inheritedWhy={
+                  ACCOUNT_TYPE_INFO[account.type].country ? "the account type" : "household"
+                }
+                onChange={(jurisdiction) =>
+                  update((a) => ({ ...a, jurisdiction }), "Change account country")
+                }
+                help="The country whose rules the account follows (contribution limits, access ages, wrapper). It keeps that country when you move; the country you live in may not recognise a foreign tax-free wrapper."
+              />
+              <FormField
+                label="Currency"
+                hint={
+                  account.currency
+                    ? `Balances are in ${account.currency}; Glideworth converts them to ${doc.household.currency} with your exchange rates.`
+                    : undefined
+                }
+              >
+                {(fid) => (
+                  <CurrencySelect
+                    id={fid}
+                    value={account.currency}
+                    base={doc.household.currency}
+                    onChange={currencyChange.request}
+                  />
+                )}
+              </FormField>
+              {currencyChange.choice}
+              <div className="sm:col-span-2">
+                <CurrencyPrompt
+                  what="This account"
+                  country={
+                    account.jurisdiction ??
+                    ACCOUNT_TYPE_INFO[account.type].country ??
+                    doc.household.location.country
+                  }
+                  currency={account.currency}
+                  onUseCurrency={currencyChange.request}
+                />
+              </div>
+              {account.type === "uk-isa" ? (
+                <FormField
+                  label="ISA type"
+                  hint="Cash ISAs count toward the £20,000 allowance, and toward a cash ISA limit if your plan sets one."
+                >
+                  {(fid) => (
+                    <Select<"stocks-and-shares" | "cash" | "innovative-finance">
+                      id={fid}
+                      value={account.ukIsaType ?? "stocks-and-shares"}
+                      onValueChange={(t) =>
+                        update(
+                          (a) => ({ ...a, ukIsaType: t === "stocks-and-shares" ? undefined : t }),
+                          "Change ISA type",
+                        )
                       }
-                    : fl;
-                editPlan(
-                  plan.id,
-                  (p) => ({ ...p, flows: [...p.flows, flow] }),
-                  `Add contribution to ${account.name}`,
-                );
-                toast({
-                  title: `Contribution added to “${plan.name}”`,
-                  description: "Fine-tune the amount in the plan’s Flows.",
-                });
-              }}
-            >
-              <Plus /> Add a contribution
-            </Button>
-            <Button size="sm" variant="ghost" asChild>
-              <Link
-                to="/plans/$planId"
-                params={{ planId: plan.id }}
-                onClick={() => setIntent({ kind: "section", section: "flows" })}
-              >
-                Open Flows
-              </Link>
-            </Button>
-          </div>
-        ) : null}
-      </FormSection>
+                      options={[
+                        { value: "stocks-and-shares", label: "Stocks & shares ISA" },
+                        { value: "cash", label: "Cash ISA" },
+                        { value: "innovative-finance", label: "Innovative Finance ISA" },
+                      ]}
+                    />
+                  )}
+                </FormField>
+              ) : null}
+              <FormField label="Provider" hint="Optional, e.g. the platform or bank.">
+                {(fid) => (
+                  <Input
+                    id={fid}
+                    value={account.institution ?? ""}
+                    onChange={(e) =>
+                      update(
+                        (a) => ({ ...a, institution: e.target.value || undefined }),
+                        "Edit provider",
+                        "inst",
+                      )
+                    }
+                  />
+                )}
+              </FormField>
+            </FieldGrid>
+          </FormSection>
+          <FormSection
+            title="Balance"
+            description={`As of ${formatMonth(doc.finances.asOf, f.locale)}${
+              account.currency
+                ? (() => {
+                    const r = fxRateToBase(account.currency, doc.household.currency, rates);
+                    return r === null
+                      ? ` · no exchange rate to ${doc.household.currency} yet: add one under Exchange rates`
+                      : ` · ${f.money(account.balance * r)} in ${doc.household.currency}`;
+                  })()
+                : ""
+            }`}
+          >
+            <FieldGrid>
+              <FormField label="Balance" error={issues.get("balance")}>
+                {(fid) => (
+                  <CurrencyInput
+                    id={fid}
+                    currency={account.currency}
+                    value={account.balance}
+                    onValueChange={(v) =>
+                      update((a) => ({ ...a, balance: v ?? 0 }), "Update balance", "balance")
+                    }
+                  />
+                )}
+              </FormField>
+              {info.tracksCostBasis ? (
+                <FormField
+                  label="Cost basis"
+                  help={HELP.costBasis}
+                  error={issues.get("costBasis")}
+                  hint={
+                    account.balance > 0 && account.costBasis !== undefined
+                      ? `${f.percent(account.costBasis / account.balance, 0)} of balance · gain ${f.moneyIn(account.balance - account.costBasis, account.currency ?? f.currency)}`
+                      : undefined
+                  }
+                >
+                  {(fid) => (
+                    <CurrencyInput
+                      id={fid}
+                      currency={account.currency}
+                      value={account.costBasis ?? null}
+                      onValueChange={(v) =>
+                        update(
+                          (a) => ({ ...a, costBasis: v ?? undefined }),
+                          "Update cost basis",
+                          "cost",
+                        )
+                      }
+                    />
+                  )}
+                </FormField>
+              ) : null}
+              {info.tracksContributionBasis ? (
+                <FormField
+                  label="Contributions to date"
+                  help={HELP.contributionBasis}
+                  error={issues.get("contributionBasis")}
+                >
+                  {(fid) => (
+                    <CurrencyInput
+                      id={fid}
+                      currency={account.currency}
+                      value={account.contributionBasis ?? null}
+                      onValueChange={(v) =>
+                        update(
+                          (a) => ({ ...a, contributionBasis: v ?? undefined }),
+                          "Update contributions",
+                          "contrib",
+                        )
+                      }
+                    />
+                  )}
+                </FormField>
+              ) : null}
+            </FieldGrid>
+          </FormSection>
+          {contributions}
 
-      <AccountBehaviourEditor
-        type={account.type}
-        value={account.behaviour}
-        issues={issues}
-        inheritGrowth={inherit.growth}
-        inheritDividend={inherit.dividend}
-        loans={[
-          ...doc.finances.realAssets
-            .filter((r) => r.loan)
-            .map((r) => ({ id: r.loan!.id, name: `${r.name} loan` })),
-          ...doc.finances.debts.map((d) => ({ id: d.id, name: d.name })),
-        ]}
-        onChange={(behaviour) =>
-          update(
-            (a) => ({ ...a, behaviour: withDefaults(AccountBehaviour, behaviour) }),
-            "Edit account behaviour",
-            "behaviour",
-          )
-        }
-      />
+          <AccountBehaviourEditor
+            type={account.type}
+            value={account.behaviour}
+            issues={issues}
+            inheritGrowth={inherit.growth}
+            inheritDividend={inherit.dividend}
+            loans={[
+              ...doc.finances.realAssets
+                .filter((r) => r.loan)
+                .map((r) => ({ id: r.loan!.id, name: `${r.name} loan` })),
+              ...doc.finances.debts.map((d) => ({ id: d.id, name: d.name })),
+            ]}
+            onChange={(behaviour) =>
+              update(
+                (a) => ({ ...a, behaviour: withDefaults(AccountBehaviour, behaviour) }),
+                "Edit account behaviour",
+                "behaviour",
+              )
+            }
+          />
 
-      <FormSection title="Notes & appearance">
-        <Textarea
-          aria-label="Notes"
-          placeholder="Anything worth remembering: fund choices, login hints (no passwords), transfer plans…"
-          value={account.notes ?? ""}
-          onChange={(e) =>
-            update((a) => ({ ...a, notes: e.target.value || undefined }), "Edit notes", "notes")
-          }
-        />
-        <AppearancePicker
-          value={account.appearance}
-          onChange={(appearance) => update((a) => ({ ...a, appearance }), "Change appearance")}
-        />
-      </FormSection>
+          <FormSection title="Notes & appearance">
+            <Textarea
+              aria-label="Notes"
+              placeholder="Anything worth remembering: fund choices, login hints (no passwords), transfer plans…"
+              value={account.notes ?? ""}
+              onChange={(e) =>
+                update((a) => ({ ...a, notes: e.target.value || undefined }), "Edit notes", "notes")
+              }
+            />
+            <AppearancePicker
+              value={account.appearance}
+              onChange={(appearance) => update((a) => ({ ...a, appearance }), "Change appearance")}
+            />
+          </FormSection>
+        </>
+      )}
     </SheetContent>
   );
 }

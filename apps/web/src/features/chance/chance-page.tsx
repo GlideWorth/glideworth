@@ -7,7 +7,6 @@ import {
   MonteCarloSettings,
   type ProjectionResult,
 } from "@glideworth/core";
-import { useViewMode } from "../../lib/view-mode";
 import { HelpTip } from "../../components/ui/help-tip";
 import { Dices, Loader2, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,6 +22,7 @@ import {
   notImplementedInfo,
 } from "../../components/charts/states";
 import { Page } from "../../components/layout/app-shell";
+import { DetailsToggle, usePageDetails } from "../../components/layout/simple-details";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
@@ -642,7 +642,8 @@ function StaleChanceNote({
 
 export function ChanceView() {
   const { plan, input, result: det, isLoading, error: detError, basis, f, doc } = useAnalysis();
-  const simple = useViewMode().mode === "simple";
+  const details = usePageDetails("chance");
+  const simple = details.simple;
   const cloud = useMode() === "cloud";
   const theme = useResolvedTheme();
   const currencies = useMemo(
@@ -763,7 +764,7 @@ export function ChanceView() {
       actions={
         <>
           {example ? <ExampleBadge /> : null}
-          {mc && !example ? (
+          {mc && !example && !simple ? (
             <Badge>{`${mc.trials.toLocaleString(f.locale)} trials · ${((mc.durationMs ?? 0) / 1000).toFixed(1)} s`}</Badge>
           ) : null}
         </>
@@ -773,13 +774,22 @@ export function ChanceView() {
         <Card className="self-start lg:sticky lg:top-4">
           <CardHeader eyebrow="Settings" title="Run" />
           <CardBody className="flex flex-col gap-4">
-            <SettingsPanel
-              value={settings}
-              onChange={setSettings}
-              disabled={status === "running" || demoBusy}
-              currencies={currencies}
-              base={doc?.household.currency ?? ""}
-            />
+            {simple ? (
+              <p className="text-[12.5px] text-ink-2">
+                Replays your plan {settings.trials.toLocaleString(f.locale)} times, each with a
+                different run of good and bad years.
+              </p>
+            ) : null}
+            {mc ? null : <DetailsToggle details={details} what="How it is worked out" />}
+            {details.show ? (
+              <SettingsPanel
+                value={settings}
+                onChange={setSettings}
+                disabled={status === "running" || demoBusy}
+                currencies={currencies}
+                base={doc?.household.currency ?? ""}
+              />
+            ) : null}
             {status === "running" ? (
               <div className="flex flex-col gap-2" aria-live="polite">
                 <div
@@ -798,9 +808,9 @@ export function ChanceView() {
                   <span className="flex items-center gap-1.5">
                     <Loader2 className="size-3.5 animate-spin" />{" "}
                     {progress.done.toLocaleString(f.locale)} /{" "}
-                    {progress.total.toLocaleString(f.locale)} trials
+                    {progress.total.toLocaleString(f.locale)} {simple ? "replays" : "trials"}
                   </span>
-                  <span>{poolSize()} workers</span>
+                  {simple ? null : <span>{poolSize()} workers</span>}
                 </div>
                 <Button variant="secondary" onClick={() => abort.current?.abort()}>
                   <Square /> Cancel
@@ -817,9 +827,13 @@ export function ChanceView() {
             ) : (
               <Button variant="primary" onClick={run} disabled={!input || isLoading}>
                 <Play /> Run{" "}
-                {settings.method === "historical-sequential"
-                  ? "backtest"
-                  : `${settings.trials.toLocaleString(f.locale)} trials`}
+                {simple
+                  ? mc
+                    ? "again"
+                    : "now"
+                  : settings.method === "historical-sequential"
+                    ? "backtest"
+                    : `${settings.trials.toLocaleString(f.locale)} trials`}
               </Button>
             )}
             {status === "cancelled" ? (
@@ -909,7 +923,9 @@ export function ChanceView() {
                     <ReturnsBasisNote result={mc} className="mt-2 max-w-[220px] text-center" />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <div className="eyebrow mb-1">Outcomes · click to filter trials</div>
+                    <div className="eyebrow mb-1">
+                      {details.show ? "Outcomes · click to filter trials" : "How the replays end"}
+                    </div>
                     {cats.map((c, i) => {
                       const n = mc.outcomeCounts[c.id] ?? 0;
                       const share = n / Math.max(1, mc.trials);
@@ -918,6 +934,7 @@ export function ChanceView() {
                           key={c.id}
                           type="button"
                           aria-pressed={filter === c.id}
+                          disabled={!details.show}
                           onClick={() => setFilter(filter === c.id ? null : c.id)}
                           className={cn(
                             "grid grid-cols-[12px_minmax(0,1fr)_minmax(60px,2fr)_56px] items-center gap-2 rounded-md px-1.5 py-1 text-left text-[12.5px] hover:bg-surface-2",
@@ -954,98 +971,106 @@ export function ChanceView() {
                 </CardBody>
               </Card>
 
-              <Card>
-                <CardHeader
-                  eyebrow="Range of outcomes"
-                  title="Percentile fan"
-                  actions={
-                    <Select
-                      aria-label="Metric"
-                      value={metric}
-                      onValueChange={(m) => setMetric(m)}
-                      options={metrics.map((m) => ({ value: m, label: FAN_LABEL[m] }))}
-                      className="w-[170px]"
+              <DetailsToggle
+                details={details}
+                what="The spread of outcomes, single replays and how it is worked out"
+              />
+              {details.show ? (
+                <>
+                  <Card>
+                    <CardHeader
+                      eyebrow="Range of outcomes"
+                      title="Percentile fan"
+                      actions={
+                        <Select
+                          aria-label="Metric"
+                          value={metric}
+                          onValueChange={(m) => setMetric(m)}
+                          options={metrics.map((m) => ({ value: m, label: FAN_LABEL[m] }))}
+                          className="w-[170px]"
+                        />
+                      }
                     />
-                  }
-                />
-                <CardBody>
-                  <FanChart mc={mc} det={det} metric={metric} basis={basis} />
-                  <p className="mt-1 text-[11.5px] text-ink-3">
-                    Dark band: middle 50% of trials; light bands: 5th–95th percentile; dashed: the
-                    plan with fixed assumptions.
-                    {basis === "nominal" && !mc.percentilesNominal
-                      ? " Future money uses the plan’s assumed inflation."
-                      : ""}
-                  </p>
-                </CardBody>
-              </Card>
+                    <CardBody>
+                      <FanChart mc={mc} det={det} metric={metric} basis={basis} />
+                      <p className="mt-1 text-[11.5px] text-ink-3">
+                        Dark band: middle 50% of trials; light bands: 5th–95th percentile; dashed:
+                        the plan with fixed assumptions.
+                        {basis === "nominal" && !mc.percentilesNominal
+                          ? " Future money uses the plan’s assumed inflation."
+                          : ""}
+                      </p>
+                    </CardBody>
+                  </Card>
 
-              <Card>
-                <CardHeader eyebrow="Trial explorer" title="Inspect one simulated future" />
-                <CardBody>
-                  {input && det ? (
-                    <TrialExplorer
+                  <Card>
+                    <CardHeader eyebrow="Trial explorer" title="Inspect one simulated future" />
+                    <CardBody>
+                      {input && det ? (
+                        <TrialExplorer
+                          mc={mc}
+                          det={det}
+                          input={input}
+                          settings={settings}
+                          example={example}
+                          trial={trial}
+                          onTrial={setTrial}
+                          filter={filter}
+                        />
+                      ) : null}
+                    </CardBody>
+                  </Card>
+
+                  <div className="grid gap-5 xl:grid-cols-2">
+                    <Card>
+                      <CardHeader eyebrow="Failures" title="When failed trials run short" />
+                      <CardBody>
+                        <FailureHistogram mc={mc} />
+                      </CardBody>
+                    </Card>
+                    <Card>
+                      <CardHeader eyebrow="Sequence of returns" title="Early returns vs success" />
+                      <CardBody>
+                        <SequenceRiskView mc={mc} />
+                      </CardBody>
+                    </Card>
+                  </div>
+
+                  <Card>
+                    <CardHeader eyebrow="Milestones" title="When milestones happen across trials" />
+                    <CardBody>
+                      <MilestoneTimingView
+                        mc={mc}
+                        milestones={plan?.milestones ?? []}
+                        startYear={det?.periods[0]?.year ?? new Date().getFullYear()}
+                      />
+                    </CardBody>
+                  </Card>
+
+                  <Card>
+                    <CardHeader
+                      eyebrow="Trials"
+                      title={
+                        filter ? `Trials: ${cats.find((c) => c.id === filter)?.name}` : "All trials"
+                      }
+                      actions={
+                        filter ? (
+                          <Button size="sm" variant="ghost" onClick={() => setFilter(null)}>
+                            Clear filter
+                          </Button>
+                        ) : null
+                      }
+                    />
+                    <TrialTable
                       mc={mc}
-                      det={det}
-                      input={input}
                       settings={settings}
-                      example={example}
-                      trial={trial}
-                      onTrial={setTrial}
                       filter={filter}
+                      selected={trial}
+                      onSelect={setTrial}
                     />
-                  ) : null}
-                </CardBody>
-              </Card>
-
-              <div className="grid gap-5 xl:grid-cols-2">
-                <Card>
-                  <CardHeader eyebrow="Failures" title="When failed trials run short" />
-                  <CardBody>
-                    <FailureHistogram mc={mc} />
-                  </CardBody>
-                </Card>
-                <Card>
-                  <CardHeader eyebrow="Sequence of returns" title="Early returns vs success" />
-                  <CardBody>
-                    <SequenceRiskView mc={mc} />
-                  </CardBody>
-                </Card>
-              </div>
-
-              <Card>
-                <CardHeader eyebrow="Milestones" title="When milestones happen across trials" />
-                <CardBody>
-                  <MilestoneTimingView
-                    mc={mc}
-                    milestones={plan?.milestones ?? []}
-                    startYear={det?.periods[0]?.year ?? new Date().getFullYear()}
-                  />
-                </CardBody>
-              </Card>
-
-              <Card>
-                <CardHeader
-                  eyebrow="Trials"
-                  title={
-                    filter ? `Trials: ${cats.find((c) => c.id === filter)?.name}` : "All trials"
-                  }
-                  actions={
-                    filter ? (
-                      <Button size="sm" variant="ghost" onClick={() => setFilter(null)}>
-                        Clear filter
-                      </Button>
-                    ) : null
-                  }
-                />
-                <TrialTable
-                  mc={mc}
-                  settings={settings}
-                  filter={filter}
-                  selected={trial}
-                  onSelect={setTrial}
-                />
-              </Card>
+                  </Card>
+                </>
+              ) : null}
             </>
           ) : null}
         </div>

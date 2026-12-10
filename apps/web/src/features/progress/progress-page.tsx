@@ -15,6 +15,7 @@ import {
   tooltipRow,
 } from "../../components/charts/tokens";
 import { Page } from "../../components/layout/app-shell";
+import { DetailsToggle, SimpleLead, usePageDetails } from "../../components/layout/simple-details";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
@@ -305,6 +306,7 @@ export function ProgressView() {
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
+  const details = usePageDetails("progress");
   const overlayId = overlayPlan || plan?.id;
   const overlay = useProjection(overlayId);
   const proj = overlay.data?.result;
@@ -558,30 +560,42 @@ export function ProgressView() {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-4 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-4">
-            <Stat
-              label="Latest net worth"
-              value={latest ? f.money(conv(latest.date, latest.netWorth), true) : "—"}
-              sub={latest ? formatDay(latest.date, f.locale) : undefined}
+          {latest ? (
+            <SimpleLead
+              headline={`You were worth ${f.money(conv(latest.date, latest.netWorth), true)} on ${formatDay(latest.date, f.locale)}.`}
+              detail={
+                first && first !== latest
+                  ? `${change >= 0 ? "Up" : "Down"} ${f.money(Math.abs(change), true)} since ${formatDay(first.date, f.locale)}. The dashed line is what your plan expected.`
+                  : "Record your net worth again later to see how it changes against your plan."
+              }
             />
-            <Stat
-              label={`Change (${RANGES.find((r) => r.id === range)?.label})`}
-              value={formatSigned(change, (v) => f.money(v, true), f.money(0))}
-              tone={change >= 0 ? "positive" : "negative"}
-              sub={first ? `since ${formatDay(first.date, f.locale)}` : undefined}
-            />
-            <Stat
-              label="Snapshots"
-              value={snaps.length}
-              sub={`${formatDay(snaps[0]!.date, f.locale)} → ${formatDay(latest!.date, f.locale)}`}
-            />
-            <Stat
-              label="Values in"
-              value={basis === "real" ? "Today's" : "Actual"}
-              sub={basis === "real" ? "This month's prices, by plan inflation" : "As recorded"}
-            />
-          </div>
-          {drifted.length ? (
+          ) : null}
+          {details.show ? (
+            <div className="grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-4 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-4">
+              <Stat
+                label="Latest net worth"
+                value={latest ? f.money(conv(latest.date, latest.netWorth), true) : "—"}
+                sub={latest ? formatDay(latest.date, f.locale) : undefined}
+              />
+              <Stat
+                label={`Change (${RANGES.find((r) => r.id === range)?.label})`}
+                value={formatSigned(change, (v) => f.money(v, true), f.money(0))}
+                tone={change >= 0 ? "positive" : "negative"}
+                sub={first ? `since ${formatDay(first.date, f.locale)}` : undefined}
+              />
+              <Stat
+                label="Snapshots"
+                value={snaps.length}
+                sub={`${formatDay(snaps[0]!.date, f.locale)} → ${formatDay(latest!.date, f.locale)}`}
+              />
+              <Stat
+                label="Values in"
+                value={basis === "real" ? "Today's" : "Actual"}
+                sub={basis === "real" ? "This month's prices, by plan inflation" : "As recorded"}
+              />
+            </div>
+          ) : null}
+          {details.show && drifted.length ? (
             <div className="flex flex-col gap-1 text-[12.5px] text-ink-2" role="note">
               {drifted.slice(0, 2).map((d) => (
                 <p key={d.snap.id}>
@@ -605,54 +619,58 @@ export function ProgressView() {
                     : "Account balance"
               }
               actions={
-                <Segmented
-                  aria-label="Range"
-                  size="sm"
-                  value={range}
-                  onChange={setRange}
-                  options={RANGES.map((r) => ({ value: r.id, label: r.label }))}
-                />
+                details.show ? (
+                  <Segmented
+                    aria-label="Range"
+                    size="sm"
+                    value={range}
+                    onChange={setRange}
+                    options={RANGES.map((r) => ({ value: r.id, label: r.label }))}
+                  />
+                ) : null
               }
             />
-            <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-              <Segmented
-                aria-label="Series"
-                size="sm"
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: "netWorth", label: "Net worth" },
-                  { value: "assetsLiabilities", label: "Assets & debts" },
-                  ...(accountIds.length
-                    ? [{ value: "account" as const, label: "Per account" }]
-                    : []),
-                ]}
-              />
-              {view === "netWorth" && doc ? (
-                <Select
-                  aria-label="Overlay plan"
-                  value={overlayId}
-                  onValueChange={setOverlayPlan}
-                  options={doc.plans.map((p) => ({
-                    value: p.id,
-                    label: `Projected: ${p.name}${p.startingConditions.kind === "snapshot" ? " (fixed date)" : ""}`,
-                  }))}
-                  className="w-[230px]"
+            {details.show ? (
+              <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+                <Segmented
+                  aria-label="Series"
+                  size="sm"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "netWorth", label: "Net worth" },
+                    { value: "assetsLiabilities", label: "Assets & debts" },
+                    ...(accountIds.length
+                      ? [{ value: "account" as const, label: "Per account" }]
+                      : []),
+                  ]}
                 />
-              ) : null}
-              {view === "account" ? (
-                <Select
-                  aria-label="Account"
-                  value={acct}
-                  onValueChange={setAccount}
-                  options={accountIds.map((id) => ({
-                    value: id,
-                    label: index.accounts.get(id)?.name ?? id,
-                  }))}
-                  className="w-[220px]"
-                />
-              ) : null}
-            </div>
+                {view === "netWorth" && doc ? (
+                  <Select
+                    aria-label="Overlay plan"
+                    value={overlayId}
+                    onValueChange={setOverlayPlan}
+                    options={doc.plans.map((p) => ({
+                      value: p.id,
+                      label: `Projected: ${p.name}${p.startingConditions.kind === "snapshot" ? " (fixed date)" : ""}`,
+                    }))}
+                    className="w-[230px]"
+                  />
+                ) : null}
+                {view === "account" ? (
+                  <Select
+                    aria-label="Account"
+                    value={acct}
+                    onValueChange={setAccount}
+                    options={accountIds.map((id) => ({
+                      value: id,
+                      label: index.accounts.get(id)?.name ?? id,
+                    }))}
+                    className="w-[220px]"
+                  />
+                ) : null}
+              </div>
+            ) : null}
             <CardBody>
               <Chart
                 build={build}
@@ -672,7 +690,14 @@ export function ProgressView() {
         </>
       )}
 
-      {shown.length ? (
+      {snaps.length ? (
+        <DetailsToggle
+          details={details}
+          what="Each account, the full list of snapshots, import and export"
+        />
+      ) : null}
+
+      {details.show && shown.length ? (
         <AccountHistory
           snaps={shown}
           index={index}
@@ -682,117 +707,119 @@ export function ProgressView() {
         />
       ) : null}
 
-      <Card>
-        <CardHeader
-          eyebrow="Snapshots"
-          title="Recorded values"
-          actions={
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!doc}
-                onClick={() => setImportOpen(true)}
-              >
-                <Upload /> Import history
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!doc}
-                onClick={() => setExportOpen(true)}
-              >
-                <Download /> Export
-              </Button>
-            </>
-          }
-        />
-        <div className="max-h-[420px] overflow-y-auto">
-          <Table>
-            <THead>
-              <TR>
-                <TH>Date</TH>
-                <TH numeric>Net worth</TH>
-                <TH numeric>Assets</TH>
-                <TH numeric>Liabilities</TH>
-                <TH numeric>Change</TH>
-                <TH>Source</TH>
-                <TH>Note</TH>
-                <TH className="w-[72px]">
-                  <span className="sr-only">Actions</span>
-                </TH>
-              </TR>
-            </THead>
-            <TBody>
-              {[...snaps].reverse().map((s, i, arr) => {
-                const prev = arr[i + 1];
-                const d = prev ? s.netWorth - prev.netWorth : null;
-                const drift = doc ? storedTotalDrift(doc, s, plan) : null;
-                return (
-                  <TR key={s.id}>
-                    <TD className="num whitespace-nowrap">{formatDay(s.date, f.locale)}</TD>
-                    <TD numeric className="font-medium">
-                      <div>{f.money(s.netWorth)}</div>
-                      {drift ? (
-                        <div className="text-[11px] font-normal text-ochre">
-                          <span className="sr-only">
-                            {driftSentence(formatDay(s.date, f.locale), drift, (n) => f.money(n))}
-                          </span>
-                          <span aria-hidden>Not at today’s rates</span>
+      {details.show || snaps.length === 0 ? (
+        <Card>
+          <CardHeader
+            eyebrow="Snapshots"
+            title="Recorded values"
+            actions={
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!doc}
+                  onClick={() => setImportOpen(true)}
+                >
+                  <Upload /> Import history
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!doc}
+                  onClick={() => setExportOpen(true)}
+                >
+                  <Download /> Export
+                </Button>
+              </>
+            }
+          />
+          <div className="max-h-[420px] overflow-y-auto">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Date</TH>
+                  <TH numeric>Net worth</TH>
+                  <TH numeric>Assets</TH>
+                  <TH numeric>Liabilities</TH>
+                  <TH numeric>Change</TH>
+                  <TH>Source</TH>
+                  <TH>Note</TH>
+                  <TH className="w-[72px]">
+                    <span className="sr-only">Actions</span>
+                  </TH>
+                </TR>
+              </THead>
+              <TBody>
+                {[...snaps].reverse().map((s, i, arr) => {
+                  const prev = arr[i + 1];
+                  const d = prev ? s.netWorth - prev.netWorth : null;
+                  const drift = doc ? storedTotalDrift(doc, s, plan) : null;
+                  return (
+                    <TR key={s.id}>
+                      <TD className="num whitespace-nowrap">{formatDay(s.date, f.locale)}</TD>
+                      <TD numeric className="font-medium">
+                        <div>{f.money(s.netWorth)}</div>
+                        {drift ? (
+                          <div className="text-[11px] font-normal text-ochre">
+                            <span className="sr-only">
+                              {driftSentence(formatDay(s.date, f.locale), drift, (n) => f.money(n))}
+                            </span>
+                            <span aria-hidden>Not at today’s rates</span>
+                          </div>
+                        ) : null}
+                      </TD>
+                      <TD numeric>{f.money(s.assets)}</TD>
+                      <TD numeric>{f.money(s.liabilities)}</TD>
+                      <TD
+                        numeric
+                        className={
+                          d === null ? "text-ink-3" : d >= 0 ? "text-positive" : "text-negative"
+                        }
+                      >
+                        {d === null ? "—" : formatSigned(d, (v) => f.money(v), "—")}
+                      </TD>
+                      <TD className="text-ink-2">{s.source}</TD>
+                      <TD className="max-w-[220px] truncate text-ink-2">{s.note}</TD>
+                      <TD>
+                        <div className="flex gap-0.5">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Edit snapshot ${s.date}`}
+                            onClick={() => setEditing({ draft: { ...s }, id: s.id })}
+                          >
+                            <Pencil />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Delete snapshot ${s.date}`}
+                            onClick={async () => {
+                              const ok = await confirmAction({
+                                title: `Delete the snapshot from ${formatDay(s.date, f.locale)}?`,
+                                description: "It is removed from your history for good.",
+                                confirmLabel: "Delete snapshot",
+                              });
+                              if (ok) run(actions.remove(s.id));
+                            }}
+                          >
+                            <Trash2 />
+                          </Button>
                         </div>
-                      ) : null}
-                    </TD>
-                    <TD numeric>{f.money(s.assets)}</TD>
-                    <TD numeric>{f.money(s.liabilities)}</TD>
-                    <TD
-                      numeric
-                      className={
-                        d === null ? "text-ink-3" : d >= 0 ? "text-positive" : "text-negative"
-                      }
-                    >
-                      {d === null ? "—" : formatSigned(d, (v) => f.money(v), "—")}
-                    </TD>
-                    <TD className="text-ink-2">{s.source}</TD>
-                    <TD className="max-w-[220px] truncate text-ink-2">{s.note}</TD>
-                    <TD>
-                      <div className="flex gap-0.5">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Edit snapshot ${s.date}`}
-                          onClick={() => setEditing({ draft: { ...s }, id: s.id })}
-                        >
-                          <Pencil />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Delete snapshot ${s.date}`}
-                          onClick={async () => {
-                            const ok = await confirmAction({
-                              title: `Delete the snapshot from ${formatDay(s.date, f.locale)}?`,
-                              description: "It is removed from your history for good.",
-                              confirmLabel: "Delete snapshot",
-                            });
-                            if (ok) run(actions.remove(s.id));
-                          }}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </div>
-                    </TD>
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        </div>
-        <div className="border-t border-border px-4 py-2 text-[11.5px] text-ink-3">
-          Import history from a spreadsheet: a date column and one column per account (or net worth
-          totals). A blank cell means no value; 0 is a zero balance.
-          {workspace?.source === "api" ? " Saved to your Glideworth server." : ""}
-        </div>
-      </Card>
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          </div>
+          <div className="border-t border-border px-4 py-2 text-[11.5px] text-ink-3">
+            Import history from a spreadsheet: a date column and one column per account (or net
+            worth totals). A blank cell means no value; 0 is a zero balance.
+            {workspace?.source === "api" ? " Saved to your Glideworth server." : ""}
+          </div>
+        </Card>
+      ) : null}
       {doc && balancesOpen ? (
         <UpdateBalancesSheet
           open={balancesOpen}

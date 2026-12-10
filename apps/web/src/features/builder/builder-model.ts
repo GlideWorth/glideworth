@@ -18,6 +18,13 @@ export interface CatalogEntry {
   value: (p: PeriodResult) => number | null;
 }
 
+/** Plainer names Simple view uses for series whose usual name is jargon (the data is the same). */
+export const SIMPLE_CATALOG_LABELS: Record<string, string> = {
+  "tax:effective": "Tax as a share of income",
+  "tax:marginal": "Tax rate on extra income",
+  "metric:realAssets": "Property and possessions",
+};
+
 const METRICS: { key: keyof PeriodResult["totals"]; label: string; kind?: SeriesKind }[] = [
   { key: "netWorth", label: "Net worth" },
   { key: "liquidNetWorth", label: "Liquid net worth" },

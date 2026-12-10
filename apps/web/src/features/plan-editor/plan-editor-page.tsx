@@ -10,7 +10,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { AlertTriangle, ChartArea, Command, History, ListTree, RotateCcw } from "lucide-react";
 import { Tabs as T } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DetailedOnlyNote, Page } from "../../components/layout/app-shell";
+import { Page } from "../../components/layout/app-shell";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardHeader } from "../../components/ui/card";
@@ -54,7 +54,7 @@ import {
   SECTION_OF_ITEM,
   SECTIONS,
   type SectionId,
-  SIMPLE_SECTIONS,
+  SIMPLE_LABELS,
   useConsumeIntent,
 } from "./state/intent";
 import { timeContext } from "./state/resolve";
@@ -151,18 +151,11 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
   }, []);
   const [section, setSection] = useState<SectionId>("income");
   const view = useViewMode().mode;
-  // Simple lists fewer sections with plainer labels; a hidden one opened by a link stays listed while open.
+  // Simple lists every section, with a plainer label where the usual one is jargon.
   const nav =
     view === "simple"
-      ? NAV.filter((s) => SIMPLE_SECTIONS.has(s.id) || s.id === section).map((s) => ({
-          id: s.id,
-          label: SIMPLE_SECTIONS.get(s.id) ?? s.label,
-        }))
+      ? NAV.map((s) => ({ id: s.id, label: SIMPLE_LABELS.get(s.id) ?? s.label }))
       : NAV;
-  const hiddenSection =
-    view === "simple" && !SIMPLE_SECTIONS.has(section)
-      ? NAV.find((s) => s.id === section)?.label
-      : undefined;
   const [open, setOpen] = useState<Open>(null);
   const [timelineCollapsed, setTimelineCollapsed] = useState(false);
   const addEvent = useAddEvent();
@@ -333,7 +326,6 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
               ))}
             </T.List>
             <div className="flex min-w-0 flex-col gap-5">
-              {hiddenSection ? <DetailedOnlyNote what={`“${hiddenSection}”`} /> : null}
               <T.Content value="milestones" className="flex flex-col gap-5 outline-none">
                 <MilestonesSection onOpen={(id) => setOpen({ kind: "milestone", id })} />
               </T.Content>

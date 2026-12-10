@@ -52,7 +52,7 @@ import { Tooltip, TooltipProvider } from "../ui/tooltip";
 import { ApiProblemHost } from "./api-problems-host";
 import { AuthGate, Splash } from "./auth-gate";
 import { GlideworthMark, Wordmark } from "./logo";
-import { DATA_NAV, footerItemFor, hiddenInSimple, type NavItem, navFor, SETTINGS_NAV } from "./nav";
+import { DATA_NAV, type NavItem, navFor, SETTINGS_NAV } from "./nav";
 
 const ChanceHost = lazy(() =>
   import("../../features/demo/demo-chance-host").then((m) => ({ default: m.ChanceHost })),
@@ -136,17 +136,13 @@ function NavGroups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?:
   );
 }
 
-/** Import & export and Settings, as the current view lists them. */
+/** Import & export and Settings, listed in both views. */
 function FooterLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
-  const { mode } = useViewMode();
   return (
     <>
-      {[DATA_NAV, SETTINGS_NAV].map((i) => {
-        const item = footerItemFor(i, mode);
-        return item ? (
-          <NavLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
-        ) : null;
-      })}
+      {[DATA_NAV, SETTINGS_NAV].map((item) => (
+        <NavLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+      ))}
     </>
   );
 }
@@ -183,36 +179,6 @@ export function ViewModeToggle({ collapsed }: { collapsed: boolean }) {
         onChange={setMode}
         options={VIEW_MODES.map((v) => ({ value: v.value, label: v.label, title: v.hint }))}
       />
-    </div>
-  );
-}
-
-/** A page Simple view does not list, opened from a direct link: say so and offer Detailed. */
-function DetailedOnlyNotice() {
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const { mode } = useViewMode();
-  if (mode !== "simple" || !hiddenInSimple(path)) return null;
-  return <DetailedOnlyNote what="This page" />;
-}
-
-/** "<what> is part of Detailed view" with a one-click switch (pages, settings sections, editor parts). */
-export function DetailedOnlyNote({ what }: { what: string }) {
-  const { setMode } = useViewMode();
-  return (
-    <div
-      role="note"
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-2/60 px-4 py-2.5 text-[12.5px] text-ink-2"
-    >
-      <span className="min-w-0 flex-1">
-        {what} is part of Detailed view. You are in Simple view, so it is not in the menu.
-      </span>
-      <button
-        type="button"
-        onClick={() => setMode("detailed")}
-        className="font-medium text-accent underline underline-offset-2 pointer-coarse:min-h-11"
-      >
-        Switch to Detailed
-      </button>
     </div>
   );
 }
@@ -1057,7 +1023,6 @@ export function Page({
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      <DetailedOnlyNotice />
       {children}
     </div>
   );

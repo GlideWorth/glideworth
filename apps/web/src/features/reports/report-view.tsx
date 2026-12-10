@@ -14,6 +14,7 @@ import { ScrollRegion } from "../../components/ui/table";
 import { formatMonth } from "../../lib/format";
 import { formatWarning } from "../../lib/warning-text";
 import { periodShortLabel } from "../../lib/period";
+import { useViewMode } from "../../lib/view-mode";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
 import { usePlanChance } from "../chance/plan-chance";
@@ -121,6 +122,7 @@ export function ReportView() {
   const setTheme = useUi((s) => s.setTheme);
   const hidden = useUi((s) => s.hideAmounts);
   const chance = usePlanChance(plan);
+  const simple = useViewMode().mode === "simple";
   const mc = chance?.run;
   const checkedRate = chance?.sub === "checkin" ? chance.rate : null;
   const fi = result ? fiMetrics(result, plan, doc?.household.people ?? []) : null;
@@ -205,7 +207,11 @@ export function ReportView() {
             <h1 className="display text-[30px] leading-tight font-semibold">{plan.name}</h1>
             <div className="text-[13px] text-ink-2">
               {doc.household.name} · prepared {generated} ·{" "}
-              {basis === "real" ? "amounts in today's money" : "amounts in future (nominal) money"}{" "}
+              {basis === "real"
+                ? "amounts in today's money"
+                : simple
+                  ? "amounts in future money"
+                  : "amounts in future (nominal) money"}{" "}
               · {f.currency}
             </div>
             {plan.description ? (
@@ -407,13 +413,16 @@ export function ReportView() {
                   );
                 })}
               <li>
-                This is a deterministic projection: markets grow at the plan's assumed rates every
-                year. Real outcomes vary; see the chance-of-success analysis.
+                {simple
+                  ? "This projection has markets grow at the plan's assumed rates every year. Actual markets go up and down; the chance of success shows how often the money lasts when they do."
+                  : "This is a deterministic projection: markets grow at the plan's assumed rates every year. Real outcomes vary; see the chance-of-success analysis."}
               </li>
               <li>
                 {basis === "real"
                   ? "Amounts are in today's money: future values are divided by cumulative assumed inflation since the plan start."
-                  : "Amounts are nominal (future money) and include inflation."}
+                  : simple
+                    ? "Amounts are in future money and include price rises."
+                    : "Amounts are nominal (future money) and include inflation."}
               </li>
               <li>
                 Tax figures are estimates from the plan's tax settings, not tax advice. This report

@@ -20,6 +20,7 @@ import {
   NotAvailable,
 } from "../../components/charts/states";
 import { Page } from "../../components/layout/app-shell";
+import { DetailsToggle, SimpleLead, usePageDetails } from "../../components/layout/simple-details";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardBody, CardHeader } from "../../components/ui/card";
@@ -222,6 +223,38 @@ export function CompareView() {
     };
   });
 
+  const details = usePageDetails("compare");
+  const lead = (() => {
+    const b = metrics[0];
+    if (!base || !b || chosen.length < 2) return null;
+    const lines = chosen.slice(1).flatMap((c, k) => {
+      const m = metrics[k + 1];
+      if (!m) return [];
+      const d = m.endNetWorthReal - b.endNetWorthReal;
+      return [
+        Math.abs(d) < 0.5
+          ? `“${c.name}” ends with the same as “${base.name}”.`
+          : `“${c.name}” ends with ${f.money(Math.abs(d), true)} ${d > 0 ? "more" : "less"} than “${base.name}”.`,
+      ];
+    });
+    if (!lines.length) return null;
+    const years = chosen
+      .map((c, i) =>
+        metrics[i]?.retirementYear ? `“${c.name}” ${metrics[i]!.retirementYear}` : null,
+      )
+      .filter(Boolean);
+    return {
+      headline: lines[0]!,
+      detail: [
+        ...lines.slice(1),
+        "In today's money.",
+        years.length === chosen.length ? `Stop working: ${years.join(", ")}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    };
+  })();
+
   return (
     <Page
       title="Compare"
@@ -287,21 +320,24 @@ export function CompareView() {
 
       {chosen.length >= 2 ? (
         <>
+          {lead ? <SimpleLead headline={lead.headline} detail={lead.detail} /> : null}
           <Card>
             <CardHeader
               eyebrow="Overlay"
               title={`${METRIC_LABEL[metric]} by year`}
               actions={
-                <Select
-                  aria-label="Metric"
-                  value={metric}
-                  onValueChange={setMetric}
-                  options={(Object.keys(METRIC_LABEL) as Metric[]).map((m) => ({
-                    value: m,
-                    label: METRIC_LABEL[m],
-                  }))}
-                  className="w-[160px]"
-                />
+                details.show ? (
+                  <Select
+                    aria-label="Metric"
+                    value={metric}
+                    onValueChange={setMetric}
+                    options={(Object.keys(METRIC_LABEL) as Metric[]).map((m) => ({
+                      value: m,
+                      label: METRIC_LABEL[m],
+                    }))}
+                    className="w-[160px]"
+                  />
+                ) : null
               }
             />
             <CardBody>
@@ -336,271 +372,279 @@ export function CompareView() {
             </CardBody>
           </Card>
 
-          <Card>
-            <CardHeader
-              eyebrow="Outcomes"
-              title="Metrics and differences"
-              actions={<Badge>Today's money</Badge>}
-            />
-            <div className="overflow-x-auto">
-              <Table>
-                <THead>
-                  <TR>
-                    <TH className="px-2 align-bottom sm:px-3">Metric</TH>
-                    {chosen.map((c, i) => (
-                      <TH
-                        key={c.id}
-                        numeric
-                        className="max-w-[220px] min-w-[104px] px-2 align-bottom sm:min-w-[150px] sm:px-3"
-                      >
-                        <span className="flex items-center justify-end gap-1.5" title={c.name}>
-                          <SwatchIndex i={i} />
-                          <span className="line-clamp-2 break-words text-right">{c.name}</span>
-                        </span>
-                        {i > 0 ? (
-                          <button
-                            type="button"
-                            className="mt-0.5 text-[10.5px] font-medium tracking-normal text-ink-3 normal-case underline hover:text-ink pointer-coarse:-my-4 pointer-coarse:py-4"
-                            onClick={() => makeBaseline(c.id)}
+          <DetailsToggle
+            details={details}
+            what="Every figure side by side, what is different and why"
+          />
+          {details.show ? (
+            <>
+              <Card>
+                <CardHeader
+                  eyebrow="Outcomes"
+                  title="Metrics and differences"
+                  actions={<Badge>Today's money</Badge>}
+                />
+                <div className="overflow-x-auto">
+                  <Table>
+                    <THead>
+                      <TR>
+                        <TH className="px-2 align-bottom sm:px-3">Metric</TH>
+                        {chosen.map((c, i) => (
+                          <TH
+                            key={c.id}
+                            numeric
+                            className="max-w-[220px] min-w-[104px] px-2 align-bottom sm:min-w-[150px] sm:px-3"
                           >
-                            Make baseline
-                          </button>
-                        ) : (
-                          <span className="mt-0.5 block text-[10.5px] font-medium tracking-normal text-ink-3 normal-case">
-                            Baseline
-                          </span>
-                        )}
-                      </TH>
-                    ))}
-                  </TR>
-                </THead>
-                <TBody>
-                  {[...ROWS].map((row) => (
-                    <TR key={row.key}>
-                      <TD className="px-2 text-ink-2 sm:px-3">{row.label}</TD>
-                      {metrics.map((m, i) => {
-                        const v = m ? (m[row.key] as number | null) : null;
-                        const b = metrics[0] ? (metrics[0][row.key] as number | null) : null;
-                        const d = i > 0 && v !== null && b !== null ? v - b : null;
-                        const good =
-                          d === null || Math.abs(d) < 1e-9 || !row.better
-                            ? null
-                            : row.better === "higher"
-                              ? d > 0
-                              : d < 0;
-                        return (
-                          <TD key={chosen[i]!.id} numeric className="px-2 sm:px-3">
-                            <div>{fmt(row.kind, v)}</div>
-                            {d !== null && Math.abs(d) > 1e-9 ? (
-                              <div
-                                className={cn(
-                                  "text-[11px]",
-                                  good === null
-                                    ? "text-ink-3"
-                                    : good
-                                      ? "text-positive"
-                                      : "text-negative",
-                                )}
-                              >
-                                {d > 0 ? "+" : "−"}
-                                {row.kind === "year"
-                                  ? `${Math.abs(d)} yr`
-                                  : row.kind === "percent"
-                                    ? formatPoints(Math.abs(d), f.locale)
-                                    : fmt(row.kind, Math.abs(d))}
-                              </div>
-                            ) : null}
-                          </TD>
-                        );
-                      })}
-                    </TR>
-                  ))}
-                  <TR>
-                    <TD className="px-2 text-ink-2 sm:px-3">Chance of success</TD>
-                    {chosen.map((c) => {
-                      const e =
-                        c.kind === "plan"
-                          ? chanceFor(mcByPlan[c.id], c.plan.version, mark)
-                          : undefined;
-                      return (
-                        <TD key={c.id} numeric className="px-2 sm:px-3">
-                          {e ? (
-                            <>
-                              <span className={e.stale ? "text-ink-3" : undefined}>
-                                {`${f.percent(e.result.successRate, 0)}${e.example ? " (example)" : ""}`}
-                              </span>
-                              {e.stale ? (
-                                <span className="block text-[11px] font-normal text-ink-3">
-                                  out of date
-                                </span>
-                              ) : null}
-                              {e.example ? null : (
-                                <ReturnsBasisNote
-                                  result={e.result}
-                                  compact
-                                  className="text-[11px] font-normal text-ink-3"
-                                />
-                              )}
-                            </>
-                          ) : (
-                            <span className="text-ink-3">not run</span>
-                          )}
-                        </TD>
-                      );
-                    })}
-                  </TR>
-                </TBody>
-              </Table>
-            </div>
-            <div className="border-t border-border px-4 py-2 text-[11.5px] text-ink-3">
-              Money in today's terms. Green/red marks better/worse than the baseline where there is
-              a clear direction.
-            </div>
-          </Card>
-
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card>
-              <CardHeader
-                eyebrow="What differs"
-                title="Changes from the baseline"
-                actions={
-                  exampleDiffs ? <ExampleBadge onExit={() => setExampleDiffs(false)} /> : null
-                }
-              />
-              <CardBody className="flex flex-col gap-4">
-                {diffs.map(({ c, changes, error }) => (
-                  <div key={c.id}>
-                    <div className="mb-1 font-semibold">{c.name}</div>
-                    {changes ? (
-                      changes.length ? (
-                        <ul className="flex flex-col gap-1 text-[13px]">
-                          {changes.map((ch) => (
-                            <li key={ch.path + ch.description} className="flex gap-1.5">
-                              <span
-                                className={
-                                  ch.kind === "removed"
-                                    ? "text-negative"
-                                    : ch.kind === "added"
-                                      ? "text-positive"
-                                      : "text-ochre"
-                                }
-                              >
-                                {ch.kind === "removed" ? "−" : ch.kind === "added" ? "+" : "~"}
-                              </span>
-                              <PrivateText>{ch.description}</PrivateText>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <div className="text-[12.5px] text-ink-3">
-                          No differences in plan settings.
-                        </div>
-                      )
-                    ) : (
-                      <NotAvailable
-                        className="py-4"
-                        what="Plan diff"
-                        error={error}
-                        onPreview={() => setExampleDiffs(true)}
-                      />
-                    )}
-                  </div>
-                ))}
-              </CardBody>
-            </Card>
-            <Card>
-              <CardHeader eyebrow="Attribution" title="Where the difference comes from" />
-              <CardBody className="flex flex-col gap-4">
-                {baseResult
-                  ? chosen.slice(1).map((c, k) => {
-                      const r = results[k + 1];
-                      if (!r) return null;
-                      const a = attributeDifference(baseResult, r);
-                      const max = Math.max(1, ...a.parts.map((p) => Math.abs(p.value)));
-                      const exp = attempt(() =>
-                        bridge.explainDifference(
-                          baseResult,
-                          r,
-                          bridge.diffPlans(
-                            base!.plan,
-                            c.plan,
-                            diffFormat(doc, f.locale, f.currency),
-                          ),
-                          { currency: f.currency, locale: f.locale },
-                        ),
-                      );
-                      return (
-                        <div key={c.id}>
-                          <div className="mb-1 flex items-baseline justify-between gap-2">
-                            <span className="font-semibold">{c.name}</span>
-                            <span
-                              className={cn(
-                                "num text-[13px] font-semibold",
-                                Math.abs(a.total) < 0.5
-                                  ? "text-ink-3"
-                                  : a.total > 0
-                                    ? "text-positive"
-                                    : "text-negative",
-                              )}
-                            >
-                              {Math.abs(a.total) < 0.5
-                                ? "Same end net worth"
-                                : `${formatSigned(a.total, (v) => f.money(v, true))} end net worth`}
+                            <span className="flex items-center justify-end gap-1.5" title={c.name}>
+                              <SwatchIndex i={i} />
+                              <span className="line-clamp-2 break-words text-right">{c.name}</span>
                             </span>
-                          </div>
-                          {exp.value ? (
-                            <p className="mb-2 text-[12.5px] text-ink-2">
-                              <PrivateText>{exp.value.headline}</PrivateText>
-                            </p>
-                          ) : null}
-                          <div className="flex flex-col gap-1">
-                            {a.parts.map((p) => (
-                              <div
-                                key={p.label}
-                                className="grid grid-cols-[150px_1fr_86px] items-center gap-2 text-[12.5px]"
+                            {i > 0 ? (
+                              <button
+                                type="button"
+                                className="mt-0.5 text-[10.5px] font-medium tracking-normal text-ink-3 normal-case underline hover:text-ink pointer-coarse:-my-4 pointer-coarse:py-4"
+                                onClick={() => makeBaseline(c.id)}
                               >
-                                <span className="text-ink-2">{p.label}</span>
-                                <span className="relative h-3">
-                                  <span className="absolute top-0 left-1/2 h-full w-px bg-border" />
-                                  <span
+                                Make baseline
+                              </button>
+                            ) : (
+                              <span className="mt-0.5 block text-[10.5px] font-medium tracking-normal text-ink-3 normal-case">
+                                Baseline
+                              </span>
+                            )}
+                          </TH>
+                        ))}
+                      </TR>
+                    </THead>
+                    <TBody>
+                      {[...ROWS].map((row) => (
+                        <TR key={row.key}>
+                          <TD className="px-2 text-ink-2 sm:px-3">{row.label}</TD>
+                          {metrics.map((m, i) => {
+                            const v = m ? (m[row.key] as number | null) : null;
+                            const b = metrics[0] ? (metrics[0][row.key] as number | null) : null;
+                            const d = i > 0 && v !== null && b !== null ? v - b : null;
+                            const good =
+                              d === null || Math.abs(d) < 1e-9 || !row.better
+                                ? null
+                                : row.better === "higher"
+                                  ? d > 0
+                                  : d < 0;
+                            return (
+                              <TD key={chosen[i]!.id} numeric className="px-2 sm:px-3">
+                                <div>{fmt(row.kind, v)}</div>
+                                {d !== null && Math.abs(d) > 1e-9 ? (
+                                  <div
                                     className={cn(
-                                      "absolute top-0 h-full rounded-[3px]",
-                                      p.value >= 0 ? "bg-positive/70" : "bg-negative/70",
+                                      "text-[11px]",
+                                      good === null
+                                        ? "text-ink-3"
+                                        : good
+                                          ? "text-positive"
+                                          : "text-negative",
                                     )}
-                                    style={
-                                      p.value >= 0
-                                        ? { left: "50%", width: `${(p.value / max) * 50}%` }
-                                        : { right: "50%", width: `${(-p.value / max) * 50}%` }
+                                  >
+                                    {d > 0 ? "+" : "−"}
+                                    {row.kind === "year"
+                                      ? `${Math.abs(d)} yr`
+                                      : row.kind === "percent"
+                                        ? formatPoints(Math.abs(d), f.locale)
+                                        : fmt(row.kind, Math.abs(d))}
+                                  </div>
+                                ) : null}
+                              </TD>
+                            );
+                          })}
+                        </TR>
+                      ))}
+                      <TR>
+                        <TD className="px-2 text-ink-2 sm:px-3">Chance of success</TD>
+                        {chosen.map((c) => {
+                          const e =
+                            c.kind === "plan"
+                              ? chanceFor(mcByPlan[c.id], c.plan.version, mark)
+                              : undefined;
+                          return (
+                            <TD key={c.id} numeric className="px-2 sm:px-3">
+                              {e ? (
+                                <>
+                                  <span className={e.stale ? "text-ink-3" : undefined}>
+                                    {`${f.percent(e.result.successRate, 0)}${e.example ? " (example)" : ""}`}
+                                  </span>
+                                  {e.stale ? (
+                                    <span className="block text-[11px] font-normal text-ink-3">
+                                      out of date
+                                    </span>
+                                  ) : null}
+                                  {e.example ? null : (
+                                    <ReturnsBasisNote
+                                      result={e.result}
+                                      compact
+                                      className="text-[11px] font-normal text-ink-3"
+                                    />
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-ink-3">not run</span>
+                              )}
+                            </TD>
+                          );
+                        })}
+                      </TR>
+                    </TBody>
+                  </Table>
+                </div>
+                <div className="border-t border-border px-4 py-2 text-[11.5px] text-ink-3">
+                  Money in today's terms. Green/red marks better/worse than the baseline where there
+                  is a clear direction.
+                </div>
+              </Card>
+
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Card>
+                  <CardHeader
+                    eyebrow="What differs"
+                    title="Changes from the baseline"
+                    actions={
+                      exampleDiffs ? <ExampleBadge onExit={() => setExampleDiffs(false)} /> : null
+                    }
+                  />
+                  <CardBody className="flex flex-col gap-4">
+                    {diffs.map(({ c, changes, error }) => (
+                      <div key={c.id}>
+                        <div className="mb-1 font-semibold">{c.name}</div>
+                        {changes ? (
+                          changes.length ? (
+                            <ul className="flex flex-col gap-1 text-[13px]">
+                              {changes.map((ch) => (
+                                <li key={ch.path + ch.description} className="flex gap-1.5">
+                                  <span
+                                    className={
+                                      ch.kind === "removed"
+                                        ? "text-negative"
+                                        : ch.kind === "added"
+                                          ? "text-positive"
+                                          : "text-ochre"
                                     }
-                                  />
-                                </span>
-                                <span className="num text-right">
-                                  {p.value >= 0 ? "+" : "−"}
-                                  {f.money(Math.abs(p.value), true)}
+                                  >
+                                    {ch.kind === "removed" ? "−" : ch.kind === "added" ? "+" : "~"}
+                                  </span>
+                                  <PrivateText>{ch.description}</PrivateText>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <div className="text-[12.5px] text-ink-3">
+                              No differences in plan settings.
+                            </div>
+                          )
+                        ) : (
+                          <NotAvailable
+                            className="py-4"
+                            what="Plan diff"
+                            error={error}
+                            onPreview={() => setExampleDiffs(true)}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </CardBody>
+                </Card>
+                <Card>
+                  <CardHeader eyebrow="Attribution" title="Where the difference comes from" />
+                  <CardBody className="flex flex-col gap-4">
+                    {baseResult
+                      ? chosen.slice(1).map((c, k) => {
+                          const r = results[k + 1];
+                          if (!r) return null;
+                          const a = attributeDifference(baseResult, r);
+                          const max = Math.max(1, ...a.parts.map((p) => Math.abs(p.value)));
+                          const exp = attempt(() =>
+                            bridge.explainDifference(
+                              baseResult,
+                              r,
+                              bridge.diffPlans(
+                                base!.plan,
+                                c.plan,
+                                diffFormat(doc, f.locale, f.currency),
+                              ),
+                              { currency: f.currency, locale: f.locale },
+                            ),
+                          );
+                          return (
+                            <div key={c.id}>
+                              <div className="mb-1 flex items-baseline justify-between gap-2">
+                                <span className="font-semibold">{c.name}</span>
+                                <span
+                                  className={cn(
+                                    "num text-[13px] font-semibold",
+                                    Math.abs(a.total) < 0.5
+                                      ? "text-ink-3"
+                                      : a.total > 0
+                                        ? "text-positive"
+                                        : "text-negative",
+                                  )}
+                                >
+                                  {Math.abs(a.total) < 0.5
+                                    ? "Same end net worth"
+                                    : `${formatSigned(a.total, (v) => f.money(v, true))} end net worth`}
                                 </span>
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })
-                  : null}
-                <p className="text-[11.5px] text-ink-3">
-                  Lifetime totals in today's money versus the baseline. Positive bars add to the
-                  final net worth.
-                </p>
-              </CardBody>
-            </Card>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {chosen
-              .filter((c) => c.kind === "plan")
-              .map((c) => (
-                <Button key={c.id} size="sm" variant="ghost" onClick={() => setActive(c.id)}>
-                  Make “{c.name}” the active plan
-                </Button>
-              ))}
-          </div>
+                              {exp.value ? (
+                                <p className="mb-2 text-[12.5px] text-ink-2">
+                                  <PrivateText>{exp.value.headline}</PrivateText>
+                                </p>
+                              ) : null}
+                              <div className="flex flex-col gap-1">
+                                {a.parts.map((p) => (
+                                  <div
+                                    key={p.label}
+                                    className="grid grid-cols-[150px_1fr_86px] items-center gap-2 text-[12.5px]"
+                                  >
+                                    <span className="text-ink-2">{p.label}</span>
+                                    <span className="relative h-3">
+                                      <span className="absolute top-0 left-1/2 h-full w-px bg-border" />
+                                      <span
+                                        className={cn(
+                                          "absolute top-0 h-full rounded-[3px]",
+                                          p.value >= 0 ? "bg-positive/70" : "bg-negative/70",
+                                        )}
+                                        style={
+                                          p.value >= 0
+                                            ? { left: "50%", width: `${(p.value / max) * 50}%` }
+                                            : { right: "50%", width: `${(-p.value / max) * 50}%` }
+                                        }
+                                      />
+                                    </span>
+                                    <span className="num text-right">
+                                      {p.value >= 0 ? "+" : "−"}
+                                      {f.money(Math.abs(p.value), true)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })
+                      : null}
+                    <p className="text-[11.5px] text-ink-3">
+                      Lifetime totals in today's money versus the baseline. Positive bars add to the
+                      final net worth.
+                    </p>
+                  </CardBody>
+                </Card>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {chosen
+                  .filter((c) => c.kind === "plan")
+                  .map((c) => (
+                    <Button key={c.id} size="sm" variant="ghost" onClick={() => setActive(c.id)}>
+                      Make “{c.name}” the active plan
+                    </Button>
+                  ))}
+              </div>
+            </>
+          ) : null}
         </>
       ) : null}
     </Page>

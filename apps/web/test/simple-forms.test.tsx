@@ -6,6 +6,7 @@
 import { createSampleDocument } from "@glideworth/core/samples";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { JARGON } from "./jargon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   changedHidden,
@@ -174,6 +175,24 @@ describe("Simple view: saving form", () => {
     fireEvent.click(screen.getByRole("button", { name: /^More options/ }));
     expect(screen.getByText("Always fund")).toBeTruthy();
     expect(screen.getByText("Employer contributes")).toBeTruthy();
+  });
+});
+
+describe("plain words in the Simple forms", () => {
+  it("spending, income and saving forms show no unexplained jargon", () => {
+    view = "simple";
+    const fl = plan().flows.find((f) => f.kind === "contribution")!;
+    const income = plan().income[0]!;
+    for (const node of [
+      <EventSheet key="e" kind="expense" id={addExpense()} onClose={() => {}} />,
+      <EventSheet key="i" kind="income" id={income.id} onClose={() => {}} />,
+      <FlowSheet key="f" id={fl.id} onClose={() => {}} />,
+    ]) {
+      show(node);
+      const text = screen.getByRole("dialog").textContent ?? "";
+      for (const term of JARGON) expect(text, String(term)).not.toMatch(term);
+      cleanup();
+    }
   });
 });
 

@@ -45,14 +45,19 @@ export function trialsHint(
   draft: string,
   adjusted: TrialsAdjustment,
   format: (n: number) => string,
+  /** Simple view's words: "replays" for trials, no random seed. */
+  plain = false,
 ): string {
+  const many = plain ? "This many replays" : "This many trials";
   const range = `Between ${format(GOAL_SEEK_TRIALS_MIN)} and ${format(GOAL_SEEK_TRIALS_MAX)}.`;
   if (adjusted === "min") return `Raised to ${format(GOAL_SEEK_TRIALS_MIN)}, the minimum. ${range}`;
   if (adjusted === "max")
-    return `Lowered to ${format(GOAL_SEEK_TRIALS_MAX)}, the maximum. This many trials can take a few minutes.`;
+    return `Lowered to ${format(GOAL_SEEK_TRIALS_MAX)}, the maximum. ${many} can take a few minutes.`;
   const typed = /^\d+$/.test(draft.trim()) ? Number(draft.trim()) : committed;
-  if (typed >= GOAL_SEEK_SLOW_TRIALS) return `${range} This many trials can take a few minutes.`;
-  return `${range} Every candidate uses the same random seed.`;
+  if (typed >= GOAL_SEEK_SLOW_TRIALS) return `${range} ${many} can take a few minutes.`;
+  return plain
+    ? `${range} Every try uses the same good and bad years, so answers are comparable.`
+    : `${range} Every candidate uses the same random seed.`;
 }
 
 /**
@@ -85,12 +90,15 @@ export function GoalSeekTrialsField({
   onCommit,
   format = formatCount,
   disabled = false,
+  plain = false,
 }: {
   ref?: Ref<GoalSeekTrialsHandle>;
   value: number;
   onCommit: (value: number) => void;
   format?: (n: number) => string;
   disabled?: boolean;
+  /** Simple view's words. */
+  plain?: boolean;
 }) {
   const [text, setText] = useState(String(value));
   const [adjusted, setAdjusted] = useState<TrialsAdjustment>(null);
@@ -118,7 +126,10 @@ export function GoalSeekTrialsField({
   useImperativeHandle(ref, () => ({ commit: () => apply(textRef.current) }), [apply]);
 
   return (
-    <Field label="Trials per evaluation" hint={trialsHint(value, text, adjusted, format)}>
+    <Field
+      label={plain ? "Replays per try" : "Trials per evaluation"}
+      hint={trialsHint(value, text, adjusted, format, plain)}
+    >
       {(id, a11y) => (
         <Input
           id={id}

@@ -64,7 +64,7 @@ the plan. Prefer today's money when you think about whether you can afford a lif
 number.
 
 **Simple and Detailed view.** Glideworth has two views. **Simple** shows the essentials: the dashboard, Plan in
-brief, your current finances ("What you have now"), your plans and the plan editor ("Your plan": milestones,
+brief, Current finances, your plans and the plan editor ("Your plan": milestones,
 income, spending, assumptions, what-if and plan details), Results, Chance of success, Ideas and checks (why the
 plan works, checks on your inputs and the goal-seek solvers) and the basic settings. **Detailed** shows every page
 and setting. You choose once on the welcome screen (Simple is preselected) and can switch at any time from the

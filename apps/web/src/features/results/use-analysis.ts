@@ -1,5 +1,6 @@
 /** Everything an analysis view needs about the active plan, its projection and formatting. */
 import { buildSimulationInput, type SimulationInput } from "@glideworth/core";
+import { withResolvedBranches } from "../../lib/branch-plans";
 import { useMemo } from "react";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
@@ -15,7 +16,7 @@ export function useAnalysis() {
   const input = useMemo((): SimulationInput | undefined => {
     if (!doc || !plan) return undefined;
     try {
-      return buildSimulationInput(doc, plan.id, { trace: "summary" });
+      return buildSimulationInput(withResolvedBranches(doc), plan.id, { trace: "summary" });
     } catch {
       return undefined;
     }

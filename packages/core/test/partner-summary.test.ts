@@ -132,6 +132,28 @@ describe("buildPartnerSummary", () => {
     }
   });
 
+  it("gives the age each person lives to in whole years, even when the plan ends part-way through one", () => {
+    const partYear = build((i) => ({
+      ...i,
+      plan: {
+        ...i.plan,
+        milestones: i.plan.milestones.map((m) =>
+          m.kind === "life-expectancy"
+            ? {
+                ...m,
+                criteria: m.criteria.map((c) =>
+                  c.kind === "age" ? { ...c, age: c.age + 0.5 } : c,
+                ),
+              }
+            : m,
+        ),
+      },
+    }));
+    const lives = partYear.summary.assumptions.filter((a) => a.label.endsWith("lives to"));
+    expect(lives.length).toBeGreaterThan(0);
+    for (const a of lives) expect(a.value).toMatch(/^\d+$/);
+  });
+
   it("rounds money to three significant figures", () => {
     expect(roundForPartner(48_251)).toBe(48_300);
     expect(roundForPartner(1_234_567)).toBe(1_230_000);

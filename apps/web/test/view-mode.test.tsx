@@ -43,7 +43,7 @@ describe("navigation by view", () => {
     ]);
     const labels = navFor("simple").flatMap((g) => g.items.map((i) => i.label));
     expect(labels).toContain("Your plan");
-    expect(labels).toContain("What you have now");
+    expect(labels).toContain("Current finances");
     expect(labels).not.toContain("Plan editor");
     for (const hidden of [
       "/progress",

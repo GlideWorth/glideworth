@@ -5,6 +5,7 @@
 import type { GlideworthDocument, Plan } from "@glideworth/core";
 import type { QueryClient } from "@tanstack/react-query";
 import { loadApi } from "../../lib/api-lazy";
+import { withResolvedBranches } from "../../lib/branch-plans";
 import { isDemo } from "../../lib/demo";
 import { formatPercent } from "../../lib/format";
 import type { Workspace } from "../../lib/workspace";
@@ -100,7 +101,7 @@ export async function runChance(doc: GlideworthDocument, plan: Plan, onView?: ()
     action: { label: "Cancel", onClick: () => ac.abort() },
   });
   try {
-    const input = buildSimulationInput(doc, plan.id, { trace: "off" });
+    const input = buildSimulationInput(withResolvedBranches(doc), plan.id, { trace: "off" });
     const result = await runChanceOfSuccess(input, settings, {
       signal: ac.signal,
       ...(prefs.workers > 0 ? { workers: prefs.workers } : {}),

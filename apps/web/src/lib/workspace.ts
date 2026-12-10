@@ -12,6 +12,7 @@ import { useAmountsHidden, useUi } from "../stores/ui";
 import { runSimulation } from "../workers/sim-client";
 import { ApiRequestError, loadApi } from "./api-lazy";
 import { type SessionState, sessionAfterUnauthorized } from "./auth";
+import { withResolvedBranches } from "./branch-plans";
 import { isDemo } from "./demo";
 import {
   amountsHidden,
@@ -161,7 +162,9 @@ export function useProjection(planId: string | undefined) {
     enabled: !!data && !!plan,
     queryFn: async () => {
       const { buildSimulationInput } = await import("@glideworth/core");
-      return runSimulation(buildSimulationInput(data!.doc, planId!, { trace: "summary" }));
+      return runSimulation(
+        buildSimulationInput(withResolvedBranches(data!.doc), planId!, { trace: "summary" }),
+      );
     },
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,

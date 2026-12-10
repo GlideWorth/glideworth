@@ -405,7 +405,8 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
     if (r?.status === "reached" && pid && r.ages[pid] !== undefined)
       assumptions.push({
         label: `${nameOf(pid)} lives to`,
-        value: String(r.ages[pid]),
+        // Ages are fractional when the milestone falls between birthdays; people count whole years.
+        value: String(Math.floor(r.ages[pid])),
         source: `projection.milestones[${m.id}].ages.${pid}`,
       });
   }

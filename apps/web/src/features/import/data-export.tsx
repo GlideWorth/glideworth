@@ -3,6 +3,7 @@
  * Shared by the Import & export centre and Settings → Data.
  */
 import { buildSimulationInput, type GlideworthDocument } from "@glideworth/core";
+import { withResolvedBranches } from "../../lib/branch-plans";
 import {
   parseExportedDocument,
   progressTable,
@@ -90,7 +91,7 @@ export function TablesCard() {
       const p = doc.plans.find((x) => x.id === planId) ?? doc.plans[0];
       if (!p) throw new Error("There is no plan to export.");
       const { result } = await runSimulation(
-        buildSimulationInput(doc, p.id, { trace: "off", strict: false }),
+        buildSimulationInput(withResolvedBranches(doc), p.id, { trace: "off", strict: false }),
       );
       const labels = Object.fromEntries([
         ...doc.household.people.map((x) => [x.id, x.name]),

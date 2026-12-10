@@ -43,7 +43,6 @@ export const NAV: { group: string; items: NavItem[] }[] = [
         icon: Wallet,
         owner: "g",
         simple: true,
-        simpleLabel: "What you have now",
       },
       { to: "/progress", label: "Progress", icon: TrendingUp, owner: "h" },
     ],

@@ -17,6 +17,7 @@ import {
 } from "react";
 import { create } from "zustand";
 import { Chart } from "../../../components/charts/echarts";
+import { labelWidth } from "../../../components/charts/label-layout";
 import { axisStyle, baseOption, type ChartTokens } from "../../../components/charts/tokens";
 import { Button } from "../../../components/ui/button";
 import { Segmented } from "../../../components/ui/segmented";
@@ -98,7 +99,7 @@ export function PlanCanvas({
   const prefs = usePlanCanvasPrefs();
   const basis = useUi((s) => s.basis);
   const phone = !useMediaQuery("(min-width: 640px)");
-  const height = phone ? 120 : 150;
+  const height = phone ? 160 : 220;
   return (
     <section
       aria-label="Your money over time"
@@ -296,12 +297,40 @@ function Chip({ chip }: { chip: OutcomeChip }) {
 // The chart
 // ---------------------------------------------------------------------------------------------
 
-interface Mark {
+export interface Mark {
   id: string;
   name: string;
   month: number;
   value: number;
   label: boolean;
+}
+
+/**
+ * Keeps the names drawn above milestone markers from printing over each other. Labelled marks in the
+ * same month (a couple retiring together) share one name, "Retirement"; a labelled mark whose name
+ * would still run into the one before it keeps its marker and loses its name.
+ */
+export function separateMarkLabels(marks: Mark[], x: (month: number) => number, gap = 6): Mark[] {
+  const out = marks.map((m) => ({ ...m }));
+  const labelled = out.filter((m) => m.label).sort((a, b) => a.month - b.month);
+  let kept: Mark | null = null;
+  for (const m of labelled) {
+    if (kept && kept.month === m.month) {
+      kept.name = "Retirement";
+      m.label = false;
+      continue;
+    }
+    if (kept) {
+      const keptRight = x(kept.month) + labelWidth(kept.name) / 2;
+      const left = x(m.month) - labelWidth(m.name) / 2;
+      if (left < keptRight + gap) {
+        m.label = false;
+        continue;
+      }
+    }
+    kept = m;
+  }
+  return out;
 }
 
 /** Net worth at a month, read off the line between the two nearest year-end points. */
@@ -362,17 +391,20 @@ export function CanvasChart({
   );
   const marks = useMemo<Mark[]>(
     () =>
-      plan.milestones
-        .filter((m) => m.enabled)
-        .flatMap((m) => {
-          const at = tctx.milestoneMonth[m.id];
-          if (at == null || at < scale.start || at > scale.end) return [];
-          const v = valueAt(points, at);
-          return v === null
-            ? []
-            : [{ id: m.id, name: m.name, month: at, value: v, label: m.kind === "retirement" }];
-        }),
-    [plan.milestones, tctx, scale.start, scale.end, points],
+      separateMarkLabels(
+        plan.milestones
+          .filter((m) => m.enabled)
+          .flatMap((m) => {
+            const at = tctx.milestoneMonth[m.id];
+            if (at == null || at < scale.start || at > scale.end) return [];
+            const v = valueAt(points, at);
+            return v === null
+              ? []
+              : [{ id: m.id, name: m.name, month: at, value: v, label: m.kind === "retirement" }];
+          }),
+        scale.x,
+      ),
+    [plan.milestones, tctx, scale, points],
   );
   const retired = shadeRetired ? retiredFrom(plan, tctx) : null;
   const build = useCallback(
@@ -461,7 +493,10 @@ function buildOption(
     yAxis: {
       type: "value",
       ...ax,
-      splitNumber: 3,
+      splitNumber: 4,
+      // Stop just above the highest point instead of at the next round number, which could leave a
+      // fifth of the chart empty. A plan that never goes above zero tops out at zero.
+      max: (v: { max: number }) => (v.max > 0 ? v.max * 1.08 : 0),
       axisLabel: {
         ...ax.axisLabel,
         formatter: (v: number) =>

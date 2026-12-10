@@ -24,7 +24,11 @@ import {
   stepsBetween,
   trackShown,
 } from "../src/features/plan-editor/preview/change-note";
-import { useTimeCursor, valueAt } from "../src/features/plan-editor/preview/plan-canvas";
+import {
+  separateMarkLabels,
+  useTimeCursor,
+  valueAt,
+} from "../src/features/plan-editor/preview/plan-canvas";
 import {
   gutterFor,
   nearestPoint,
@@ -277,5 +281,51 @@ describe("the remembered time range and chart", () => {
     const { result } = renderHook(() => usePlanCanvasPrefs());
     expect(result.current.range).toBe("whole");
     expect(result.current.collapsed).toBe(true);
+  });
+});
+
+describe("milestone names on the line", () => {
+  const mark = (id: string, name: string, month: number, label = true) => ({
+    id,
+    name,
+    month,
+    value: 1,
+    label,
+  });
+  const x = (month: number) => month * 2;
+
+  it("gives a couple retiring in the same month one shared name", () => {
+    const out = separateMarkLabels(
+      [mark("a", "Sam's Retirement", 96), mark("b", "Alex's Retirement", 96)],
+      x,
+    );
+    expect(out.filter((m) => m.label).map((m) => m.name)).toEqual(["Retirement"]);
+    expect(out).toHaveLength(2);
+  });
+
+  it("drops the later name when two would run into each other, and keeps both when there is room", () => {
+    const close = separateMarkLabels(
+      [mark("a", "Sam's Retirement", 96), mark("b", "Alex's Retirement", 100)],
+      x,
+    );
+    expect(close.map((m) => m.label)).toEqual([true, false]);
+    expect(close[0]!.name).toBe("Sam's Retirement");
+
+    const apart = separateMarkLabels(
+      [mark("a", "Sam's Retirement", 96), mark("b", "Alex's Retirement", 300)],
+      x,
+    );
+    expect(apart.map((m) => m.label)).toEqual([true, true]);
+  });
+
+  it("leaves unlabelled marks alone", () => {
+    const out = separateMarkLabels(
+      [mark("a", "Mortgage paid off", 96, false), mark("b", "Sam's Retirement", 96)],
+      x,
+    );
+    expect(out.map((m) => [m.name, m.label])).toEqual([
+      ["Mortgage paid off", false],
+      ["Sam's Retirement", true],
+    ]);
   });
 });

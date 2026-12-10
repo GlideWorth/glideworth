@@ -12,7 +12,14 @@
  *   hidden   no amounts at all: success rate, years, milestones and whether each year is funded
  */
 import { createHash, randomBytes } from "node:crypto";
-import type { Actor, MonteCarloResult, ProjectionResult, ValueBasis } from "@glideworth/core";
+import {
+  type Actor,
+  financialIndependence,
+  type MonteCarloResult,
+  type Plan,
+  type ProjectionResult,
+  type ValueBasis,
+} from "@glideworth/core";
 import { desc, eq } from "drizzle-orm";
 import { shareLinks } from "../db/schema.js";
 import { ApiError, notFound } from "../errors.js";
@@ -227,6 +234,8 @@ export class SharesService {
       view: buildPublicView(result, {
         planName: plan.name,
         currency: this.households.get(plan.householdId).household.currency,
+        milestones: plan.milestones,
+        people: this.households.get(plan.householdId).household.people,
         ...o,
         successRate,
         trials,
@@ -411,6 +420,9 @@ export function buildPublicView(
     /** The adjusted-history label to show next to the chance of success, when it applies. */
     successBasis?: string | null;
     expiresAt: string;
+    /** The plan's milestones and people, so the financial-independence year finds them by kind. */
+    milestones?: Plan["milestones"];
+    people?: readonly { id: string; role?: string }[];
   },
 ) {
   const first = result.periods[0];
@@ -427,11 +439,7 @@ export function buildPublicView(
     return o.privacy === "percent" ? pct1(x / start) : Math.round(x);
   };
   const last = result.periods[result.periods.length - 1];
-  const fi = result.milestones.find(
-    (m) =>
-      /financial independence|\bFIRE?\b|(^|[-_])fi($|[-_])/i.test(`${m.milestoneId} ${m.name}`) &&
-      m.status === "reached",
-  );
+  const fi = financialIndependence(result, { milestones: o.milestones, people: o.people });
   return {
     kind: "glideworth-shared-plan",
     version: 1,
@@ -455,7 +463,7 @@ export function buildPublicView(
       fundedThroughout: result.summary.firstShortfallYear === null,
       firstShortfallYear: result.summary.firstShortfallYear,
       retirementYear: result.summary.retirementYear,
-      financialIndependenceYear: fi?.month ? Number(fi.month.slice(0, 4)) : null,
+      financialIndependenceYear: fi.year,
       startYear: first?.year ?? null,
       endYear: last?.year ?? null,
       endNetWorth: last ? amount("netWorth", last.totals.netWorth, last) : null,

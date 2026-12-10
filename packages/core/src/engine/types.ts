@@ -402,6 +402,11 @@ export const PeriodTotals = z
     realAssets: z.number(),
     income: z.number(),
     passiveIncome: z.number(),
+    /**
+     * Part of `income` earned by work: wages and self-employment income (financial independence
+     * reads it to see when work stops). Optional only so results cached before it existed still parse.
+     */
+    earnedIncome: z.number().optional(),
     /** Every expense line asked for, unfunded parts, asset purchases and "not spending" lines included. */
     expenses: z.number(),
     /**
@@ -710,6 +715,7 @@ export const PERIOD_TOTALS_MEASURE: Readonly<Record<keyof PeriodTotals, MoneyMea
   netWorthByOwner: "stock",
   income: "flow",
   passiveIncome: "flow",
+  earnedIncome: "flow",
   expenses: "flow",
   spending: "flow",
   taxes: "flow",

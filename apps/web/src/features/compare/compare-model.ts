@@ -1,6 +1,8 @@
 /** Compare: which plans to open, metrics per plan, and an attribution of the end-net-worth difference. */
 
 import {
+  financialIndependence,
+  type Plan,
   type ProjectionResult,
   retirementWithdrawalRate,
   savingsRateWhileWorking,
@@ -50,15 +52,17 @@ export interface CompareMetrics {
   firstWithdrawalRate: number | null;
 }
 
-export function compareMetrics(r: ProjectionResult): CompareMetrics {
-  const fi = r.milestones.find(
-    (m) => /financial|fi\b|ms-fi/i.test(m.milestoneId) || /financial independence/i.test(m.name),
-  );
+/** `plan` and `people` let the financial-independence year find its milestones by kind. */
+export function compareMetrics(
+  r: ProjectionResult,
+  plan?: Pick<Plan, "milestones">,
+  people?: readonly { id: string; role?: string }[],
+): CompareMetrics {
   return {
     endNetWorthReal: r.summary.endNetWorthReal,
     peakNetWorthReal: Math.max(...r.periods.map((p) => total(p, "netWorth", "real"))),
     retirementYear: r.summary.retirementYear,
-    fiYear: fi?.month ? Number(fi.month.slice(0, 4)) : null,
+    fiYear: financialIndependence(r, { milestones: plan?.milestones, people }).year,
     firstShortfallYear: r.summary.firstShortfallYear,
     totalShortfallReal: r.periods.reduce((s, p) => s + total(p, "shortfall", "real"), 0),
     lifetimeTaxesReal: r.summary.lifetimeTaxesReal,

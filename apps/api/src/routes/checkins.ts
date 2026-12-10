@@ -25,7 +25,9 @@ const Health = z
       .number()
       .int()
       .nullable()
-      .describe("Financial-independence year (or the retirement year)."),
+      .describe(
+        "Financial-independence year: when work becomes optional, the earlier of the plan's FI milestone and the year earned income stops with no shortfall after it. Null when the plan never gets there.",
+      ),
     actualNetWorth: z
       .number()
       .nullable()

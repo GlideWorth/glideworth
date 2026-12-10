@@ -33,8 +33,13 @@ If you need to install Glideworth or connect it to an assistant, stop and follow
 Call `get_plan_summary` first. One call returns the plan (milestones, income, expenses, flows, each with its
 id), the household's finances today (accounts, net worth, converted into the household currency; any currency
 without a rate is listed in `missingFxRates`) and the deterministic outcome (`success`,
-`depletionYear`, `endNetWorthReal`, `retirementYear`, milestone dates and a five-yearly table). `planId`
-defaults to the main plan and `householdId` to the only household.
+`depletionYear`, `endNetWorthReal`, `retirementYear`, `financialIndependence`, milestone dates and a five-yearly
+table). `planId` defaults to the main plan and `householdId` to the only household.
+
+`financialIndependence` is when work becomes optional: the earlier of the plan's FI milestone (`via: "target"`,
+for example savings of 25 times spending) and the date earned income stops with no shortfall after it
+(`via: "work-stops"`). A funded plan always has one, even when its FI milestone says `never` (pensions and
+benefits can carry spending the pot alone would not); when `year` is null, `notReachedReason` says why.
 
 - Copy ids exactly as tools return them (`list_households`, `list_plans`, `get_household`, `get_plan`).
 - For item-level finances call `get_household`: every account, property and debt, foreign ones also in the

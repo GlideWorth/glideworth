@@ -187,7 +187,9 @@ export function CompareView() {
       return conv(p, v, basis, metric);
     });
 
-  const metrics = results.map((r) => (r ? compareMetrics(r) : null));
+  const metrics = results.map((r, i) =>
+    r ? compareMetrics(r, chosen[i]?.plan, doc?.household.people) : null,
+  );
   const fmt = (kind: "money" | "year" | "percent", v: number | null) =>
     v === null
       ? "—"

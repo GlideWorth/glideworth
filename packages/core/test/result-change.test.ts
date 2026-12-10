@@ -7,6 +7,7 @@ import {
   applyPlanPatch,
   attributeResultChange,
   expectedFinances,
+  fiYearOf,
   type HeadlineValues,
   RESULT_CHANGE_ORDER,
   type ResultChange,
@@ -36,7 +37,9 @@ const point = (i: SimulationInput, stored?: Partial<HeadlineValues>, fp = {}): R
           stored: {
             values: {
               successRate: null,
-              fiYear: null,
+              // What a check-in of this plan stores: a plan with no earned income that stays funded is
+              // financially independent from its first year.
+              fiYear: fiYearOf(r, i.plan, i.household.people),
               endNetWorthReal: r.summary.endNetWorthReal,
               ...stored,
             },
@@ -225,7 +228,12 @@ describe("attributeResultChange", () => {
     expect(byKey["/expenses/[id=living]"]).toBeCloseTo(19_000, 6);
     expect(byKey["/expenses/[id=travel]"]).toBeCloseTo(-38_000, 6);
     expect(plan.interaction).toBeCloseTo(0, 6);
-    expect(r.summary[0]).toMatch(/^Net worth at the end of the plan: /);
+    // A plan with no earned income that stays funded is independent from its first year, so moving
+    // the start month to 2028 moves that year too.
+    expect(r.summary[0]).toBe(
+      "Financial-independence year: 2027 → 2028 (+1 year: the passage of time +1 year).",
+    );
+    expect(r.summary[1]).toMatch(/^Net worth at the end of the plan: /);
   });
 
   it("splits the chance of success with the same trials and seed for every step", async () => {

@@ -166,6 +166,7 @@ function computeTotals(ctx: EngineContext, ps: PeriodState): PeriodTotals {
   const assets = cash + portfolio + realAssets;
   let income = 0;
   let passiveIncome = 0;
+  let earnedIncome = 0;
   // Money paid straight into accounts by an employer or the government (employer pension match,
   // UK relief-at-source top-up, LISA bonus) is part of `income` AND of `contributions` (the savings
   // rate counts it on both sides). It never enters the cash pool; `externalContributions` reports
@@ -179,6 +180,7 @@ function computeTotals(ctx: EngineContext, ps: PeriodState): PeriodTotals {
     income += l.amount;
     if (l.sourceKind === "dividend" || l.sourceKind === "interest" || l.sourceKind === "rental")
       passiveIncome += l.amount;
+    if (l.taxCharacter === "wage" || l.taxCharacter === "self-employment") earnedIncome += l.amount;
   }
   let expenses = 0;
   for (const e of ps.expenseLines) expenses += e.requested;
@@ -213,6 +215,7 @@ function computeTotals(ctx: EngineContext, ps: PeriodState): PeriodTotals {
     realAssets,
     income,
     passiveIncome,
+    earnedIncome,
     expenses,
     spending: spendingOf(ctx, ps),
     taxes: ps.taxes.total,

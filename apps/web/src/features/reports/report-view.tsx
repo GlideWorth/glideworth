@@ -226,7 +226,9 @@ export function ReportView() {
                   ["Retirement", fi?.retireMonth ? formatMonth(fi.retireMonth, f.locale) : "—"],
                   [
                     "Financial independence",
-                    fi?.fiMonth ? milestoneWhen(fi.fiMonth, fi.fiByYear, f.locale) : "Not reached",
+                    fi?.fiMonth
+                      ? milestoneWhen(fi.fiMonth, fi.fiByYear, f.locale)
+                      : `Not reached (${fi?.fi.notReachedReason ?? "not before the plan ends"})`,
                   ],
                   [
                     `Net worth in ${last.year}`,

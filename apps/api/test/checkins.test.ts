@@ -32,6 +32,8 @@ function make(extra: Parameters<typeof setup>[0] = {}) {
         r.milestones = r.milestones.map(
           (m) => ({ ...m, month: m.milestoneId === "ms-fi" ? world.fiMonth : m.month }) as never,
         );
+        // Earned income in every year: work never stops, so the FI year is the FI milestone's.
+        r.periods = r.periods.map((p) => ({ ...p, totals: { ...p.totals, earnedIncome: 1 } }));
         return r;
       }) as never,
       runMonteCarloAsync: (async () =>

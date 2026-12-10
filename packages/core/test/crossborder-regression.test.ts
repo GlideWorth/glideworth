@@ -171,6 +171,9 @@ describe("single-country households are unchanged by the cross-border model", ()
         delete w.template;
         delete w.amounts;
       }
+      // 2026-12-10: periods carry `totals.earnedIncome` (wages and self-employment income, for the
+      // financial-independence date). It adds a field and changes no number; drop it before hashing.
+      for (const p of r.periods) delete p.totals.earnedIncome;
       expect(fnv(JSON.stringify(r))).toBe(BEFORE[name]);
     });
 });

@@ -18156,6 +18156,9 @@
      "passiveIncome": {
       "type": "number"
      },
+     "earnedIncome": {
+      "type": "number"
+     },
      "expenses": {
       "type": "number"
      },
@@ -23173,6 +23176,21 @@
      },
      "evaluations": {
       "type": "integer"
+     },
+     "withdrawalRateBand": {
+      "type": "object",
+      "properties": {
+       "cutAbove": {
+        "type": "number"
+       },
+       "raiseBelow": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "cutAbove",
+       "raiseBelow"
+      ]
      }
     },
     "required": [
@@ -25271,6 +25289,20 @@
        "simple",
        "detailed"
       ]
+     },
+     "planChart": {
+      "type": "string",
+      "enum": [
+       "shown",
+       "collapsed"
+      ]
+     },
+     "planTimeRange": {
+      "type": "string",
+      "enum": [
+       "next-15",
+       "whole"
+      ]
      }
     }
    },
@@ -25537,7 +25569,7 @@
        "integer",
        "null"
       ],
-      "description": "Financial-independence year (or the retirement year)."
+      "description": "Financial-independence year: when work becomes optional, the earlier of the plan's FI milestone and the year earned income stops with no shortfall after it. Null when the plan never gets there."
      },
      "actualNetWorth": {
       "type": [
@@ -35969,7 +36001,7 @@
     "tags": [
      "Plans"
     ],
-    "summary": "Archive a plan (kept, hidden from active lists)",
+    "summary": "Archive a plan (kept, hidden from active lists; 409 MAIN_PLAN for the main plan: make another plan main first)",
     "security": [
      {
       "bearer": []

@@ -1,5 +1,8 @@
 import {
   ACCOUNT_TYPE_INFO,
+  FINANCIAL_INDEPENDENCE_MEANING,
+  type FinancialIndependence,
+  financialIndependence,
   type Finding,
   type GlideworthDocument,
   mergeFxRates,
@@ -11,7 +14,6 @@ import {
   retirementWithdrawalRate,
   spendingIn,
 } from "@glideworth/core";
-import { resolvedByYear } from "../results/milestone-date";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -180,8 +182,7 @@ export function driftSentence(
 
 /**
  * What the plan's FI milestone asks for, in words ("25× spending"), when it is a multiple of spending.
- * Lets "not reached" say what was missed, so it doesn't read as a contradiction of "Fully funded": a plan
- * can stay funded (pensions, returns) without the portfolio ever reaching the multiple.
+ * The tile names it when that target is what made work optional.
  */
 export function fiTargetLabel(plan: Plan | undefined): string | null {
   const ms = plan?.milestones.find((m) => m.kind === "financial-independence" || m.id === "ms-fi");
@@ -199,6 +200,34 @@ export function fiTargetLabel(plan: Plan | undefined): string | null {
 }
 
 /**
+ * The Financial independence tile's words. The date is when work becomes optional (core's
+ * `financialIndependence`), so a fully funded plan always has one; "not reached" comes with its reason.
+ */
+export function fiTileText(
+  fi: FinancialIndependence,
+  yearsToFi: number | null,
+  target: string | null,
+): { value: string; status: string; meaning: string } {
+  if (fi.status === "not-reached")
+    return {
+      value: "Not reached",
+      status: fi.notReachedReason ?? "Not before the plan ends",
+      meaning: FINANCIAL_INDEPENDENCE_MEANING,
+    };
+  const when =
+    fi.atStart || (yearsToFi !== null && yearsToFi <= 0)
+      ? "Reached"
+      : `in ${yearsToFi} year${yearsToFi === 1 ? "" : "s"}`;
+  const how =
+    fi.via === "target" ? `savings reach ${target ?? "the plan's target"}` : "when work stops";
+  return {
+    value: String(fi.year),
+    status: fi.atStart ? "Reached" : `${when}, ${how}`,
+    meaning: FINANCIAL_INDEPENDENCE_MEANING,
+  };
+}
+
+/**
  * Headline FI metrics from a deterministic projection. `people` decides whose retirement counts
  * (the primary person's, as the engine's retirement year does).
  */
@@ -207,10 +236,7 @@ export function fiMetrics(
   plan: Plan | undefined,
   people: readonly { id: string; role?: string }[],
 ) {
-  const isFi = (id: string) =>
-    plan?.milestones.find((x) => x.id === id)?.kind === "financial-independence" || id === "ms-fi";
-  const fiMs = result.milestones.find((m) => isFi(m.milestoneId));
-  const hasFiMilestone = (plan?.milestones ?? []).some((m) => isFi(m.id));
+  const fiDate = financialIndependence(result, { milestones: plan?.milestones, people });
   const retireIdx = retirementIndex(result);
   const first = result.periods[0];
   const retireMonth = plan
@@ -237,15 +263,12 @@ export function fiMetrics(
     /** The loan and debt payments inside that spending, in today's money and future money. */
     loanPaymentsReal: spendP ? loanPaymentsIn(spendP, "real") : 0,
     loanPaymentsNominal: spendP ? loanPaymentsIn(spendP, "nominal") : 0,
-    hasFiMilestone,
-    fiYear: fiMs?.month ? Number(fiMs.month.slice(0, 4)) : null,
-    fiMonth: fiMs?.month ?? null,
-    /** The FI milestone is checked on year-end figures: say its year, not "Dec". */
-    fiByYear: resolvedByYear(
-      fiMs,
-      plan?.milestones.find((m) => m.id === fiMs?.milestoneId),
-    ),
-    yearsToFi: fiMs?.month && first ? Number(fiMs.month.slice(0, 4)) - first.year : null,
+    /** When work becomes optional (`financialIndependence` in core): the one FI date every page shows. */
+    fi: fiDate,
+    fiYear: fiDate.year,
+    fiMonth: fiDate.month,
+    fiByYear: fiDate.byYear,
+    yearsToFi: fiDate.year !== null && first ? fiDate.year - first.year : null,
     retireMonth: retireMonth ?? null,
     firstWithdrawalRate: wr?.rate ?? null,
     withdrawalRateYear: wr?.year ?? null,
@@ -404,7 +427,7 @@ export function DashboardView() {
   const primary = doc?.household.people.find((p) => p.role === "primary");
   const accountName = useCloudSession()?.user.name;
   const fi = result ? fiMetrics(result, plan, doc?.household.people ?? []) : null;
-  const fiTarget = fiTargetLabel(plan);
+  const fiTile = fi ? fiTileText(fi.fi, fi.yearsToFi, fiTargetLabel(plan)) : null;
   const history = useMemo(() => {
     if (!doc) return [];
     return [...doc.progress]
@@ -540,17 +563,14 @@ export function DashboardView() {
                 />
                 <Stat
                   label="Financial independence"
-                  value={fi?.fiYear ?? "—"}
+                  value={fiTile?.value ?? "—"}
                   sub={
-                    fi?.yearsToFi !== null && fi?.yearsToFi !== undefined
-                      ? fi.yearsToFi <= 0
-                        ? "Reached"
-                        : `in ${fi.yearsToFi} year${fi.yearsToFi === 1 ? "" : "s"}`
-                      : fi && !fi.hasFiMilestone
-                        ? "No FI milestone in this plan"
-                        : fiTarget
-                          ? `Never reaches ${fiTarget}`
-                          : "Not reached in plan"
+                    fiTile ? (
+                      <>
+                        {fiTile.status}
+                        <span className="block">{fiTile.meaning}</span>
+                      </>
+                    ) : undefined
                   }
                 />
                 <Stat

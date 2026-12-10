@@ -27,6 +27,7 @@
 import { ENGINE_VERSION, simulate as coreSimulate } from "../engine/simulate.js";
 import { type ProjectionResult, type SimulationInput, SimulationOptions } from "../engine/types.js";
 import type { Household } from "../schema/household.js";
+import { financialIndependence } from "./financial-independence.js";
 import type { CurrentFinances, Plan } from "../schema/plan.js";
 import type {
   HeadlineValues,
@@ -104,14 +105,17 @@ export function resultFingerprints(): ResultFingerprints {
 
 // ----------------------------------------------------------------------------- headline values
 
-const FI_MILESTONE = /(^|[-_])fi($|[-_])|financial independence|\bFIRE?\b/i;
-
-/** The financial-independence year a check-in reports: the FI milestone, else the retirement year. */
-export function fiYearOf(result: ProjectionResult): number | null {
-  const fi = result.milestones.find(
-    (m) => FI_MILESTONE.test(`${m.milestoneId} ${m.name}`) && m.status === "reached",
-  );
-  return fi?.month ? Number(fi.month.slice(0, 4)) : (result.summary.retirementYear ?? null);
+/**
+ * The financial-independence year a check-in reports: the year work becomes optional
+ * (`financialIndependence`), null when the plan never gets there. Pass the plan and its people so the
+ * FI milestone is found by kind and the retirement month is known.
+ */
+export function fiYearOf(
+  result: ProjectionResult,
+  plan?: Pick<Plan, "milestones">,
+  people?: Household["people"],
+): number | null {
+  return financialIndependence(result, { milestones: plan?.milestones, people }).year;
 }
 
 // ----------------------------------------------------------------------------- expected balances
@@ -267,7 +271,7 @@ export async function attributeResultChange(
     }
     const values: HeadlineValues = {
       successRate,
-      fiYear: fiYearOf(result),
+      fiYear: fiYearOf(result, state.plan, state.household.people),
       endNetWorthReal: result.summary.endNetWorthReal,
     };
     evaluations += 1;
@@ -302,15 +306,16 @@ export async function attributeResultChange(
     let values: HeadlineValues | null = null;
     try {
       checkAbort(deps.signal);
+      const edited = applyPlanPatch(before.plan, g.ops);
       const r = sim({
         household: s4.household,
         finances: s4.finances,
-        plan: { ...applyPlanPatch(before.plan, g.ops), lineage: undefined },
+        plan: { ...edited, lineage: undefined },
         options: SimulationOptions.parse({ trace: "off", lean: true }),
       });
       values = {
         successRate: null,
-        fiYear: fiYearOf(r),
+        fiYear: fiYearOf(r, edited, s4.household.people),
         endNetWorthReal: r.summary.endNetWorthReal,
       };
     } catch (e) {

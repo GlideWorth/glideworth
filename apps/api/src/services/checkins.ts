@@ -416,7 +416,9 @@ export class CheckinsService {
         year: p.year,
         netWorth: Math.round(toTodaysMoney(p.totals.netWorth, p)),
       })),
-      fiYear: result ? fiYearOf(result) : null,
+      fiYear: result
+        ? fiYearOf(result, plan, this.households.get(plan.householdId).household.people)
+        : null,
     };
   }
 
@@ -855,7 +857,7 @@ export class CheckinsService {
     }
     return {
       successRate,
-      fiYear: fiYearOf(r),
+      fiYear: fiYearOf(r, input.plan, input.household.people),
       endNetWorthReal: r.summary.endNetWorthReal,
     };
   }

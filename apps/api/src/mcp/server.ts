@@ -8,7 +8,13 @@
  *    whole-plan overwrite and no delete tool; "revert" is itself a proposal.
  *  - Outputs are compact JSON (no pretty-printing); heavy tools take `detail: 'summary' | 'full'`.
  */
-import { type Actor, GoalSeekRequest, type MonteCarloResult, PatchOp } from "@glideworth/core";
+import {
+  type Actor,
+  financialIndependence,
+  GoalSeekRequest,
+  type MonteCarloResult,
+  PatchOp,
+} from "@glideworth/core";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { allows, type Principal, type Scope } from "../auth.js";
@@ -917,7 +923,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Plan summary with outcome",
         description:
-          "Best first call: the compact plan (ids, amounts, dates), net-worth totals and the deterministic outcome (success, end net worth, first shortfall, milestones, warnings, 5-yearly net worth) in today's money. Item balances and FX: get_household; chance of success: run_monte_carlo.",
+          "Best first call: the compact plan (ids, amounts, dates), net-worth totals and the deterministic outcome (success, end net worth, first shortfall, financial independence, milestones, warnings, 5-yearly net worth) in today's money. financialIndependence is when work becomes optional: the earlier of the plan's FI milestone (via 'target') and the date earned income stops with no shortfall after it (via 'work-stops'); a funded plan always has one. Item balances and FX: get_household; chance of success: run_monte_carlo.",
         input: { planId, basis: z.enum(["real", "nominal"]).default("real") },
         hint: { readOnly: true },
       },
@@ -938,9 +944,20 @@ export function createMcpServer(ctx: McpContext): McpServer {
             run.cached,
             hh.household.locale,
           );
+          const fi = financialIndependence(run.result, {
+            milestones: plan.milestones,
+            people: hh.household.people,
+          });
           outcome = {
             ...outcomeOf(run.result),
             success: run.result.summary.success,
+            financialIndependence: {
+              year: fi.year,
+              month: fi.byYear ? null : fi.month,
+              via: fi.via,
+              ...(fi.notReachedReason ? { notReachedReason: fi.notReachedReason } : {}),
+              meaning: fi.explanation,
+            },
             currency: hh.household.currency,
             basis,
             milestones: view.milestones,

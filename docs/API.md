@@ -796,6 +796,10 @@ more than `netWorthBehindPlan` below what the previous check-in projected for to
 today's money, approximate). Webhooks: `checkin.completed` (every check-in: `checkInId, planId, planName, trigger,
 successRate, fiYear, changes`) and `notification.created` (`notificationId, kind, severity, planId, title`).
 
+`fiYear` is the financial-independence year, when work becomes optional: the earlier of the plan's FI milestone and
+the year earned income stops with no shortfall after it (`financialIndependence` in `@glideworth/core`); null when
+the plan never gets there. MCP `get_plan_summary` returns the same date as `outcome.financialIndependence`.
+
 ## OAuth for remote MCP clients
 
 Hosted MCP clients (a chat app that connects to your server by URL) sign in with OAuth 2.1 instead of a pasted

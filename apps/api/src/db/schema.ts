@@ -347,7 +347,7 @@ export const planHealth = sqliteTable(
     planVersion: integer("plan_version").notNull(),
     householdVersion: integer("household_version").notNull(),
     successRate: real("success_rate"),
-    /** Year financial independence is reached (the milestone named "FI" or the retirement year). */
+    /** Year work becomes optional (`financialIndependence` in core); null when the plan never gets there. */
     fiYear: integer("fi_year"),
     /** Net worth now (from the household's current finances), today's money. */
     actualNetWorth: real("actual_net_worth"),

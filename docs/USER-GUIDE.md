@@ -109,7 +109,11 @@ years away) and **Chance it lasts** (with **Run it** until it has been run). The
 Simple Results, with **Show what it's made of** to see the breakdown by account type. Then come two next steps,
 **Change your plan** and **Update what you have**, the check-in card, upcoming milestones and things to check.
 Financial independence, Withdrawal rate, Spending in a year, the Coast FI line, Assets & liabilities, Plans and
-Quick actions are in Detailed. Simple's dashboard layout is fixed, so **Customise** appears only in Detailed, and
+Quick actions are in Detailed. **Financial independence** is when work becomes optional: the earlier of the year your
+savings reach your financial-independence milestone (say, 25 times spending) and the year work stops in a plan
+whose money then lasts to the end. A fully funded plan always has a date, even if the 25× target is never met,
+because pensions and benefits can cover part of the spending. When there is no date, the tile says why ("Money runs
+short in 2061", "Work continues to 2080"). Compare, the report and check-ins show the same year. Simple's dashboard layout is fixed, so **Customise** appears only in Detailed, and
 what you choose there is kept as it is when you switch.
 
 **Assumptions we made for you.** Guided setup asks only a few questions, so it fills in the rest itself. Straight

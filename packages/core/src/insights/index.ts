@@ -50,3 +50,4 @@ export {
 export * from "./result-change.js";
 export * from "./scenarios.js";
 export * from "./partner-summary.js";
+export * from "./financial-independence.js";

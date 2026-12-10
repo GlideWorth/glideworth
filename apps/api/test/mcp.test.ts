@@ -313,6 +313,20 @@ describe("read and compute tools", () => {
     expect(Object.keys(sim.years[0]).sort()).toEqual(["ages", "netWorth", "year"]);
   });
 
+  it("get_plan_summary dates financial independence for a funded sample whose pot never reaches 25× spending", async () => {
+    h = setup({ realEngine: true });
+    const c = await httpClient(READ_KEY);
+    const s = await call<Json>(c, "get_plan_summary", { planId: "plan-main" });
+    expect(s.outcome.success).toBe(true);
+    expect(s.outcome.milestones.find((m: Json) => m.id === "ms-fi")?.status).toBe("never");
+    expect(s.outcome.financialIndependence).toMatchObject({
+      year: 2041,
+      month: "2041-03",
+      via: "work-stops",
+    });
+    expect(JSON.stringify(s.outcome.financialIndependence)).not.toMatch(/never/i);
+  });
+
   it("preview_changes accepts blended drawdown entries (fill to a tax ceiling, accounts together)", async () => {
     h = setup();
     const c = await httpClient(READ_KEY);

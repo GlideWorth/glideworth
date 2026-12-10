@@ -32,7 +32,9 @@ export const HeadlineValues = z
       .number()
       .int()
       .nullable()
-      .describe("Financial-independence year (or the retirement year); null when never reached."),
+      .describe(
+        "Financial-independence year: when work becomes optional (the earlier of the plan's FI milestone and the year earned income stops with no shortfall after it); null when the plan never gets there.",
+      ),
     endNetWorthReal: z
       .number()
       .nullable()

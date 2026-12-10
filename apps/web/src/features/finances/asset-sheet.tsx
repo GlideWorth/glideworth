@@ -23,6 +23,7 @@ import { useFormat } from "../../lib/workspace";
 import { AcquisitionFields } from "../crossborder/asset-fields";
 import { CurrencyPrompt, ItemCountryField } from "../crossborder/fields";
 import { isCrossBorder } from "../crossborder/model";
+import { useCurrencyChange } from "../currency/currency-change";
 import { CurrencySelect } from "../currency/fx";
 import {
   AccountListEditor,
@@ -34,10 +35,15 @@ import {
   OwnerSelect,
 } from "../plan-editor/components/form";
 import { newId } from "../plan-editor/state/defaults";
-import { addMonths, monthsToPayoff, paymentFor } from "../plan-editor/state/finance-math";
+import {
+  addMonths,
+  loanPaymentWarning,
+  monthsToPayoff,
+  paymentFor,
+} from "../plan-editor/state/finance-math";
 import { HELP, REAL_ASSET_TYPES_LABEL } from "../plan-editor/state/labels";
 import { type Issues, scopeIssues, useIssues } from "../plan-editor/state/validation";
-import { updateFinances, useDraftDoc, useReferencePlan } from "./use-finances";
+import { updateFinances, useDraftDoc, useNowFxRates, useReferencePlan } from "./use-finances";
 
 export function AssetSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   return (
@@ -53,6 +59,19 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
   const asset = doc?.finances.realAssets.find((r) => r.id === id);
   const issues = useIssues(RealAsset, asset);
   const plan = useReferencePlan();
+  const rates = useNowFxRates();
+  const currencyChange = useCurrencyChange({
+    kind: "realAsset",
+    item: asset,
+    base: doc?.household.currency ?? f.currency,
+    rates,
+    apply: (fn, label) =>
+      updateFinances(
+        (fin) => ({ ...fin, realAssets: fin.realAssets.map((a) => (a.id === id ? fn(a) : a)) }),
+        label,
+      ),
+    label: "Change asset currency",
+  });
   if (!doc || !asset) return null;
   const update = (fn: (a: RealAsset) => RealAsset, label: string, coalesce?: string) =>
     updateFinances(
@@ -167,20 +186,17 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                 id={fid}
                 value={asset.currency}
                 base={doc.household.currency}
-                onChange={(currency) =>
-                  update((a) => ({ ...a, currency }), "Change asset currency")
-                }
+                onChange={currencyChange.request}
               />
             )}
           </FormField>
+          {currencyChange.choice}
           <div className="sm:col-span-2">
             <CurrencyPrompt
               what="This asset"
               country={asset.country ?? doc.household.location.country}
               currency={asset.currency}
-              onUseCurrency={(currency) =>
-                update((a) => ({ ...a, currency }), "Change asset currency")
-              }
+              onUseCurrency={currencyChange.request}
             />
           </div>
           <FormField label="Current value" error={issues.get("currentValue")}>
@@ -795,6 +811,7 @@ export function InterestPaymentFields({
   termEnd,
   onTermEnd,
   currency,
+  endsAnotherWay = false,
 }: {
   balance: number;
   interest: NonNullable<RealAsset["loan"]>["interest"];
@@ -810,12 +827,22 @@ export function InterestPaymentFields({
   onTermEnd?: (t: NonNullable<RealAsset["loan"]>["termEnd"]) => void;
   /** Currency of the balance and payment when it is not the household's. */
   currency?: string | undefined;
+  /** The loan is cleared some other way (forgiveness at a date), so a low payment is no warning. */
+  endsAnotherWay?: boolean;
 }) {
   const f = useFormat();
   const money = (v: number) => (currency ? f.moneyIn(v, currency) : f.money(v));
   const months = monthsToPayoff(balance, interest.apr, payment.value, interest.compounding);
   const payoff = months === null ? null : addMonths(asOf, months);
   const minPayment = balance * (interest.apr / 12);
+  const warning = loanPaymentWarning({
+    balance,
+    apr: interest.apr,
+    payment: payment.value,
+    compounding: interest.compounding,
+    money,
+    endsAnotherWay: endsAnotherWay || !!termEnd,
+  });
   return (
     <div className="grid gap-3">
       <FieldGrid>
@@ -839,7 +866,12 @@ export function InterestPaymentFields({
             />
           )}
         </FormField>
-        <FormField label="Monthly payment" help={HELP.basis} error={issues.under("monthlyPayment")}>
+        <FormField
+          label="Monthly payment"
+          help={HELP.basis}
+          error={issues.under("monthlyPayment")}
+          warning={warning}
+        >
           {(id) => (
             <AmountInput
               id={id}

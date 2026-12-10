@@ -83,63 +83,67 @@ function fnv(s: string): string {
   return h.toString(16).padStart(16, "0");
 }
 
+// Re-recorded 2026-12-10 (engine 0.8.0, one definition per headline metric): every household's
+// withdrawalRate now leaves cash withdrawals out (the denominator already left cash out), and in
+// the US samples, which have a mortgage, `spending` counts loan payments in full. Checked before
+// re-recording: with the old withdrawal-rate formula put back, only the two US samples moved.
 const BEFORE: Record<string, string> = {
-  "sample-us:plan-main": "8a0c18739edb7045",
-  // Re-recorded 2026-12-10: only the early-withdrawal warning's wording changed ("at age 54", not
-  // "at age 54.3"); with the old sentence the old hash still matches.
-  "sample-us:plan-early": "7fd61960439e39f5",
+  "sample-us:plan-main": "8f012433846ac1f3",
+  // Also re-recorded 2026-12-10 for the early-withdrawal warning's wording ("at age 54", not
+  // "at age 54.3").
+  "sample-us:plan-early": "16041d83ba1f18b8",
   // Re-recorded when the sample's State Pension moved from 67 to 68 (Sam is born 1978; Pensions Act 2007).
-  "sample-uk:uk-plan-main": "eb8417e6a89076dc",
-  "sample-de:de-plan-main": "d8febc38d5a4d1f9",
-  "sample-nl:nl-plan-main": "b37eb8185fa76208",
-  "GB-ENG-single": "ec9fe9b09b880e4c",
+  "sample-uk:uk-plan-main": "76989cf736df0be4",
+  "sample-de:de-plan-main": "601a96a5196b9a75",
+  "sample-nl:nl-plan-main": "6e22177ea3421a1b",
+  "GB-ENG-single": "79a3115283179c23",
   // Re-recorded 2026-12-08: Class 1 NI stops in the month of State Pension age (SSCBA 1992 s.6(3)).
   // Partner b reaches 67 in September 2037; the first difference is b's 2037 Class 1 line (8 months
   // instead of 12), and everything that differs later follows from that year's cash.
-  "GB-ENG-couple": "e22e731bbbfdeb6a",
-  "GB-SCT-single": "46070e0e27a76ea1",
-  "GB-SCT-couple": "0be24b4772908fa6",
-  "US-CA-single": "6bd35686edac7b46",
-  "US-CA-couple": "d14fa959fd265c30",
-  "US-TX-single": "ea9899fb1065835c",
-  "US-TX-couple": "f6349a850c3f985e",
+  "GB-ENG-couple": "6893073f04f31149",
+  "GB-SCT-single": "37e351df482d203c",
+  "GB-SCT-couple": "0d182085f7f85466",
+  "US-CA-single": "2462b8b50440c366",
+  "US-CA-couple": "b51f926ed0af435d",
+  "US-TX-single": "7f218500e4a47aef",
+  "US-TX-couple": "d26bb8e27360fee1",
   // Re-recorded 2026-11-19 (CA/AU/NZ official-source check): Ontario surtax before the dividend
   // tax credit, base CPP 4.75% from 2027, no CPP from 70, age amount on net income after the OAS
   // repayment, and the cited sources.
-  "CA-ON-single": "7f3ccc50751b9469",
-  "CA-ON-couple": "382a0a020a9a88fa",
+  "CA-ON-single": "cb9ce62ea193704c",
+  "CA-ON-couple": "e52a6666225d225d",
   // Re-recorded 2026-11-19: Medicare levy thresholds of Act No. 58 of 2026, legislated amounts kept
   // nominal through 2027-28, and the cited sources.
   // Re-recorded 2026-11-23 after merging the super caps' cited sources (ATO, ITAA 1997) with the
   // foreign-resident rates' (GlideWorth/glideworth#3): only `meta.taxSources` changes; the output with
   // that field removed is identical.
-  "AU-single": "91460b4e6171ab07",
-  "AU-couple": "52e77432bb6f48ad",
+  "AU-single": "2148ce06c7ba7d9d",
+  "AU-couple": "74bdff503df76e41",
   // Re-recorded 2026-11-19 (DE/NL/FR official-source check): Aktivrente, care surcharge for parents
   // and pre-1940 births, NL pre-1946 first bracket and Zvw on pensions, FR CSG by income, retirement
   // age table and single-parent cap, and the cited sources.
-  "DE-single": "1820896a0a5f6cd9",
-  "DE-couple": "5a721b508785218e",
-  "NL-single": "804d9d14b8e29f1f",
-  "NL-couple": "cd613466a50fb0eb",
-  "FR-single": "08863fa29cecad70",
-  "FR-couple": "8103ae0c4b8ddc27",
+  "DE-single": "f118330020e98e77",
+  "DE-couple": "aeb65ae5604253c5",
+  "NL-single": "af255b1ea7542d6a",
+  "NL-couple": "484b4330e92cb1f7",
+  "FR-single": "cd5659994911569a",
+  "FR-couple": "5b4c2096a51a3161",
   // Spain re-recorded 2026-11-19: the art. 20 work-income reduction is measured before the 2,000
   // other expenses, and the 65+ minimum applies from 65 (LIRPF; AEAT manual). Re-recorded 2026-11-22:
   // only the cited sources changed (Galicia's AEAT and BOE sources added); with those two entries
   // left out, the old hashes still match.
-  "ES-MD-single": "0cb249874dae42d6",
-  "ES-MD-couple": "a6ae427520c1d35e",
+  "ES-MD-single": "0d1dbc8fefb1d00d",
+  "ES-MD-couple": "7edbf0cae831504a",
   // Israel re-recorded 2026-11-19: the pension credit is capped at 658 a month, the extra 2% surtax
   // applies only to capital income above the threshold, and tax amounts are frozen through 2027.
-  "IL-single": "a7cf2a3ce081c526",
-  "IL-couple": "36ae726324aec353",
-  "IE-single": "ccdf9d6c34123c30",
-  "IE-couple": "389d58d6f8cc5827",
+  "IL-single": "acb5e42171ecf6b9",
+  "IL-couple": "31598381a3a918e3",
+  "IE-single": "c860b7896a3b383e",
+  "IE-couple": "3044ebdc5515712d",
   // Re-recorded 2026-11-19: ACC levy 1.83% to 160,244 for 2027-28, amounts kept nominal through
   // 2027-28, and the cited sources.
-  "NZ-single": "a3aced29874e08c4",
-  "NZ-couple": "89558b057a50e9a1",
+  "NZ-single": "bb4d47269aa52cb8",
+  "NZ-couple": "db7bc2b97c5d7d41",
 };
 
 describe("single-country households are unchanged by the cross-border model", () => {
@@ -152,6 +156,8 @@ describe("single-country households are unchanged by the cross-border model", ()
       // Results carry the document schema version (2 since moving country was removed); the
       // baseline was recorded at version 1, so hash the result as that engine wrote it.
       (r.meta as { schemaVersion?: number }).schemaVersion = 1;
+      // 2026-12-10: the summary names the retirement month (engine 0.8.0); drop it before hashing.
+      delete (r.summary as { retirementMonth?: unknown }).retirementMonth;
       // 2026-11-25: a warning that quotes money formats it in the household currency and keeps a
       // `{token}` template with the nominal amounts, so a screen can format it. Rebuild the message
       // the way the engine used to (`toFixed(2)`) and drop the new fields before hashing, so this

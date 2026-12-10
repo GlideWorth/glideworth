@@ -161,7 +161,7 @@ describe("cash-flow sankey", () => {
       [0, ukRes.periods.length - 1],
     ] as const) {
       const t = buildSankey(ukRes, a, b, "real", "grouped", ukIndex).totals;
-      const out = t.taxes + t.spending + t.saved + t.debt;
+      const out = t.taxes + t.expenses + t.saved + t.debt;
       expect(t.inflow).toBeGreaterThan(0);
       expect(Math.abs(t.inflow - out) / t.inflow).toBeLessThan(0.001);
     }

@@ -3,20 +3,9 @@
  * `CurrentFinances.fxRates` (rate as of `asOf`; the engine applies any drift). A pair may be given in either
  * direction.
  */
-import type { CurrentFinances, FxRate } from "@glideworth/core";
+import { type CurrentFinances, fxRateTo } from "@glideworth/core";
 
-/** Base-currency units per 1 unit of `currency`, or null when no direct or inverse pair exists. */
-export function fxRateTo(
-  rates: readonly FxRate[] | undefined,
-  currency: string | undefined,
-  base: string,
-): number | null {
-  if (!currency || currency === base) return 1;
-  const direct = rates?.find((r) => r.from === currency && r.to === base);
-  if (direct) return direct.rate;
-  const inverse = rates?.find((r) => r.from === base && r.to === currency);
-  return inverse ? 1 / inverse.rate : null;
-}
+export { fxRateTo };
 
 /**
  * A converter into the base currency. A missing pair converts at 1 (the engine refuses such a plan with a
@@ -62,24 +51,4 @@ export function householdTotals(
     netWorth: accounts + realAssets - liabilities,
     missingFxRates: [...missing],
   };
-}
-
-/**
- * Units of `to` per 1 unit of `from`: a stored pair between the two (either direction) or, failing that, through
- * the base currency when both have a rate to it. Null when no such route exists; never a fallback of 1.
- */
-export function fxRateBetween(
-  rates: readonly FxRate[] | undefined,
-  from: string,
-  to: string,
-  base: string,
-): number | null {
-  if (from === to) return 1;
-  const direct = rates?.find((r) => r.from === from && r.to === to);
-  if (direct) return direct.rate;
-  const inverse = rates?.find((r) => r.from === to && r.to === from);
-  if (inverse) return 1 / inverse.rate;
-  const a = fxRateTo(rates, from, base);
-  const b = fxRateTo(rates, to, base);
-  return a === null || b === null ? null : a / b;
 }

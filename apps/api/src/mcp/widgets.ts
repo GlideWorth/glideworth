@@ -763,7 +763,7 @@ function yearSteps(
     { label: "Income", amount: conv(income), kind: "income" },
     { label: "Investment returns", amount: conv(returns), kind: "return" },
     { label: "Investment fees", amount: -conv(fees), kind: "spending" },
-    { label: "Spending", amount: -conv(spending), kind: "spending" },
+    { label: "Spending and purchases", amount: -conv(spending), kind: "spending" },
     { label: "Taxes", amount: -conv(taxes), kind: "tax" },
     { label: "Home and property value", amount: conv(property), kind: "return" },
     { label: "Loan principal repaid (kept as equity)", amount: conv(principal), kind: "saving" },

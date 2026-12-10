@@ -34,9 +34,12 @@ function planCountries(home: string, plan: ReturnType<typeof usePlan>): Set<stri
 export function IncomeCrossBorder({
   event,
   patch,
+  onUseCurrency,
 }: {
   event: IncomeEvent;
   patch: (v: Record<string, unknown>, label: string, key?: string) => void;
+  /** Change the currency, asking first whether to convert the amount (`useCurrencyChange`). */
+  onUseCurrency: (currency: string) => void;
 }) {
   const editing = usePlan();
   const reference = useReferencePlan();
@@ -92,7 +95,7 @@ export function IncomeCrossBorder({
           askForRate={false}
           country={country}
           currency={event.currency}
-          onUseCurrency={(currency) => patch({ currency }, "Change currency")}
+          onUseCurrency={onUseCurrency}
         />
       ) : null}
       {pensionLike && (relevant || event.governmentService) ? (

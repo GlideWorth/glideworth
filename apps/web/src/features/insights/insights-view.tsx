@@ -435,8 +435,8 @@ function GoalSeekPanel({
             </Field>
           ) : (
             <div className="text-[12px] text-ink-3 sm:pt-5">
-              Scales every spending line together. Planned today: {f.money(baselineSpending, true)}{" "}
-              a year.
+              Scales every spending line together: {f.money(baselineSpending, true)} a year at
+              today&apos;s amounts. Loan payments and property costs stay as they are.
             </div>
           )}
           <GoalSeekTrialsField

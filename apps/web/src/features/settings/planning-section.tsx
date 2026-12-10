@@ -109,7 +109,7 @@ export function PlanningSection() {
 
       <SettingsGroup
         title="What counts as spending"
-        description="Used by the Spending metric, withdrawal rates and FI targets."
+        description="Used by the Spending figure and FI targets. By default spending is what you pay: loan payments count in full, taxes do not."
       >
         {(
           [
@@ -117,12 +117,12 @@ export function PlanningSection() {
             [
               "includeMortgagePrincipal",
               "Mortgage principal",
-              "Principal builds equity; most people leave it out.",
+              "Counted by default, so spending matches what you pay each month.",
             ],
             [
               "includeConsumerDebtPrincipal",
               "Other debt principal",
-              "Card and loan repayments beyond interest.",
+              "Card and loan repayments beyond interest. Counted by default.",
             ],
             ["includeTaxes", "Taxes", "Count income tax as spending."],
           ] as const

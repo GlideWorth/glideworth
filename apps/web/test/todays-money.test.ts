@@ -67,10 +67,10 @@ describe("today's money: what you type is what you see", () => {
     expect(total(p0, "spending", "real")).toBeCloseTo((ENTERED * p0.months) / 12, 6);
   });
 
-  it("cash flow: the Sankey spending stat is £31,600", () => {
+  it("cash flow: the diagram's expense lines come to £31,600", () => {
     for (const [, i] of fullYears.slice(0, 10)) {
       const g = buildSankey(result, i, i, "real", "grouped", index);
-      expect(g.totals.spending).toBeCloseTo(ENTERED, 6);
+      expect(g.totals.expenses).toBeCloseTo(ENTERED, 6);
     }
   });
 

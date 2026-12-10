@@ -6,7 +6,10 @@ import {
   type Plan,
   type ProgressSnapshot,
   type ProjectionResult,
+  loanPaymentsIn,
   retirementResolution,
+  retirementWithdrawalRate,
+  spendingIn,
 } from "@glideworth/core";
 import { resolvedByYear } from "../results/milestone-date";
 import { Link } from "@tanstack/react-router";
@@ -210,25 +213,17 @@ export function fiMetrics(
   const hasFiMilestone = (plan?.milestones ?? []).some((m) => isFi(m.id));
   const retireIdx = retirementIndex(result);
   const first = result.periods[0];
-  // The retirement year itself is usually part salary, part drawdown (retiring in June draws half a
-  // year), so its withdrawal rate understates the real one. Use the first FULL drawdown year.
   const retireMonth = plan
     ? retirementResolution(plan.milestones, people, result)?.month
     : undefined;
-  const retireP0 = retireIdx !== null ? result.periods[retireIdx] : undefined;
-  const partialRetireYear =
-    retireP0 !== undefined && !!retireMonth && retireMonth > retireP0.startMonth;
-  const drawdown =
-    retireIdx !== null ? result.periods.slice(retireIdx + (partialRetireYear ? 1 : 0)) : [];
-  const firstWr =
-    drawdown.map((p) => p.totals.withdrawalRate).find((x): x is number => x !== null && x > 0) ??
-    null;
+  // The headline withdrawal rate (core): the first full year of retirement that draws on savings.
+  const wr = retirementWithdrawalRate(result);
   const realReturns = result.periods
     .slice(0, 30)
     .map((p) => (1 + p.market.stocks) / (1 + p.market.inflation) - 1);
   const r = realReturns.length ? realReturns.reduce((s, x) => s + x, 0) / realReturns.length : 0.04;
   const retireP = retireIdx !== null ? result.periods[retireIdx] : undefined;
-  const fiTarget = retireP ? 25 * total(retireP, "spending", "real") : null;
+  const fiTarget = retireP ? 25 * spendingIn(retireP, "real") : null;
   const yearsToRetire = retireIdx ?? 0;
   const coastNumber = fiTarget !== null ? fiTarget / (1 + r) ** yearsToRetire : null;
   const liquidNow = first ? total(first, "liquidNetWorth", "real") : 0;
@@ -237,8 +232,11 @@ export function fiMetrics(
   return {
     spendingYear: spendP?.year ?? null,
     /** Spending in the first full year, in today's money (what the plan's amounts add up to). */
-    spendingReal: spendP ? total(spendP, "spending", "real") : null,
-    spendingNominal: spendP ? total(spendP, "spending", "nominal") : null,
+    spendingReal: spendP ? spendingIn(spendP, "real") : null,
+    spendingNominal: spendP ? spendingIn(spendP, "nominal") : null,
+    /** The loan and debt payments inside that spending, in today's money and future money. */
+    loanPaymentsReal: spendP ? loanPaymentsIn(spendP, "real") : 0,
+    loanPaymentsNominal: spendP ? loanPaymentsIn(spendP, "nominal") : 0,
     hasFiMilestone,
     fiYear: fiMs?.month ? Number(fiMs.month.slice(0, 4)) : null,
     fiMonth: fiMs?.month ?? null,
@@ -249,8 +247,10 @@ export function fiMetrics(
     ),
     yearsToFi: fiMs?.month && first ? Number(fiMs.month.slice(0, 4)) - first.year : null,
     retireMonth: retireMonth ?? null,
-    firstWithdrawalRate: firstWr,
-    savingsRate: first?.totals.savingsRate ?? null,
+    firstWithdrawalRate: wr?.rate ?? null,
+    withdrawalRateYear: wr?.year ?? null,
+    /** Savings rate in the same first full year as the Spending tile (and Cash flow's default year). */
+    savingsRate: spendP?.totals.savingsRate ?? null,
     fiTarget,
     coastNumber,
     coastReached: coastNumber !== null ? liquidNow >= coastNumber : null,
@@ -518,7 +518,14 @@ export function DashboardView() {
                       ? f.money(basis === "real" ? fi.spendingReal : (fi.spendingNominal ?? 0))
                       : "—"
                   }
-                  sub={basis === "real" ? "Today's money" : "Future money"}
+                  sub={(() => {
+                    const money = basis === "real" ? "Today's money" : "Future money";
+                    const loans =
+                      (basis === "real" ? fi?.loanPaymentsReal : fi?.loanPaymentsNominal) ?? 0;
+                    return loans > 0.5
+                      ? `${money}, incl. ${f.money(loans, true)} of loan payments`
+                      : money;
+                  })()}
                 />
                 <Stat
                   label="Retirement"
@@ -595,11 +602,16 @@ export function DashboardView() {
                       ? f.percent(fi.firstWithdrawalRate)
                       : "—"
                   }
-                  sub={
-                    fi?.savingsRate !== null && fi?.savingsRate !== undefined && fi.savingsRate > 0
-                      ? `First full retirement year · saving ${f.percent(fi.savingsRate)} now`
-                      : "First full retirement year"
-                  }
+                  sub={(() => {
+                    const when = fi?.withdrawalRateYear
+                      ? `${fi.withdrawalRateYear}, first full year retired`
+                      : "First full year retired";
+                    return fi?.savingsRate !== null &&
+                      fi?.savingsRate !== undefined &&
+                      fi.savingsRate > 0
+                      ? `${when} · saving ${f.percent(fi.savingsRate)} now`
+                      : when;
+                  })()}
                 />
               </div>
             ) : null}

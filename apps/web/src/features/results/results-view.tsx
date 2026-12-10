@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { milestoneWhen, resolvedByYear } from "./milestone-date";
 import { AlertTriangle, Flag, Table2 } from "lucide-react";
+import { unpaidLoans } from "@glideworth/core";
 import { useMemo, useState } from "react";
 import {
   type ChartKind,
@@ -27,7 +28,7 @@ import { YearTable } from "./year-table";
 import { PrivateText } from "../../components/ui/private-text";
 import { useViewMode } from "../../lib/view-mode";
 import { SimpleProjectionCard, VerdictBanner } from "./simple-results";
-import { resultsVerdict } from "./verdict";
+import { resultsVerdict, type UnpaidLoans } from "./verdict";
 
 export function ChartControls({ people }: { people: { id: string; name: string }[] }) {
   const mode = useChartPrefs((s) => s.projectionMode);
@@ -101,9 +102,17 @@ export function ResultsView() {
   const ewWarn = result?.warnings.filter((w) => w.code === "EARLY_WITHDRAWAL_PENALTY") ?? [];
   const warns = result?.warnings.filter((w) => w.severity !== "info") ?? [];
   const simple = useViewMode().mode === "simple";
+  const unpaid = useMemo(
+    (): UnpaidLoans | undefined =>
+      input && result
+        ? { loans: unpaidLoans(input, result), money: (v, c) => f.moneyIn(v, c, true) }
+        : undefined,
+    [input, result, f],
+  );
   const verdict = useMemo(
-    () => (simple && result ? resultsVerdict(result, basis, (v) => f.money(v, true)) : null),
-    [simple, result, basis, f],
+    () =>
+      simple && result ? resultsVerdict(result, basis, (v) => f.money(v, true), unpaid) : null,
+    [simple, result, basis, f, unpaid],
   );
 
   return (
@@ -151,9 +160,17 @@ export function ResultsView() {
             value={result.summary.success ? "Fully funded" : "Shortfall"}
             tone={result.summary.success ? "positive" : "negative"}
             sub={
-              result.summary.firstShortfallYear
-                ? `First shortfall in ${result.summary.firstShortfallYear}`
-                : "Every year’s spending is covered"
+              result.summary.firstShortfallYear ? (
+                `First shortfall in ${result.summary.firstShortfallYear}`
+              ) : unpaid?.loans.length ? (
+                <span className="text-warning">
+                  {unpaid.loans.length === 1
+                    ? `But ${unpaid.loans[0]!.name} is never paid off`
+                    : `But ${unpaid.loans.length} loans are never paid off`}
+                </span>
+              ) : (
+                "Every year’s spending is covered"
+              )
             }
           />
           <Stat

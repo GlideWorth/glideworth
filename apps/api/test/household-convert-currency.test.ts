@@ -16,7 +16,7 @@ import {
   type ConvertibleKind,
   HOUSEHOLD_CURRENCY_MONEY,
   ITEM_CURRENCY_MONEY,
-} from "../src/services/item-money.js";
+} from "@glideworth/core";
 import { type Harness, setup } from "./helpers.js";
 
 // oxlint-disable-next-line typescript/no-explicit-any -- tool payloads and fixtures are untyped JSON probed freely

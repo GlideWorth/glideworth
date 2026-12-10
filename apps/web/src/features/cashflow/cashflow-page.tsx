@@ -32,7 +32,7 @@ import {
 } from "../results/model";
 import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
-import { buildSankey, savingsRateSub, type SankeyGrouping } from "./sankey";
+import { buildSankey, type SankeyGrouping, savingsRateSub, spendingTiles } from "./sankey";
 
 function SankeyChart({
   result,
@@ -239,6 +239,10 @@ export function CashFlowView() {
     const known = result.periods[from]?.totals.afterTaxIncome !== undefined;
     return known ? { saved, afterTax, oneOff, rate: afterTax > 0 ? saved / afterTax : null } : null;
   }, [result, from, to, basis, annualise]);
+  const spendParts = useMemo(
+    () => (result ? spendingTiles(result, from, to, basis, { annualise }) : null),
+    [result, from, to, basis, annualise],
+  );
   const onPick = useCallback((i: number) => {
     setPlaying(false);
     setYear(i);
@@ -370,11 +374,22 @@ export function CashFlowView() {
                 }
               />
               <Stat label="Taxes" value={f.money(graph.totals.taxes, true)} />
-              <Stat label="Spending" value={f.money(graph.totals.spending, true)} />
               <Stat
-                label="Debt & loans"
-                value={f.money(graph.totals.debt, true)}
-                sub="Repayments and purchases"
+                label="Spending"
+                value={f.money(spendParts?.spending ?? 0, true)}
+                sub={
+                  spendParts && spendParts.loans > 0.5
+                    ? `incl. ${f.money(spendParts.loans, true)} of loan payments`
+                    : "Living costs"
+                }
+              />
+              <Stat
+                label="Purchases & extra repayments"
+                value={f.money(
+                  Math.max(0, graph.totals.debt - (spendParts?.loansRequested ?? 0)),
+                  true,
+                )}
+                sub="Not counted as spending"
               />
               <Stat
                 label="Saved"

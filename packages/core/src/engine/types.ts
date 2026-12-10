@@ -65,15 +65,16 @@ export const SimulationOptions = z
     /** Skip per-period ledger/line items (fast path for Monte Carlo trials). */
     lean: z.boolean().default(false),
     /**
-     * Which items count toward the Spending metric (UserSettings.spending). Absent = the
-     * UserSettings defaults (mortgage interest counts, principal does not, taxes do not).
+     * Which items count toward the Spending metric (UserSettings.spending). Absent =
+     * DEFAULT_SPENDING_DEFINITION: every expense paid plus loan and debt payments in full
+     * (principal and interest); taxes, saving and asset purchases do not count.
      */
     spendingDefinition: z
       .object({
         includeTaxes: z.boolean().default(false),
         includeMortgage: z.boolean().default(true),
-        includeMortgagePrincipal: z.boolean().default(false),
-        includeConsumerDebtPrincipal: z.boolean().default(false),
+        includeMortgagePrincipal: z.boolean().default(true),
+        includeConsumerDebtPrincipal: z.boolean().default(true),
       })
       .optional(),
   })
@@ -401,7 +402,13 @@ export const PeriodTotals = z
     realAssets: z.number(),
     income: z.number(),
     passiveIncome: z.number(),
+    /** Every expense line asked for, unfunded parts, asset purchases and "not spending" lines included. */
     expenses: z.number(),
+    /**
+     * Spending: what left the household for living costs (DEFAULT_SPENDING_DEFINITION): expenses
+     * paid, property running costs, and loan and debt payments in full (principal and interest).
+     * Not taxes, saving, asset purchases or lines marked "not spending". Read it with `spendingIn`.
+     */
     spending: z.number(),
     taxes: z.number(),
     contributions: z.number(),
@@ -426,6 +433,11 @@ export const PeriodTotals = z
     afterTaxIncome: z.number().optional(),
     /** One-off cash of the period: asset-sale proceeds plus inheritance and windfall income. */
     oneOffInflows: z.number().optional(),
+    /**
+     * Money withdrawn from invested savings (non-cash accounts) this period divided by their
+     * balance at the start of it (`withdrawalRateOf`). Cash accounts and property never count.
+     * Null when nothing was invested at the start.
+     */
     withdrawalRate: z.number().nullable(),
     /** Expenses that could not be funded this period (> 0 means the plan failed this period). */
     shortfall: z.number(),
@@ -568,6 +580,12 @@ export const ProjectionSummary = z
     lifetimeTaxes: z.number(),
     lifetimeTaxesReal: z.number(),
     retirementYear: z.number().int().nullable(),
+    /**
+     * Month the primary person retires (the plan start when already retired). Lets readers find
+     * the first full year of retirement (`firstFullRetirementIndex`). Optional so results cached
+     * before it existed still parse.
+     */
+    retirementMonth: MonthDate.nullable().optional(),
   })
   .meta({ id: "ProjectionSummary" });
 export type ProjectionSummary = z.infer<typeof ProjectionSummary>;

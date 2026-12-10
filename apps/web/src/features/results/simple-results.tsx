@@ -4,7 +4,7 @@
  * stacked breakdown by account type in the same card, without switching the app to Detailed.
  */
 import type { GlideworthDocument, Plan, ProjectionResult, ValueBasis } from "@glideworth/core";
-import { Layers, LineChart } from "lucide-react";
+import { AlertTriangle, Layers, LineChart } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card, CardHeader } from "../../components/ui/card";
@@ -38,6 +38,12 @@ export function VerdictBanner({ verdict }: { verdict: Verdict }) {
         {verdict.headline}
       </p>
       <p className="mt-1 text-ink-2 text-pretty">{verdict.detail}</p>
+      {verdict.note ? (
+        <p className="mt-2 flex gap-1.5 font-medium text-warning text-pretty">
+          <AlertTriangle aria-hidden className="mt-1 size-4 shrink-0" />
+          <span>{verdict.note}</span>
+        </p>
+      ) : null}
     </section>
   );
 }

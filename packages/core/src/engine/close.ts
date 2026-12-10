@@ -17,6 +17,8 @@ import {
 import { formatMonth } from "./dates.js";
 import { leftoverTarget } from "./flows.js";
 import { fxAt } from "./indices.js";
+import { DEFAULT_SPENDING_DEFINITION, withdrawalRateOf } from "./metrics.js";
+import { loanLineSpendingShare } from "./spending.js";
 import { evaluateDynamicMilestones } from "./milestones.js";
 import { updatePerformance } from "./strategy.js";
 import { moneyWarning } from "./warnings.js";
@@ -102,28 +104,16 @@ function expenseLedger(ctx: EngineContext, ps: PeriodState): void {
   }
 }
 
-/** Spending metric per UserSettings.spending (via SimulationOptions.spendingDefinition). */
+/**
+ * The Spending metric (DEFAULT_SPENDING_DEFINITION in metrics.ts, or
+ * SimulationOptions.spendingDefinition when given).
+ */
 function spendingOf(ctx: EngineContext, ps: PeriodState): number {
-  const def = ctx.options.spendingDefinition ?? {
-    includeTaxes: false,
-    includeMortgage: true,
-    includeMortgagePrincipal: false,
-    includeConsumerDebtPrincipal: false,
-  };
+  const def = ctx.options.spendingDefinition ?? DEFAULT_SPENDING_DEFINITION;
   let s = 0;
   for (const e of ps.expenseLines) {
     if (e.spendingType === "not-spending" || e.funded <= 0) continue;
-    if (e.sourceKind === "loan-payment") {
-      if (!def.includeMortgage) continue;
-      const r = ctx.assets.find((x) => x.def.id === e.sourceId.split(":")[1]);
-      const interestShare =
-        r && r.p.loanPayments > 0 ? Math.min(1, r.p.loanInterest / r.p.loanPayments) : 1;
-      s += def.includeMortgagePrincipal ? e.funded : e.funded * interestShare;
-    } else if (e.sourceKind === "debt-payment") {
-      const d = ctx.debts.find((x) => x.def.id === e.sourceId.split(":")[1]);
-      const interestShare = d && d.p.payments > 0 ? Math.min(1, d.p.interest / d.p.payments) : 1;
-      s += def.includeConsumerDebtPrincipal ? e.funded : e.funded * interestShare;
-    } else s += e.funded;
+    s += e.funded * loanLineSpendingShare(ctx, e, def);
   }
   if (def.includeTaxes) s += ps.taxes.total;
   return s;
@@ -147,14 +137,12 @@ function computeTotals(ctx: EngineContext, ps: PeriodState): PeriodTotals {
   let cash = 0;
   let portfolio = 0;
   let liquidAccounts = 0;
-  let openingInvestable = 0;
   for (const a of ctx.accounts) {
     byCategory[a.category] = (byCategory[a.category] ?? 0) + a.balance;
     own(a.owner, a.balance);
     if (a.category === "cash") cash += a.balance;
     else {
       portfolio += a.balance;
-      openingInvestable += a.p.opening;
     }
     if (isLiquid(ctx, a, ps)) liquidAccounts += a.balance;
   }
@@ -231,7 +219,13 @@ function computeTotals(ctx: EngineContext, ps: PeriodState): PeriodTotals {
     contributions,
     withdrawals,
     savingsRate: afterTaxIncome > 0 ? savedFromIncome / afterTaxIncome : null,
-    withdrawalRate: openingInvestable > 0 ? withdrawals / openingInvestable : null,
+    withdrawalRate: withdrawalRateOf(
+      ctx.accounts.map((a) => ({
+        category: a.category,
+        opening: a.p.opening,
+        withdrawals: a.p.withdrawals,
+      })),
+    ),
     shortfall: ps.shortfall,
     byCategory,
     netWorthByOwner: byOwner,

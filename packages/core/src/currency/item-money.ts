@@ -1,5 +1,8 @@
 /**
- * The money fields of household accounts, real assets and debts, split by the currency the engine reads them in.
+ * The money fields of household accounts, real assets and debts (and of income and expense events), split by the
+ * currency the engine reads them in. The API's `convertCurrency` household operation and the web app's
+ * "change currency" choice both convert through `convertItemMoney` over these lists, so they convert the same
+ * fields.
  *
  * Paths are dot-separated; `[]` stands for every element of an array. A path that is absent on an item (an optional
  * field, or another variant of a union such as a cost given as a rate) is simply skipped.
@@ -10,7 +13,7 @@
  *   (it compares them with already-converted values or uses them as they are). Converting them would change the
  *   projection, so `convertCurrency` leaves them and says so.
  *
- * `test/item-money.test.ts` walks the Account, RealAsset and Debt schemas and fails when a numeric field is in
+ * `apps/api/test/household-convert-currency.test.ts` walks the Account, RealAsset and Debt schemas and fails when a numeric field is in
  * neither list nor in its list of non-money numbers (rates, shares, ages, month offsets), so a new money field
  * has to be placed here before it can ship.
  */
@@ -135,3 +138,102 @@ export const PLAN_SETTINGS_KEY = {
   realAsset: "realAssetSettings",
   debt: "debtSettings",
 } as const satisfies Record<ConvertibleKind, string>;
+
+/**
+ * Income and expense events: the amounts the engine reads in the event's own `currency` (its amount, a cap or
+ * floor on it, and a schedule of amounts), multiplied by the exchange rate for the month. Other amounts on an
+ * event (a defined-benefit pension's contribution or payout, a Social Security estimate, Medicare premiums) are
+ * read in the household currency and are not listed.
+ */
+export const EVENT_KINDS = ["income", "expense"] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+const scheduleInAmounts = (item: Record<string, unknown>) =>
+  (get(item, "change.valueKind") as unknown) === "amount";
+const EVENT_MONEY: readonly MoneyPath[] = [
+  { path: "amount.value" },
+  { path: "changeLimit.max" },
+  { path: "changeLimit.min" },
+  { path: "change.points[].value", when: scheduleInAmounts },
+];
+export const EVENT_CURRENCY_MONEY: Record<EventKind, readonly MoneyPath[]> = {
+  income: EVENT_MONEY,
+  expense: EVENT_MONEY,
+};
+
+/** The amounts held in an item's own currency, for any kind with a currency. */
+export function itemCurrencyMoney(kind: ConvertibleKind | EventKind): readonly MoneyPath[] {
+  return kind === "income" || kind === "expense"
+    ? EVENT_CURRENCY_MONEY[kind]
+    : ITEM_CURRENCY_MONEY[kind];
+}
+
+/** Whether an item holds any non-zero amount in its own currency (a change of currency then matters). */
+export function hasItemCurrencyMoney(kind: ConvertibleKind | EventKind, item: object): boolean {
+  return leavesOf(item as Record<string, unknown>, itemCurrencyMoney(kind)).some(
+    (l) => l.value !== 0,
+  );
+}
+
+export interface ConvertedAmount {
+  /** Concrete location, e.g. "loan.balance" or "valuations.0.value". */
+  at: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * A copy of `item` with every amount in its own currency multiplied by `rate` (units of the new currency per 1
+ * unit of the old) and rounded to the cent. Amounts read in the household currency are left as they are, and
+ * `currency` itself is not touched: the caller sets it.
+ */
+export function convertItemMoney<T extends object>(
+  kind: ConvertibleKind | EventKind,
+  item: T,
+  rate: number,
+): { item: T; converted: ConvertedAmount[] } {
+  const copy = JSON.parse(JSON.stringify(item)) as T;
+  const converted = leavesOf(copy as Record<string, unknown>, itemCurrencyMoney(kind)).map(
+    (leaf) => {
+      const to = roundMoney(leaf.value * rate);
+      leaf.set(to);
+      return { at: leaf.at, from: leaf.value, to };
+    },
+  );
+  return { item: copy, converted };
+}
+
+/** A stored exchange rate, as far as these helpers need it (an `FxRate` or its input). */
+type FxPair = { from: string; to: string; rate: number; annualDrift?: number | undefined };
+
+/** Base-currency units per 1 unit of `currency` (a direct or inverse pair), or null when there is none. */
+export function fxRateTo(
+  rates: readonly FxPair[] | undefined,
+  currency: string | undefined,
+  base: string,
+): number | null {
+  if (!currency || currency === base) return 1;
+  const direct = rates?.find((r) => r.from === currency && r.to === base);
+  if (direct) return direct.rate;
+  const inverse = rates?.find((r) => r.from === base && r.to === currency);
+  return inverse ? 1 / inverse.rate : null;
+}
+
+/**
+ * Units of `to` per 1 unit of `from`: a stored pair between the two (either direction) or, failing that, through
+ * the base currency when both have a rate to it. Null when no such route exists; never a fallback of 1.
+ */
+export function fxRateBetween(
+  rates: readonly FxPair[] | undefined,
+  from: string,
+  to: string,
+  base: string,
+): number | null {
+  if (from === to) return 1;
+  const direct = rates?.find((r) => r.from === from && r.to === to);
+  if (direct) return direct.rate;
+  const inverse = rates?.find((r) => r.from === to && r.to === from);
+  if (inverse) return 1 / inverse.rate;
+  const a = fxRateTo(rates, from, base);
+  const b = fxRateTo(rates, to, base);
+  return a === null || b === null ? null : a / b;
+}

@@ -7,7 +7,18 @@
  */
 import {
   Account,
+  CONVERTIBLE_KINDS,
+  type ConvertibleKind,
+  convertItemMoney,
   CurrencyCode,
+  fxRateBetween,
+  fxRateTo,
+  HOUSEHOLD_CURRENCY_MONEY,
+  ITEM_CURRENCY_MONEY,
+  leavesOf,
+  moneyLeaves,
+  PLAN_SETTINGS_KEY,
+  patchSets,
   Debt,
   Dependent,
   fmtMoney,
@@ -21,19 +32,7 @@ import {
 } from "@glideworth/core";
 import { z } from "zod";
 import { ApiError, zodMessage } from "../errors.js";
-import { fxRateBetween, fxRateTo } from "../fx.js";
 import { clone, mergePatch, newId } from "../util.js";
-import {
-  CONVERTIBLE_KINDS,
-  type ConvertibleKind,
-  HOUSEHOLD_CURRENCY_MONEY,
-  ITEM_CURRENCY_MONEY,
-  leavesOf,
-  moneyLeaves,
-  PLAN_SETTINGS_KEY,
-  patchSets,
-  roundMoney,
-} from "./item-money.js";
 
 export const HOUSEHOLD_ITEM_KINDS = [
   "account",
@@ -335,12 +334,10 @@ export function planHouseholdChanges(
           { operation: i, missingPairs: missing.map((c) => [c, currency]) },
         );
       }
-      const item = clone(before);
-      const lines = leavesOf(item, ITEM_CURRENCY_MONEY[ck]).map((leaf) => {
-        const converted = roundMoney(leaf.value * rate);
-        leaf.set(converted);
-        return `${leaf.at} ${amountIn(leaf.value, from)} -> ${amountIn(converted, op.to)}`;
-      });
+      const { item, converted } = convertItemMoney(ck, before, rate);
+      const lines = converted.map(
+        (c) => `${c.at} ${amountIn(c.from, from)} -> ${amountIn(c.to, op.to)}`,
+      );
       // An item in the household currency leaves `currency` unset (as the web app stores it).
       if (op.to === currency) delete item.currency;
       else item.currency = op.to;

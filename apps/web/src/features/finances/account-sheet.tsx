@@ -15,6 +15,7 @@ import { formatMonth } from "../../lib/format";
 import { fxRateToBase } from "../../lib/fx-math";
 import { useFormat } from "../../lib/workspace";
 import { CurrencyPrompt, ItemCountryField } from "../crossborder/fields";
+import { useCurrencyChange } from "../currency/currency-change";
 import { CurrencySelect } from "../currency/fx";
 import { FormField, OwnerSelect } from "../plan-editor/components/form";
 import { newAccount, newFlow, newId } from "../plan-editor/state/defaults";
@@ -49,6 +50,18 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
   const inherit = useInheritLabels(
     account ? ACCOUNT_TYPE_INFO[account.type].assetClass : "portfolio",
   );
+  const currencyChange = useCurrencyChange({
+    kind: "account",
+    item: account,
+    base: doc?.household.currency ?? f.currency,
+    rates,
+    apply: (fn, label) =>
+      updateFinances(
+        (fin) => ({ ...fin, accounts: fin.accounts.map((a) => (a.id === id ? fn(a) : a)) }),
+        label,
+      ),
+    label: "Change account currency",
+  });
   if (!doc || !account) return null;
   const info = ACCOUNT_TYPE_INFO[account.type];
   const update = (fn: (a: Account) => Account, label: string, coalesce?: string) =>
@@ -220,12 +233,11 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
                 id={fid}
                 value={account.currency}
                 base={doc.household.currency}
-                onChange={(currency) =>
-                  update((a) => ({ ...a, currency }), "Change account currency")
-                }
+                onChange={currencyChange.request}
               />
             )}
           </FormField>
+          {currencyChange.choice}
           <div className="sm:col-span-2">
             <CurrencyPrompt
               what="This account"
@@ -235,9 +247,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
                 doc.household.location.country
               }
               currency={account.currency}
-              onUseCurrency={(currency) =>
-                update((a) => ({ ...a, currency }), "Change account currency")
-              }
+              onUseCurrency={currencyChange.request}
             />
           </div>
           {account.type === "uk-isa" ? (

@@ -14,6 +14,7 @@ import type {
   SimulationInput,
   ValueBasis,
 } from "@glideworth/core";
+import { unpaidLoans } from "@glideworth/core";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
@@ -66,6 +67,7 @@ export interface SimpleDashboardProps {
 export function SimpleDashboard(p: SimpleDashboardProps) {
   const { doc, plan, result, basis, f } = p;
   const [selected, setSelected] = useState<number | null>(null);
+  const { input } = p;
   const verdict = useMemo(
     () =>
       result
@@ -75,9 +77,12 @@ export function SimpleDashboard(p: SimpleDashboardProps) {
             (v) => f.money(v, true),
             doc?.household.people ?? [],
             plan?.milestones ?? [],
+            input
+              ? { loans: unpaidLoans(input, result), money: (v, c) => f.moneyIn(v, c, true) }
+              : undefined,
           )
         : null,
-    [result, basis, f, doc, plan],
+    [result, basis, f, doc, plan, input],
   );
   const startYear = result?.periods[0]?.year ?? 0;
 

@@ -70,6 +70,7 @@ import { cn } from "../../../lib/cn";
 import { useFormat } from "../../../lib/workspace";
 import { IncomeCrossBorder } from "../../crossborder/income-fields";
 import { MissingFxRate } from "../../crossborder/fields";
+import { useCurrencyChange } from "../../currency/currency-change";
 import { CurrencySelect } from "../../currency/fx";
 import {
   AccountRoutingEditor,
@@ -477,7 +478,7 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
             {kind === "income" ? "Income" : "Expenses"}
             {items.length || loans.length ? (
               <span className="num text-[12px] font-normal text-ink-3">
-                {f.money(totalNow + loansNow)} a year today
+                {f.money(totalNow + loansNow)} a year today for the lines below
                 {loansNow > 0 ? `, including ${f.money(loansNow)} of loan payments` : ""}
                 {leftOut ? `. ${leftOut.replace(/\.$/, "")}` : ""}
               </span>
@@ -796,6 +797,19 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
     | undefined;
   const issues = useIssues(kind === "income" ? IncomeSchema : ExpenseSchema, event);
   const field = kind === "income" ? "income" : "expenses";
+  const householdRates = useEditorStore((s) => s.draft?.finances.fxRates);
+  const currencyChange = useCurrencyChange({
+    kind,
+    item: event,
+    base: draftCurrency,
+    rates: mergeFxRates(householdRates, plan?.assumptions.fxRates),
+    apply: (fn, label) =>
+      update(
+        (p) => ({ ...p, [field]: replaceById(p[field] as AnyEvent[], id, fn) }) as Plan,
+        label,
+      ),
+    label: "Change currency",
+  });
   if (!plan || !event || !ctx) return null;
   const set = (fn: (e: AnyEvent) => AnyEvent, label: string, key?: string) =>
     update(
@@ -1053,10 +1067,11 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
             id={fid}
             value={event.currency}
             base={draftCurrency}
-            onChange={(currency) => patch({ currency }, "Change currency")}
+            onChange={currencyChange.request}
           />
         )}
       </FormField>
+      {currencyChange.choice}
       <MissingFxRate currency={event.currency} planRates={plan.assumptions.fxRates} />
     </>
   );
@@ -1190,7 +1205,9 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
           <IncomeCrossBorder
             event={event as IncomeEvent}
             patch={(v, l, k) => patch(v as Partial<AnyEvent>, l, k)}
+            onUseCurrency={(c) => currencyChange.request(c, "country")}
           />
+          {currencyChange.choiceAt("country")}
         </>
       ) : (
         <ExpenseSpecific event={event as ExpenseEvent} set={set} />

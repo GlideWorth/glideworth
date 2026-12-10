@@ -130,6 +130,39 @@ export function monthsToPayoff(
   return Math.ceil(-Math.log(1 - (r * balance) / payment) / Math.log(1 + r));
 }
 
+/**
+ * The warning a loan form shows when the monthly payment never pays the loan off: it is no more
+ * than the first month's interest, so the amount owed holds steady or grows. Null when the payment
+ * pays it off, when there is nothing owed, or when `endsAnotherWay` (a fixed term that pays the
+ * rest off at the end, or forgiveness at a date). A warning, not an error: interest-only loans are
+ * real, so the person can still save it.
+ */
+export function loanPaymentWarning({
+  balance,
+  apr,
+  payment,
+  compounding,
+  money,
+  endsAnotherWay = false,
+}: {
+  balance: number;
+  apr: number;
+  payment: number;
+  compounding?: "daily" | "monthly" | "annually";
+  money: (v: number) => string;
+  endsAnotherWay?: boolean;
+}): string | null {
+  if (endsAnotherWay || balance <= 0) return null;
+  const interest = balance * monthlyRate(apr, compounding);
+  if (interest <= 0)
+    return payment > 0 ? null : "With no monthly payment, this loan is never paid off.";
+  if (payment > interest + 0.005) return null;
+  const charge = `At this rate the interest is about ${money(interest)} a month.`;
+  return Math.abs(payment - interest) <= 0.005
+    ? `${charge} This payment only covers the interest, so the amount owed never goes down and the loan is never paid off.`
+    : `${charge} A payment of ${money(Math.max(0, payment))} doesn’t cover it, so the loan is never paid off and the amount owed keeps growing.`;
+}
+
 /** Payment that clears `balance` in `months` months. */
 export function paymentFor(
   balance: number,

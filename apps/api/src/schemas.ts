@@ -53,7 +53,7 @@ export const ProjectionView = z
       .array(z.enum(SERIES))
       .optional()
       .describe(
-        "Only these series per year. Default: netWorth, liquidNetWorth, income, spending, taxes, shortfall.",
+        "Only these series per year. Default: netWorth, liquidNetWorth, income, spending, taxes, shortfall. spending: living costs paid, loan payments in full, no taxes or purchases (expenses: every outgoing). withdrawalRate: withdrawn from invested (non-cash) savings ÷ their start-of-year balance. savingsRate: saved out of take-home pay ÷ take-home pay, one-off money left out. contributions: everything paid into accounts, sale proceeds included.",
       ),
     accountIds: z
       .array(Id)
@@ -436,7 +436,7 @@ export const GuytonKlingerRequest = z
       .number()
       .positive()
       .optional()
-      .describe("Initial withdrawal rate (default: spending / portfolio)."),
+      .describe("Initial withdrawal rate (default: first year's spending / invested savings)."),
     guardrail: z
       .number()
       .positive()

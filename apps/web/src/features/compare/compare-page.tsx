@@ -113,8 +113,13 @@ const ROWS: {
   { key: "totalShortfallReal", label: "Unfunded spending", kind: "money", better: "lower" },
   { key: "lifetimeSpendingReal", label: "Lifetime spending", kind: "money", better: null },
   { key: "lifetimeTaxesReal", label: "Lifetime taxes", kind: "money", better: "lower" },
-  { key: "avgSavingsRate", label: "Average savings rate", kind: "percent", better: null },
-  { key: "firstWithdrawalRate", label: "First withdrawal rate", kind: "percent", better: "lower" },
+  { key: "workingSavingsRate", label: "Savings rate while working", kind: "percent", better: null },
+  {
+    key: "firstWithdrawalRate",
+    label: "Withdrawal rate, first full year retired",
+    kind: "percent",
+    better: "lower",
+  },
 ];
 
 export function CompareView() {

@@ -66,8 +66,11 @@ import {
  * `independentAtAge`) for the US child tax credit and exemptions, the automatic ACA household size
  * and survivor filing status, so a dependent not yet born or past their own independence age no
  * longer counts; ACA household size "auto"; `dependentAge` dates; `us.acaHouseholdSize` facts).
+ * 0.8.0: one definition per headline metric (engine/metrics.ts): `spending` counts loan and debt
+ * payments in full by default; `withdrawalRate` leaves cash accounts out of the numerator as it
+ * already did the denominator; `summary.retirementMonth`.
  */
-export const ENGINE_VERSION = "0.7.0";
+export const ENGINE_VERSION = "0.8.0";
 
 export interface SimulateDeps {
   /** Tax registry; defaults to createDefaultTaxRegistry(). Inject to add/replace jurisdictions. */
@@ -557,6 +560,10 @@ export function simulate(
       ),
       retirementYear:
         typeof retirement?.month === "number" ? yearOf(Math.max(retirement.month, start)) : null,
+      retirementMonth:
+        typeof retirement?.month === "number"
+          ? formatMonth(Math.max(retirement.month, start))
+          : null,
     },
     trace: ctx.trace,
   };

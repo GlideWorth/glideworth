@@ -59,6 +59,7 @@ export function FormField({
   help,
   hint,
   error,
+  warning,
   children,
   className,
   inline = false,
@@ -67,6 +68,8 @@ export function FormField({
   help?: ReactNode;
   hint?: ReactNode;
   error?: string;
+  /** Shown in place of the hint: something to check that does not stop the form being saved. */
+  warning?: string | null;
   children: (id: string) => ReactNode;
   className?: string;
   inline?: boolean;
@@ -97,6 +100,10 @@ export function FormField({
       {error ? (
         <p role="alert" className="text-[11.5px] font-medium text-negative">
           {error}
+        </p>
+      ) : warning ? (
+        <p role="status" className="text-[11.5px] font-medium text-warning">
+          {warning}
         </p>
       ) : hint ? (
         <p className="text-[11.5px] text-ink-3">{hint}</p>

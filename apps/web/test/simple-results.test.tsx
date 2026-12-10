@@ -8,7 +8,9 @@ import {
   type GlideworthDocument,
   type Plan,
   type ProjectionResult,
+  type SimulationInput,
   simulate,
+  unpaidLoans,
 } from "@glideworth/core";
 import { createSampleDocument } from "@glideworth/core/samples";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -63,13 +65,34 @@ const shortPlan: Plan = {
   ),
 };
 const shortResult = run({ ...doc, plans: [shortPlan] }, shortPlan);
+/**
+ * The sample with its car loan's payment far below its interest: 24% a year on $12,600 is $252 a
+ * month, and $100 is paid, so the amount owed grows for the whole plan.
+ */
+const loanDoc: GlideworthDocument = {
+  ...doc,
+  finances: {
+    ...doc.finances,
+    debts: doc.finances.debts.map((d) => ({
+      ...d,
+      interest: { ...d.interest, apr: 0.24 },
+      monthlyPayment: { value: 100, basis: "nominal" as const },
+    })),
+  },
+};
+const loanInput: SimulationInput = buildSimulationInput(loanDoc, plan.id);
+const loanResult = run(loanDoc, plan);
+const unpaid = {
+  loans: unpaidLoans(loanInput, loanResult),
+  money: (v: number, c: string) => f.moneyIn(v, c, true),
+};
 
-function mount(v: "simple" | "detailed", r = result, p = plan) {
+function mount(v: "simple" | "detailed", r = result, p = plan, input?: SimulationInput) {
   view = v;
   analysis = {
     plan: p,
     doc,
-    input: undefined,
+    input,
     result: r,
     ms: 12,
     isLoading: false,
@@ -118,6 +141,28 @@ describe("the verdict", () => {
     expect(v.detail).toContain(`You stop working in ${result.summary.retirementYear}.`);
     expect(v.detail).toContain(`at the end of ${last.year}, in today's money.`);
     expect(resultsVerdict(result, "nominal", money)!.detail).toContain("in future money");
+  });
+
+  it("adds a note naming a loan that is never paid off, and the amount it owes at the end", () => {
+    expect(loanResult.summary.success).toBe(true);
+    const [loan] = unpaid.loans;
+    expect(loan!.name).toBe("Car loan");
+    const v = resultsVerdict(loanResult, "real", money, unpaid)!;
+    // Spending is still covered: the headline stays, but it is no longer an unqualified all-clear.
+    expect(v.headline).toBe("Every year's spending is covered.");
+    expect(v.note).toBe(
+      `But Car loan is never paid off: it owes ${f.moneyIn(loan!.endBalanceReal, "USD", true)} at the end of ${loan!.endYear}, in today's money.`,
+    );
+    expect(resultsVerdict(loanResult, "nominal", money, unpaid)!.note).toContain(
+      `owes ${f.moneyIn(loan!.endBalance, "USD", true)} at the end of ${loan!.endYear}, in future money.`,
+    );
+  });
+
+  it("adds no note when every loan is paid off", () => {
+    const input = buildSimulationInput(doc, plan.id);
+    const none = { loans: unpaidLoans(input, result), money: unpaid.money };
+    expect(none.loans).toEqual([]);
+    expect(resultsVerdict(result, "real", money, none)!.note).toBeUndefined();
   });
 
   it("says when the money runs short for a plan with a shortfall", () => {
@@ -209,6 +254,19 @@ describe("Results page", () => {
     expect(
       screen.getByText(`Your money runs short in ${shortResult.summary.firstShortfallYear}.`),
     ).toBeTruthy();
+  });
+
+  it("Simple: a loan that is never paid off is named under the verdict", async () => {
+    await mount("simple", loanResult, plan, loanInput);
+    expect(screen.getByText("Every year's spending is covered.")).toBeTruthy();
+    expect(screen.getByText(/^But Car loan is never paid off: it owes /)).toBeTruthy();
+  });
+
+  it("Detailed: Fully funded says a loan is never paid off instead of “every year is covered”", async () => {
+    await mount("detailed", loanResult, plan, loanInput);
+    expect(screen.getByText("Fully funded")).toBeTruthy();
+    expect(screen.getByText("But Car loan is never paid off")).toBeTruthy();
+    expect(screen.queryByText("Every year’s spending is covered")).toBeNull();
   });
 
   it("Detailed is unchanged: every chart control, no verdict, the full table", async () => {

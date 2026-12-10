@@ -27,6 +27,7 @@ export {
   pluralDuration,
 } from "./format.js";
 export { deepEqual } from "./json.js";
+export { type UnpaidLoan, unpaidLoans } from "./loans.js";
 export {
   type ApplyPatchResult,
   applyPatch,

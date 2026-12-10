@@ -1005,7 +1005,10 @@ export function createMcpServer(ctx: McpContext): McpServer {
                 "shortfall",
               ]),
             )
-            .optional(),
+            .optional()
+            .describe(
+              "spending: living costs paid, loan payments in full, no taxes or purchases (expenses: every outgoing). withdrawalRate: withdrawn from invested (non-cash) savings ÷ their start-of-year balance. savingsRate: saved out of take-home pay ÷ take-home pay, one-off money left out. contributions: everything paid into accounts, sale proceeds included.",
+            ),
           accountIds: z
             .array(z.string())
             .optional()
@@ -1564,7 +1567,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Explain a year or a range",
         description:
-          'With year: that year in detail (income, outflows, saving, withdrawals by account, return and net-worth change) as a narrative plus top items. Without year: short narratives for every Nth year from fromYear to toYear ("walk me through retirement").',
+          'With year: that year in detail (income, outflows, spending, saving and savings rate, withdrawals by account and withdrawal rate, return and net-worth change) as a narrative plus top items. Without year: short narratives for every Nth year from fromYear to toYear ("walk me through retirement").',
         input: {
           planId,
           year: z.number().int().optional().describe("Calendar year, e.g. 2041."),

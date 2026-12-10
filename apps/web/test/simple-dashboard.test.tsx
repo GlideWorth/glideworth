@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useChartPrefs } from "../src/components/charts/chart-prefs";
 import { periodAge } from "../src/features/results/model";
 import { dashboardVerdict, resultsVerdict } from "../src/features/results/verdict";
+import { unpaidLoans } from "@glideworth/core";
 import { makeFormatter, type Workspace } from "../src/lib/workspace";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -126,6 +127,38 @@ describe("the dashboard verdict", () => {
     );
     expect(v.detail).toContain("when work stops.");
     expect(v.detail).toContain(`at the end of ${last.year}, in today's money.`);
+  });
+
+  it("a funded plan with a loan that is never paid off: the verdict names it", () => {
+    // The sample's car loan at 24% a year with a $100 payment: its interest is about $252 a month.
+    const loanDoc: GlideworthDocument = {
+      ...doc,
+      finances: {
+        ...doc.finances,
+        debts: doc.finances.debts.map((d) => ({
+          ...d,
+          interest: { ...d.interest, apr: 0.24 },
+          monthlyPayment: { value: 100, basis: "nominal" as const },
+        })),
+      },
+    };
+    const r = run(loanDoc, plan);
+    const loans = unpaidLoans(buildSimulationInput(loanDoc, plan.id), r);
+    const moneyIn = (v: number, c: string) => f.moneyIn(v, c, true);
+    const v = dashboardVerdict(r, "real", money, people, plan.milestones, {
+      loans,
+      money: moneyIn,
+    })!;
+    expect(v.tone).toBe("positive");
+    expect(v.note).toBe(
+      `But Car loan is never paid off: it owes ${moneyIn(loans[0]!.endBalanceReal, "USD")} at the end of ${loans[0]!.endYear}, in today's money.`,
+    );
+    expect(
+      dashboardVerdict(result, "real", money, people, plan.milestones, {
+        loans: [],
+        money: moneyIn,
+      })!.note,
+    ).toBeUndefined();
   });
 
   it("one person (the UK sample): 'to age N' and their age when work stops", () => {

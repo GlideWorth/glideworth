@@ -1,6 +1,11 @@
 /** Compare: which plans to open, metrics per plan, and an attribution of the end-net-worth difference. */
 
-import type { ProjectionResult } from "@glideworth/core";
+import {
+  type ProjectionResult,
+  retirementWithdrawalRate,
+  savingsRateWhileWorking,
+  spendingIn,
+} from "@glideworth/core";
 import { conv, total } from "../../lib/money";
 
 export interface CompareCandidateRef {
@@ -39,7 +44,9 @@ export interface CompareMetrics {
   totalShortfallReal: number;
   lifetimeTaxesReal: number;
   lifetimeSpendingReal: number;
-  avgSavingsRate: number | null;
+  /** Savings rate across the working years (core `savingsRateWhileWorking`). */
+  workingSavingsRate: number | null;
+  /** Withdrawal rate in the first full year of retirement (core `retirementWithdrawalRate`). */
   firstWithdrawalRate: number | null;
 }
 
@@ -47,17 +54,6 @@ export function compareMetrics(r: ProjectionResult): CompareMetrics {
   const fi = r.milestones.find(
     (m) => /financial|fi\b|ms-fi/i.test(m.milestoneId) || /financial independence/i.test(m.name),
   );
-  const sr = r.periods
-    .map((p) => p.totals.savingsRate)
-    .filter((x): x is number => x !== null && Number.isFinite(x));
-  const ri = r.periods.findIndex((p) => p.year === r.summary.retirementYear);
-  const wr =
-    ri >= 0
-      ? r.periods
-          .slice(ri)
-          .map((p) => p.totals.withdrawalRate)
-          .find((x) => x !== null && x > 0)
-      : null;
   return {
     endNetWorthReal: r.summary.endNetWorthReal,
     peakNetWorthReal: Math.max(...r.periods.map((p) => total(p, "netWorth", "real"))),
@@ -66,9 +62,9 @@ export function compareMetrics(r: ProjectionResult): CompareMetrics {
     firstShortfallYear: r.summary.firstShortfallYear,
     totalShortfallReal: r.periods.reduce((s, p) => s + total(p, "shortfall", "real"), 0),
     lifetimeTaxesReal: r.summary.lifetimeTaxesReal,
-    lifetimeSpendingReal: r.periods.reduce((s, p) => s + total(p, "spending", "real"), 0),
-    avgSavingsRate: sr.length ? sr.reduce((s, x) => s + x, 0) / sr.length : null,
-    firstWithdrawalRate: wr ?? null,
+    lifetimeSpendingReal: r.periods.reduce((s, p) => s + spendingIn(p, "real"), 0),
+    workingSavingsRate: savingsRateWhileWorking(r),
+    firstWithdrawalRate: retirementWithdrawalRate(r)?.rate ?? null,
   };
 }
 
@@ -97,7 +93,8 @@ export function attributeDifference(
       value: sum(other, (p) => p.totals.income) - sum(base, (p) => p.totals.income),
     },
     {
-      label: "Spending",
+      // Every outgoing, purchases and unfunded amounts included: wider than Spending.
+      label: "Spending and purchases",
       value: -(sum(other, (p) => p.totals.expenses) - sum(base, (p) => p.totals.expenses)),
     },
     {

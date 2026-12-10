@@ -10,6 +10,7 @@ import {
   type TraceEntry,
   toBasis,
 } from "../engine/types.js";
+import { loanPaymentsIn, spendingIn } from "../engine/metrics.js";
 import { ScenarioError } from "../errors.js";
 import type { PatchOp } from "../schema/changes.js";
 import type { MilestoneCriterion } from "../schema/milestones.js";
@@ -497,7 +498,19 @@ export interface YearNarrative {
   inflows: NarrativeLine[];
   outflows: NarrativeLine[];
   withdrawals: NarrativeLine[];
+  /** Money paid into accounts (gross: sale proceeds deposited count here, unlike the savings rate). */
   contributions: NarrativeLine[];
+  /**
+   * Spending in `basis` (core definition, `spendingIn`): living costs with loan and debt payments
+   * in full; not taxes, saving or asset purchases.
+   */
+  spending: number;
+  /** The loan and debt payments inside `spending`, in `basis`. */
+  loanPayments: number;
+  /** Saved out of take-home pay ÷ take-home pay, one-off money left out (`totals.savingsRate`). */
+  savingsRate: number | null;
+  /** Withdrawn from invested savings ÷ invested savings at the start (`totals.withdrawalRate`). */
+  withdrawalRate: number | null;
   /** Investment growth + dividends - fees across accounts. */
   investmentReturn: number;
   netWorth: { start: number | null; end: number };
@@ -584,11 +597,22 @@ export function explainYear(
       ? `In ${p.year}${personAt(input, p)} ${m(sum(inflows))} came in${unit}: ${top(inflows)}.`
       : `In ${p.year}${personAt(input, p)} there was no income.`,
   );
+  const spending = spendingIn(p, basis);
+  const loanPayments = loanPaymentsIn(p, basis);
+  const { savingsRate, withdrawalRate } = p.totals;
   if (outflows.length) sentences.push(`${m(sum(outflows))} went out: ${top(outflows)}.`);
+  if (spending > 0.5)
+    sentences.push(
+      `Spending was ${m(spending)}${loanPayments > 0.5 ? `, including ${m(loanPayments)} of loan payments` : ""}.`,
+    );
   if (contributions.length)
-    sentences.push(`${m(sum(contributions))} was saved: ${top(contributions)}.`);
+    sentences.push(
+      `${m(sum(contributions))} was paid into savings: ${top(contributions)}${savingsRate !== null && savingsRate > 0 ? ` (a savings rate of ${fmtPercent(savingsRate)} of take-home pay)` : ""}.`,
+    );
   if (withdrawals.length)
-    sentences.push(`${m(sum(withdrawals))} was withdrawn to cover the gap: ${top(withdrawals)}.`);
+    sentences.push(
+      `${m(sum(withdrawals))} was withdrawn to cover the gap: ${top(withdrawals)}${withdrawalRate !== null && withdrawalRate > 0 ? ` (a withdrawal rate of ${fmtPercent(withdrawalRate)} of invested savings)` : ""}.`,
+    );
   if (Math.abs(investmentReturn) > 0.5)
     sentences.push(
       `Investments ${investmentReturn >= 0 ? "grew" : "fell"} by ${m(Math.abs(investmentReturn))}.`,
@@ -613,6 +637,10 @@ export function explainYear(
     outflows,
     withdrawals,
     contributions,
+    spending,
+    loanPayments,
+    savingsRate,
+    withdrawalRate,
     investmentReturn,
     netWorth,
     shortfall,

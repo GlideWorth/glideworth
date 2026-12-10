@@ -48,19 +48,22 @@ export const UserSettings = z
     compactNumbers: z.boolean().default(true),
     reduceMotion: z.boolean().default(false),
     autoProgressSnapshots: z.boolean().default(true),
-    /** Which items count as "spending" (PL Spending metric settings). */
+    /**
+     * Which items count as "spending" (PL Spending metric settings). Defaults match
+     * DEFAULT_SPENDING_DEFINITION: loan and debt payments count in full.
+     */
     spending: z
       .object({
         includeTaxes: z.boolean().default(false),
         includeMortgage: z.boolean().default(true),
-        includeMortgagePrincipal: z.boolean().default(false),
-        includeConsumerDebtPrincipal: z.boolean().default(false),
+        includeMortgagePrincipal: z.boolean().default(true),
+        includeConsumerDebtPrincipal: z.boolean().default(true),
       })
       .default({
         includeTaxes: false,
         includeMortgage: true,
-        includeMortgagePrincipal: false,
-        includeConsumerDebtPrincipal: false,
+        includeMortgagePrincipal: true,
+        includeConsumerDebtPrincipal: true,
       }),
     effectiveTaxRate: z
       .object({

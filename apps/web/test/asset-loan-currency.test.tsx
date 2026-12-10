@@ -107,6 +107,8 @@ describe("a foreign-currency asset's loan in a GBP household", () => {
     // Switch the asset to euros in the same form: every loan figure follows at once.
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Currency" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: /^EUR/ }));
+    // The amounts were typed in the wrong currency: keep them (the sheet asks, since the asset has amounts).
+    fireEvent.click(screen.getByRole("button", { name: "Keep the numbers as typed" }));
     expect(prefixOf("Balance outstanding")).toBe("€");
     expect(prefixOf("Monthly payment")).toBe("€");
     expect(screen.getByText(/Payment doesn’t cover interest/).textContent).toMatch(/€5,000/);
@@ -114,6 +116,7 @@ describe("a foreign-currency asset's loan in a GBP household", () => {
     // Back to the household currency.
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Currency" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: /^GBP/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep the numbers as typed" }));
     expect(prefixOf("Balance outstanding")).toBe("£");
     expect(screen.getByText(/Payment doesn’t cover interest/).textContent).toMatch(/£5,000/);
   });

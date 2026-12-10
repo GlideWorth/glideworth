@@ -47,12 +47,12 @@ export function yearNarrative(
 
   out.push({
     tone: "neutral",
-    // "Spent" is the headline Spending figure shown beside this text; the rest of the outgoings
-    // (loan principal, property costs outside the spending definition) are named separately so
-    // the sentence agrees with the stats above it.
+    // "Spent" is the headline Spending figure shown beside this text (loan payments included); the
+    // rest of the outgoings (asset purchases, lines marked "not spending", anything left unpaid) are
+    // named separately so the sentence agrees with the stats above it.
     text: `${p.months < 12 ? `In the ${p.months} months of ${p.year}` : `In ${p.year}`} the household received ${m(T.income)} of income and spent ${m(T.spending)}${
       T.expenses - T.spending > 0.5
-        ? `, plus ${m(T.expenses - T.spending)} of loan repayments and other outgoings`
+        ? `, plus ${m(T.expenses - T.spending)} of purchases and other costs not counted as spending`
         : ""
     }; taxes were ${m(T.taxes)}${T.income > 0 ? ` (an effective rate of ${pct(p.taxes.effectiveRate)})` : ""}.`,
   });
@@ -81,7 +81,7 @@ export function yearNarrative(
     const top = [...wd].sort((a, b) => b.amount - a.amount).slice(0, 3);
     out.push({
       tone: "neutral",
-      text: `To cover the gap, ${m(T.withdrawals)} was withdrawn${top.length ? ` — ${top.map((e) => `${m(e.amount)} from ${name(e.fromRef, e.fromLabel)}`).join(", ")}` : ""}${T.withdrawalRate !== null ? `, a withdrawal rate of ${pct(T.withdrawalRate)} of the portfolio` : ""}.`,
+      text: `To cover the gap, ${m(T.withdrawals)} was withdrawn${top.length ? ` — ${top.map((e) => `${m(e.amount)} from ${name(e.fromRef, e.fromLabel)}`).join(", ")}` : ""}${T.withdrawalRate !== null ? `, a withdrawal rate of ${pct(T.withdrawalRate)} of invested savings` : ""}.`,
     });
   }
   for (const id of p.milestonesReached) {

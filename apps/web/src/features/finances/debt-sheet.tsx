@@ -9,6 +9,7 @@ import { SwitchField } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { useFormat } from "../../lib/workspace";
 import { CurrencyPrompt, ItemCountryField } from "../crossborder/fields";
+import { useCurrencyChange } from "../currency/currency-change";
 import { CurrencySelect } from "../currency/fx";
 import {
   AccountListEditor,
@@ -20,7 +21,7 @@ import {
 import { DEBT_TYPES_LABEL } from "../plan-editor/state/labels";
 import { useIssues } from "../plan-editor/state/validation";
 import { InterestPaymentFields } from "./asset-sheet";
-import { updateFinances, useDraftDoc } from "./use-finances";
+import { updateFinances, useDraftDoc, useNowFxRates } from "./use-finances";
 
 export function DebtSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   return (
@@ -35,6 +36,19 @@ function DebtSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
   const f = useFormat();
   const debt = doc?.finances.debts.find((d) => d.id === id);
   const issues = useIssues(Debt, debt);
+  const rates = useNowFxRates();
+  const currencyChange = useCurrencyChange({
+    kind: "debt",
+    item: debt,
+    base: doc?.household.currency ?? f.currency,
+    rates,
+    apply: (fn, label) =>
+      updateFinances(
+        (fin) => ({ ...fin, debts: fin.debts.map((d) => (d.id === id ? fn(d) : d)) }),
+        label,
+      ),
+    label: "Change debt currency",
+  });
   if (!doc || !debt) return null;
   const update = (fn: (d: Debt) => Debt, label: string, coalesce?: string) =>
     updateFinances(
@@ -130,18 +144,17 @@ function DebtSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                 id={fid}
                 value={debt.currency}
                 base={doc.household.currency}
-                onChange={(currency) => update((d) => ({ ...d, currency }), "Change debt currency")}
+                onChange={currencyChange.request}
               />
             )}
           </FormField>
+          {currencyChange.choice}
           <div className="sm:col-span-2">
             <CurrencyPrompt
               what="This debt"
               country={debt.country ?? doc.household.location.country}
               currency={debt.currency}
-              onUseCurrency={(currency) =>
-                update((d) => ({ ...d, currency }), "Change debt currency")
-              }
+              onUseCurrency={currencyChange.request}
             />
           </div>
         </FieldGrid>
@@ -154,6 +167,7 @@ function DebtSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
           issues={issues}
           asOf={doc.finances.asOf}
           currency={debt.currency}
+          endsAnotherWay={!!debt.behaviour.forgiveness}
           onChange={(v) =>
             update(
               (d) => ({

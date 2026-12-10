@@ -57,6 +57,17 @@ defaults to the main plan and `householdId` to the only household.
 
 Report money in today's money unless the user asks otherwise, and say so.
 
+Three headline figures have one meaning everywhere (the web app, `simulate_plan` series, `explain_year`):
+
+- **Spending** (`spending`): what the household paid for living costs that year, with loan and debt payments in
+  full (principal and interest). Not taxes, money saved, or asset purchases. `expenses` is wider: every
+  outgoing, purchases included.
+- **Withdrawal rate** (`withdrawalRate`): money taken out of invested savings (every non-cash account) in the year
+  divided by their balance at the start of it. The home never counts.
+- **Savings rate** (`savingsRate`): money saved out of take-home pay (income after tax) divided by take-home pay.
+  Sale proceeds, inheritances and windfalls are left out. `contributions` is gross: everything paid into
+  accounts, sale proceeds included.
+
 ## Which tool answers which question
 
 | The user asks                                                                   | Call                                                                                                                                                    |

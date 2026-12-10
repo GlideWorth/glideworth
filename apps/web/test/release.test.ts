@@ -102,14 +102,14 @@ describe("partial plan years are labelled and can be annualised", () => {
     const col = tableColumns(r, index).find((c) => c.id === "spending")!;
     expect(cellValue(col, first, "real", { annualise: true })).toBeCloseTo((spend * 12) / 5, 6);
     const one = buildSankey(r, 0, 0, "real", "grouped", index, { annualise: true });
-    expect(one.totals.spending).toBeCloseTo(
-      (buildSankey(r, 0, 0, "real", "grouped", index).totals.spending * 12) / 5,
+    expect(one.totals.expenses).toBeCloseTo(
+      (buildSankey(r, 0, 0, "real", "grouped", index).totals.expenses * 12) / 5,
       4,
     );
     // A range is an actual total: never annualised.
     const range = buildSankey(r, 0, 1, "real", "grouped", index, { annualise: true });
-    expect(range.totals.spending).toBeCloseTo(
-      buildSankey(r, 0, 1, "real", "grouped", index).totals.spending,
+    expect(range.totals.expenses).toBeCloseTo(
+      buildSankey(r, 0, 1, "real", "grouped", index).totals.expenses,
       6,
     );
   });

@@ -388,8 +388,14 @@ strategies and flex cuts are pure exports of `engine/strategy.ts`.
 - Negative (overdrawn) balances earn no investment growth or yield and pay no %-of-balance fee.
 - Monte Carlo historical methods with inflation held at the plan rate keep each data year's real
   return (nominal series are re-priced at the plan's inflation).
-- The Spending metric follows `SimulationOptions.spendingDefinition`
-  (UserSettings.spending; default: mortgage interest counts, principal and taxes do not).
+- Headline metrics have one definition each, in `engine/metrics.ts`, read by every page, the API, MCP
+  and exports. Spending (`totals.spending`, `spendingIn`): living costs paid, with loan and debt
+  payments in full (principal and interest); not taxes, saving, asset purchases or "not spending"
+  lines (`SimulationOptions.spendingDefinition` can narrow it). Withdrawal rate
+  (`totals.withdrawalRate`, `withdrawalRateOf`): withdrawals from non-cash accounts ÷ their opening
+  balance; the headline is `retirementWithdrawalRate`, the first full year of retirement that
+  withdraws. Savings rate (`totals.savingsRate`, `savingsRateOver`): saved out of after-tax regular
+  income ÷ that income; across years `savingsRateWhileWorking`.
 
 ### 4.3 Taxes plug in
 

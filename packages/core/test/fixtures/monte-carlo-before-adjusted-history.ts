@@ -2,6 +2,10 @@
  * Fingerprints of Monte Carlo results recorded on `main` (commit 8bc5b67, Linux x86_64, Node 24.23) before
  * `historicalReturns` existed: the US sample plan and the UK sample plan saved at schema version 7, seed 42,
  * 200 trials. One entry per top-level result field; see `fingerprint` in adjusted-history.test.ts.
+ * US `percentiles`, `percentilesNominal`, `milestoneTiming` and `trialSummaries` re-recorded 2026-12-10
+ * (engine 0.8.0): spending counts mortgage payments in full and the withdrawal rate leaves cash out,
+ * which moves the spending and withdrawal-rate bands and the FI milestone (25x spending). The success
+ * rate and outcome counts did not move.
  */
 export const BEFORE_ADJUSTED_HISTORY = {
   us: {
@@ -48,19 +52,19 @@ export const BEFORE_ADJUSTED_HISTORY = {
       },
       percentiles: {
         n: 8525,
-        sum: 6842538627.765784,
-        abs: 6842538627.765784,
-        weighted: 13041242523096.19,
-        weightedAbs: 13041242523096.19,
+        sum: 6844542193.41361,
+        abs: 6844542193.41361,
+        weighted: 13044821622680.305,
+        weightedAbs: 13044821622680.305,
         text: "e4622b041dac88fc",
       },
       milestoneTiming: {
         n: 315,
-        sum: 137.29,
-        abs: 137.29,
-        weighted: 23829.350000000006,
-        weightedAbs: 23829.350000000006,
-        text: "87c753db79a3483f",
+        sum: 134.81,
+        abs: 134.81,
+        weighted: 23287.34,
+        weightedAbs: 23287.34,
+        text: "ce01ffab3bd39593",
       },
       trialSummaries: {
         n: 1866,
@@ -68,7 +72,7 @@ export const BEFORE_ADJUSTED_HISTORY = {
         abs: 419539320109.3449,
         weighted: 391645515274078.4,
         weightedAbs: 391645515274770.5,
-        text: "55a00d4e1ccd6d06",
+        text: "b9ec28f350a024a6",
       },
       totalTrials: {
         n: 1,
@@ -120,10 +124,10 @@ export const BEFORE_ADJUSTED_HISTORY = {
       },
       percentilesNominal: {
         n: 8525,
-        sum: 25050858734.607082,
-        abs: 25050858734.607082,
-        weighted: 47083038471377.336,
-        weightedAbs: 47083038471377.336,
+        sum: 25053694266.90239,
+        abs: 25053694266.90239,
+        weighted: 47088055104531.09,
+        weightedAbs: 47088055104531.09,
         text: "78db11583e76df66",
       },
       failureYearHistogram: {
@@ -210,19 +214,19 @@ export const BEFORE_ADJUSTED_HISTORY = {
       },
       percentiles: {
         n: 8525,
-        sum: 6303482459.776313,
-        abs: 6303482459.776313,
-        weighted: 12199077457102.777,
-        weightedAbs: 12199077457102.777,
+        sum: 6305558521.423309,
+        abs: 6305558521.423309,
+        weighted: 12202786846206.848,
+        weightedAbs: 12202786846206.848,
         text: "e4622b041dac88fc",
       },
       milestoneTiming: {
         n: 315,
-        sum: 129.935,
-        abs: 129.935,
-        weighted: 22125.765,
-        weightedAbs: 22125.765,
-        text: "d377d7b2893a9e29",
+        sum: 125.70500000000001,
+        abs: 125.70500000000001,
+        weighted: 21167.15,
+        weightedAbs: 21167.15,
+        text: "59b3b0d3b2ca06d4",
       },
       trialSummaries: {
         n: 1950,
@@ -230,7 +234,7 @@ export const BEFORE_ADJUSTED_HISTORY = {
         abs: 419141775594.8645,
         weighted: 403949558020609.3,
         weightedAbs: 403949731977921.7,
-        text: "996c388c5a53fa4e",
+        text: "cc82cb1f2653f57e",
       },
       totalTrials: {
         n: 1,
@@ -282,10 +286,10 @@ export const BEFORE_ADJUSTED_HISTORY = {
       },
       percentilesNominal: {
         n: 8525,
-        sum: 20655837157.626827,
-        abs: 20655837157.626827,
-        weighted: 39497079376695.24,
-        weightedAbs: 39497079376695.24,
+        sum: 20658673514.951363,
+        abs: 20658673514.951363,
+        weighted: 39502099004157.94,
+        weightedAbs: 39502099004157.94,
         text: "78db11583e76df66",
       },
       failureYearHistogram: {
@@ -372,19 +376,19 @@ export const BEFORE_ADJUSTED_HISTORY = {
       },
       percentiles: {
         n: 8525,
-        sum: 4404977351.187576,
-        abs: 4404977351.187576,
-        weighted: 8906884340118.234,
-        weightedAbs: 8906884340118.234,
+        sum: 4407052077.539417,
+        abs: 4407052077.539417,
+        weighted: 8910589056426.07,
+        weightedAbs: 8910589056426.07,
         text: "e4622b041dac88fc",
       },
       milestoneTiming: {
         n: 315,
-        sum: 129.09090909090918,
-        abs: 129.09090909090918,
-        weighted: 21944.34090909091,
-        weightedAbs: 21944.34090909091,
-        text: "9465c3e5b490b610",
+        sum: 127.49999999999989,
+        abs: 127.49999999999989,
+        weighted: 21588.15909090909,
+        weightedAbs: 21588.15909090909,
+        text: "3da5e073f059ae6d",
       },
       trialSummaries: {
         n: 385,
@@ -392,7 +396,7 @@ export const BEFORE_ADJUSTED_HISTORY = {
         abs: 353400174.5891001,
         weighted: 57832111936.44738,
         weightedAbs: 57832112000.74614,
-        text: "0bd7ace1d31703b9",
+        text: "6d1d59f85bd92100",
       },
       totalTrials: {
         n: 1,
@@ -444,10 +448,10 @@ export const BEFORE_ADJUSTED_HISTORY = {
       },
       percentilesNominal: {
         n: 8525,
-        sum: 17931048680.241333,
-        abs: 17931048680.241333,
-        weighted: 35475094488646.82,
-        weightedAbs: 35475094488646.82,
+        sum: 17933880433.210762,
+        abs: 17933880433.210762,
+        weighted: 35480098102544.05,
+        weightedAbs: 35480098102544.05,
         text: "78db11583e76df66",
       },
       failureYearHistogram: {

@@ -19,6 +19,8 @@ import {
   traceEvent,
 } from "./context.js";
 import { formatMonth, type MonthIndex, monthAtAge, parseMonth } from "./dates.js";
+import { DEFAULT_SPENDING_DEFINITION } from "./metrics.js";
+import { loanLineSpendingShare } from "./spending.js";
 import type { PeriodTotals } from "./types.js";
 
 export type Resolved = MonthIndex | null | "pending";
@@ -286,11 +288,7 @@ function nonEventOutflowsReal(
   of: "spending" | "expenses" | "essentialSpending",
   stopMonth: number,
 ): number {
-  const def = ctx.options.spendingDefinition ?? {
-    includeMortgage: true,
-    includeMortgagePrincipal: false,
-    includeConsumerDebtPrincipal: false,
-  };
+  const def = ctx.options.spendingDefinition ?? DEFAULT_SPENDING_DEFINITION;
   let recurring = 0;
   let loans = 0;
   let loansCounted = 0;
@@ -300,20 +298,7 @@ function nonEventOutflowsReal(
     if (of !== "expenses" && e.spendingType === "not-spending") continue;
     if (of === "essentialSpending" && e.spendingType !== "essential") continue;
     if (kind === "loan-payment" || kind === "debt-payment") {
-      let share = 1;
-      if (of !== "expenses") {
-        const id = e.sourceId.split(":")[1];
-        if (kind === "loan-payment") {
-          const r = ctx.assets.find((x) => x.def.id === id);
-          const interest =
-            r && r.p.loanPayments > 0 ? Math.min(1, r.p.loanInterest / r.p.loanPayments) : 1;
-          share = !def.includeMortgage ? 0 : def.includeMortgagePrincipal ? 1 : interest;
-        } else {
-          const d = ctx.debts.find((x) => x.def.id === id);
-          const interest = d && d.p.payments > 0 ? Math.min(1, d.p.interest / d.p.payments) : 1;
-          share = def.includeConsumerDebtPrincipal ? 1 : interest;
-        }
-      }
+      const share = of === "expenses" ? 1 : loanLineSpendingShare(ctx, e, def);
       loans += e.requested;
       loansCounted += e.requested * share;
     } else recurring += e.requested;

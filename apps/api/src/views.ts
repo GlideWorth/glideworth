@@ -521,6 +521,10 @@ export function compactYearNarrative(n: YearNarrative, detail: Detail = "summary
     outflows: top(n.outflows),
     withdrawals: top(n.withdrawals),
     contributions: top(n.contributions),
+    spending: roundMoney(n.spending),
+    loanPayments: roundMoney(n.loanPayments),
+    savingsRate: n.savingsRate,
+    withdrawalRate: n.withdrawalRate,
     investmentReturn: roundMoney(n.investmentReturn),
     netWorth: {
       start: n.netWorth.start === null ? null : roundMoney(n.netWorth.start),

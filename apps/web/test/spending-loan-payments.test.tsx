@@ -243,7 +243,7 @@ describe("Spending section", () => {
     const loans = (2_480 + 410) * 12;
     const heading = await screen.findByRole("heading", { name: /^Expenses/ });
     expect(heading.textContent).toContain(
-      `$${(expenses + loans).toLocaleString("en-US")} a year today, including $${loans.toLocaleString("en-US")} of loan payments`,
+      `$${(expenses + loans).toLocaleString("en-US")} a year today for the lines below, including $${loans.toLocaleString("en-US")} of loan payments`,
     );
   });
 

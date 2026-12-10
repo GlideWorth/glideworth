@@ -508,6 +508,16 @@ What else applies to things held abroad:
   income, expense or event to a currency that has no rate yet, its form asks for one right there ("1 EUR = …
   USD", **Save rate**). Until a rate exists, the analysis pages say which currency needs one, with an **Add the
   rate** button that opens Exchange rates in Current finances.
+- **Changing an item's currency.** When you change the currency of an account, property, debt, income or
+  expense that already has amounts, the form asks what you meant. **Convert to …** converts every amount at
+  today's rate from your exchange rates, and shows the rate and an example first ("£500,000 becomes AED
+  2,450,000 at 1 GBP = 4.9 AED"); use it when the money moved or you want to see it in another currency.
+  **Keep the numbers as typed** only changes the label; use it when you entered them in the wrong currency. With
+  no rate between the two currencies the form asks for one before it can convert. Converting covers the
+  balance, cost basis, a property's value, purchase price, past valuations, loan and running costs and rent, a
+  debt's payments, and an income or expense's amount, cap and scheduled amounts. Amounts that are always in
+  your household currency stay as they are: a specific assessed value for property tax, a fixed yearly account
+  fee and a custom SEPP amount. A new item with no amounts yet just switches.
 
 The **United Arab Emirates** is supported in full: no income, capital gains, dividend, interest, wealth or
 inheritance tax for individuals; the end-of-service gratuity on a salary (21 days of basic pay a year for five

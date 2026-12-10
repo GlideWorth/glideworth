@@ -454,9 +454,11 @@ describe("starting conditions, settlement and spending definition", () => {
       interest += bal * 0.005;
       bal = bal * 1.005 - 1_000;
     }
-    expect(spending()).toBeCloseTo(interest, 6);
-    expect(spending({ includeMortgagePrincipal: true })).toBeCloseTo(12_000, 6);
+    // Default: the loan payment counts in full (what the household pays), 12 x 1,000.
+    expect(spending()).toBeCloseTo(12_000, 6);
+    expect(spending({ includeMortgagePrincipal: false })).toBeCloseTo(interest, 6);
     expect(spending({ includeMortgage: false })).toBe(0);
+    expect(spending({ includeMortgagePrincipal: true })).toBeCloseTo(12_000, 6);
     expect(spending({ includeMortgage: false, includeTaxes: true })).toBeCloseTo(1_000, 6);
   });
 });

@@ -12,7 +12,8 @@ import {
   retirementMilestone,
   retirementResolution,
 } from "../engine/milestone-facts.js";
-import { type ProjectionResult, type SimulationInput, toBasis } from "../engine/types.js";
+import { firstFullRetirementIndex, spendingIn } from "../engine/metrics.js";
+import type { ProjectionResult, SimulationInput } from "../engine/types.js";
 import type { Plan } from "../schema/plan.js";
 import type { RateSpec } from "../schema/time.js";
 import type { Finding } from "./contracts.js";
@@ -84,7 +85,10 @@ export interface PartnerSummary {
   };
   spending: {
     text: string;
-    /** Spending in today's money in `year` (the first full year after stopping work, else the first year). */
+    /**
+     * Spending (core definition, `spendingIn`) in today's money in `year`: the first full year
+     * after stopping work, else the first year.
+     */
     yearly: number | null;
     year: number | null;
     /** Whether every year's spending is paid for on the plan's own assumptions. */
@@ -238,17 +242,13 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
 
   // ------------------------------------------------------------------ how much can we spend
   const periods = result.periods;
+  // The first full year after stopping work (the last year when that runs past the end).
   const spendIdx =
     retirementYear !== null
-      ? (() => {
-          const i = periods.findIndex((p) => p.year === retirementYear + 1);
-          return i >= 0 ? i : periods.findIndex((p) => p.year === retirementYear);
-        })()
+      ? (firstFullRetirementIndex(result) ?? periods.findIndex((p) => p.year === retirementYear))
       : 0;
   const spendPeriod = spendIdx >= 0 ? periods[spendIdx] : undefined;
-  const yearly = spendPeriod
-    ? toBasis(spendPeriod.totals.spending, spendPeriod, "real", "flow")
-    : null;
+  const yearly = spendPeriod ? spendingIn(spendPeriod, "real") : null;
   const firstShortfallYear = result.summary.firstShortfallYear;
   let spendText: string;
   if (!spendPeriod || yearly === null) spendText = "The plan has no years to show spending for.";

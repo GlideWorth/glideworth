@@ -21,6 +21,7 @@ import { pickYear, UK_TAX_YEARS, ukStatePensionAge } from "../tax/index.js";
 import type { Finding } from "./contracts.js";
 import { crossBorderFindings } from "./crossborder.js";
 import { fmtMoney, fmtPercent } from "./format.js";
+import { unpaidLoans } from "./loans.js";
 
 /** Statutory figures, looked up in the tax data tables (src/tax/data) for the current tax year. */
 const UK_2026 = pickYear(UK_TAX_YEARS, 2026);
@@ -913,6 +914,33 @@ function resultChecks(input: SimulationInput, r: ProjectionResult): Finding[] {
       break;
     }
   }
+  for (const l of unpaidLoans(input, r)) {
+    const lm = (v: number) => fmtMoney(v, { currency: l.currency, locale: input.household.locale });
+    out.push(
+      f(
+        "LOAN_NEVER_PAID_OFF",
+        "warning",
+        `${l.name} is never paid off`,
+        `The payments on ${l.name} don't keep up with its interest, so the amount owed grows instead of shrinking. It owes ${lm(l.startBalance)} today and ${lm(l.endBalanceReal)} at the end of ${l.endYear}, in today's money.`,
+        {
+          refs: [l.id],
+          periodIndex: l.periodIndex,
+          evidence: [
+            {
+              source: "period",
+              periodIndex: l.periodIndex,
+              kind: l.kind,
+              currency: l.currency,
+              startBalance: l.startBalance,
+              endBalance: l.endBalance,
+            },
+          ],
+          suggestion:
+            "Raise the monthly payment above the interest in Current finances, or set when the loan ends.",
+        },
+      ),
+    );
+  }
   const startIdx = retIdx ?? 0;
   const early = r.periods
     .slice(startIdx, startIdx + 5)
@@ -926,7 +954,7 @@ function resultChecks(input: SimulationInput, r: ProjectionResult): Finding[] {
         "WITHDRAWAL_RATE_HIGH",
         "warning",
         "High early withdrawal rate",
-        `In ${worst.year} the plan withdraws ${fmtPercent(worst.totals.withdrawalRate ?? 0)} of the portfolio. Rates above 4-5% early in retirement are vulnerable to a bad sequence of returns.`,
+        `In ${worst.year} the plan withdraws ${fmtPercent(worst.totals.withdrawalRate ?? 0)} of invested savings. Rates above 4-5% early in retirement are vulnerable to a bad sequence of returns.`,
         {
           periodIndex: worst.index,
           evidence: [

@@ -5,7 +5,14 @@
  * Accounts can be both a source (withdrawal) and a destination (contribution) in the same span,
  * so nodes are split by side (`@in` / `@out`) to keep the graph acyclic.
  */
-import type { LedgerNode, PeriodResult, ProjectionResult, ValueBasis } from "@glideworth/core";
+import {
+  type LedgerNode,
+  loanPaymentsIn,
+  type PeriodResult,
+  type ProjectionResult,
+  spendingIn,
+  type ValueBasis,
+} from "@glideworth/core";
 import type { FlowRole } from "../../components/charts/palette";
 import type { YearViewOptions } from "../../lib/money";
 import { CATEGORY_LABEL, categoryName, conv, type EntityIndex } from "../results/model";
@@ -30,7 +37,11 @@ export interface SankeyGraph {
   totals: {
     inflow: number;
     taxes: number;
-    spending: number;
+    /**
+     * Expense ledger lines as asked for (not loan payments or purchases). Not the Spending figure:
+     * that is the engine's `totals.spending` (core definition), which counts loan payments too.
+     */
+    expenses: number;
     saved: number;
     withdrawn: number;
     debt: number;
@@ -117,7 +128,7 @@ export function buildSankey(
 ): SankeyGraph {
   const nodes = new Map<string, SankeyNodeSpec>();
   const links = new Map<string, number>();
-  const totals = { inflow: 0, taxes: 0, spending: 0, saved: 0, withdrawn: 0, debt: 0 };
+  const totals = { inflow: 0, taxes: 0, expenses: 0, saved: 0, withdrawn: 0, debt: 0 };
   const lo = Math.max(0, Math.min(from, to));
   const hi = Math.min(result.periods.length - 1, Math.max(from, to));
   // A partial year is only annualised when it is shown alone: a range is an actual total.
@@ -164,7 +175,7 @@ export function buildSankey(
           totals.taxes += v;
           break;
         case "expense":
-          totals.spending += v;
+          totals.expenses += v;
           break;
         case "contribution":
         case "leftover":
@@ -195,6 +206,40 @@ export function buildSankey(
       .filter((l) => l.value > 0.5),
     totals,
   };
+}
+
+/**
+ * The Spending tile and what it holds for a year or a range: Spending is the core definition
+ * (`spendingIn`: loan payments in full), `loans` the loan and debt payments inside it, and
+ * `loansRequested` the scheduled payments the diagram draws into its "Debt & loan payments" node,
+ * which the purchases tile takes out so nothing is counted twice. A single year honours `view`
+ * (annualised); a range is an actual total, as in `buildSankey`.
+ */
+export function spendingTiles(
+  result: ProjectionResult,
+  from: number,
+  to: number,
+  basis: ValueBasis,
+  view: YearViewOptions = {},
+): { spending: number; loans: number; loansRequested: number } {
+  const lo = Math.max(0, Math.min(from, to));
+  const hi = Math.min(result.periods.length - 1, Math.max(from, to));
+  const opts = lo === hi ? view : {};
+  let spending = 0;
+  let loans = 0;
+  let loansRequested = 0;
+  for (let i = lo; i <= hi; i++) {
+    const p = result.periods[i]!;
+    // spendingIn / loanPaymentsIn give nominal here; conv applies the basis and any annualising.
+    spending += conv(p, spendingIn(p, "nominal"), basis, "flow", opts);
+    loans += conv(p, loanPaymentsIn(p, "nominal"), basis, "flow", opts);
+    let requested = 0;
+    for (const e of p.expenses)
+      if (e.sourceKind === "loan-payment" || e.sourceKind === "debt-payment")
+        requested += e.requested;
+    loansRequested += conv(p, requested, basis, "flow", opts);
+  }
+  return { spending, loans, loansRequested };
 }
 
 /**

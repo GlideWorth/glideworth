@@ -5,7 +5,7 @@
  */
 import type { GlideworthDocument, Plan, ProjectionResult, ValueBasis } from "@glideworth/core";
 import { Layers, LineChart } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card, CardHeader } from "../../components/ui/card";
 import { Segmented } from "../../components/ui/segmented";
@@ -52,6 +52,7 @@ export function SimpleProjectionCard({
   currency,
   selected,
   onSelectYear,
+  more,
 }: {
   doc: GlideworthDocument;
   plan: Plan;
@@ -62,6 +63,8 @@ export function SimpleProjectionCard({
   currency: string;
   selected: number | null;
   onSelectYear: (i: number) => void;
+  /** A link shown after the hint under the chart (the dashboard's way on to Results). */
+  more?: ReactNode;
 }) {
   const [range, setRange] = useState<TimeRange>("whole");
   const [breakdown, setBreakdown] = useState(false);
@@ -154,6 +157,7 @@ export function SimpleProjectionCard({
           {breakdown
             ? "What you have, split by type of account. Select any year to open it."
             : "Move along the chart, or focus it and use the arrow keys, to read any year. Select a year to open it."}
+          {more ? <> {more}</> : null}
         </p>
       </div>
     </Card>

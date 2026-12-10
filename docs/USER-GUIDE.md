@@ -89,6 +89,17 @@ year, each person's age, money in, spending, tax and what you have; **Columns** 
 downloads it. Simple and Detailed remember their columns separately. The chart type, series, axis, patterns,
 Annualised and the other zoom ranges are in Detailed.
 
+**The dashboard in Simple view.** The dashboard opens with one sentence from the same figures as Results: when you
+stop working and how long your money lasts ("You can stop working in 2041, and your money lasts to age 94"; for a
+couple, "until Jordan is 94"), or the year the money runs short. Under it are three tiles: **What you have now**
+(net worth today, and how much it has moved since you last recorded it), **Stop working** (the year, and how many
+years away) and **Chance it lasts** (with **Run it** until it has been run). The chart is the same single line as
+Simple Results, with **Show what it's made of** to see the breakdown by account type. Then come two next steps,
+**Change your plan** and **Update what you have**, the check-in card, upcoming milestones and things to check.
+Financial independence, Withdrawal rate, Spending in a year, the Coast FI line, Assets & liabilities, Plans and
+Quick actions are in Detailed. Simple's dashboard layout is fixed, so **Customise** appears only in Detailed, and
+what you choose there is kept as it is when you switch.
+
 **Assumptions we made for you.** Guided setup asks only a few questions, so it fills in the rest itself. Straight
 after setup the dashboard shows a card that lists those choices in plain words, read from your plan: how long the
 plan runs (to age 92 unless you said otherwise), the State Pension or Social Security it includes (in the UK, the

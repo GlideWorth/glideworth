@@ -9,11 +9,9 @@ import {
 } from "@glideworth/core";
 import { Link } from "@tanstack/react-router";
 import {
-  AlertTriangle,
   ArrowRight,
   Camera,
   Dices,
-  Flag,
   Info,
   Printer,
   Settings2,
@@ -58,8 +56,10 @@ import {
 } from "../results/model";
 import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
-import { PrivateText } from "../../components/ui/private-text";
 import { ReturnsBasisNote } from "../chance/returns-basis-note";
+import { useViewMode } from "../../lib/view-mode";
+import { ChecksCard, MilestonesCard } from "./dashboard-cards";
+import { SimpleDashboard } from "./simple-dashboard";
 
 const WIDGETS = [
   ["metrics", "Plan headline metrics"],
@@ -369,6 +369,7 @@ export function greetingName(accountName: string | undefined, personName: string
 
 export function DashboardView() {
   const { plan, doc, input, result, isLoading, error, basis, f } = useAnalysis();
+  const simple = useViewMode().mode === "simple";
   const theme = useResolvedTheme();
   const prefs = useChartPrefs((s) => s.dashboardWidgets);
   const setWidget = useChartPrefs((s) => s.setDashboardWidget);
@@ -441,375 +442,358 @@ export function DashboardView() {
     <Page
       title={doc ? `Good to see you, ${greetingName(accountName, primary?.name)}` : "Dashboard"}
       description="Where you stand today and where your main plan is heading."
-      actions={<Customise on={on} set={setWidget} />}
+      // Simple's layout is fixed, so Customise (which only changes the Detailed layout) is not offered.
+      actions={simple ? undefined : <Customise on={on} set={setWidget} />}
     >
       <CalculatorHandoffBanner />
       {doc && plan ? <AssumptionsCard doc={doc} plan={plan} /> : null}
-      <div className="grid gap-5 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <Stat
-            label="Net worth today"
-            value={f.money(now.netWorth, true)}
-            sub={
-              <>
-                {f.money(now.assets, true)} assets · {f.money(now.liabilities, true)} liabilities
-                {prevSnap !== undefined && Math.abs(now.netWorth - prevSnap) < 0.5 ? (
-                  <div className="text-ink-3">Unchanged since last snapshot</div>
-                ) : prevSnap !== undefined ? (
-                  <div className={now.netWorth >= prevSnap ? "text-positive" : "text-negative"}>
-                    {now.netWorth >= prevSnap ? "▲" : "▼"}{" "}
-                    {f.money(Math.abs(now.netWorth - prevSnap), true)} since last snapshot
-                  </div>
-                ) : null}
-                {leftOut ? <div className="text-ochre break-words">{leftOut}</div> : null}
-              </>
-            }
-          />
-          <Link to="/progress" aria-label="Open progress history" className="shrink-0 self-end">
-            <Sparkline
-              values={spark}
-              width={130}
-              height={44}
-              ariaLabel="Net worth history from progress snapshots"
-            />
-          </Link>
-        </div>
-        {on("metrics") ? (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 sm:gap-x-6 xl:grid-cols-5">
-            <Stat
-              label={fi?.spendingYear ? `Spending in ${fi.spendingYear}` : "Spending"}
-              value={
-                fi?.spendingReal !== null && fi?.spendingReal !== undefined
-                  ? f.money(basis === "real" ? fi.spendingReal : (fi.spendingNominal ?? 0))
-                  : "—"
-              }
-              sub={basis === "real" ? "Today's money" : "Future money"}
-            />
-            <Stat
-              label="Retirement"
-              value={fi?.retireMonth ? fi.retireMonth.slice(0, 4) : "—"}
-              sub={
-                fi?.retireMonth
-                  ? formatMonth(fi.retireMonth, f.locale)
-                  : plan
-                    ? "No retirement milestone"
-                    : undefined
-              }
-            />
-            <Stat
-              label="Financial independence"
-              value={fi?.fiYear ?? "—"}
-              sub={
-                fi?.yearsToFi !== null && fi?.yearsToFi !== undefined
-                  ? fi.yearsToFi <= 0
-                    ? "Reached"
-                    : `in ${fi.yearsToFi} year${fi.yearsToFi === 1 ? "" : "s"}`
-                  : fi && !fi.hasFiMilestone
-                    ? "No FI milestone in this plan"
-                    : fiTarget
-                      ? `Never reaches ${fiTarget}`
-                      : "Not reached in plan"
-              }
-            />
-            <Stat
-              label="Chance of success"
-              value={
-                mc
-                  ? f.percent(mc.result.successRate, 0)
-                  : checkedRate !== null
-                    ? f.percent(checkedRate, 0)
-                    : "—"
-              }
-              tone={
-                mc || checkedRate !== null
-                  ? // (i) success bands from Settings → Planning defaults
-                    ({ positive: "positive", warning: undefined, negative: "negative" } as const)[
-                      successTone(mc ? mc.result.successRate : checkedRate!)
-                    ]
-                  : undefined
-              }
-              sub={
-                !mc && checkedRate !== null ? (
-                  "At the last check-in"
-                ) : mc ? (
-                  mc.example ? (
-                    "Example data"
-                  ) : (
-                    <>
-                      {`${mc.result.trials.toLocaleString(f.locale)} trials`}
-                      <ReturnsBasisNote result={mc.result} compact />
-                    </>
-                  )
-                ) : (
-                  <Link to="/chance" className="underline">
-                    Run it
-                  </Link>
-                )
-              }
-            />
-            <Stat
-              label="Withdrawal rate"
-              value={
-                fi?.firstWithdrawalRate !== null && fi?.firstWithdrawalRate !== undefined
-                  ? f.percent(fi.firstWithdrawalRate)
-                  : "—"
-              }
-              sub={
-                fi?.savingsRate !== null && fi?.savingsRate !== undefined && fi.savingsRate > 0
-                  ? `First full retirement year · saving ${f.percent(fi.savingsRate)} now`
-                  : "First full retirement year"
-              }
-            />
-          </div>
-        ) : null}
-      </div>
-
-      {on("projection") ? (
-        <Card>
-          <CardHeader
-            eyebrow={plan?.name}
-            title="Projected net worth"
-            actions={
-              <Button size="sm" variant="ghost" asChild>
-                <Link to="/results">
-                  Full results <ArrowRight />
-                </Link>
-              </Button>
-            }
-          />
-          <CardBody>
-            {isLoading ? <ChartLoading height={260} /> : null}
-            {error ? <ErrorState error={error} title="Simulation failed" /> : null}
-            {result ? (
-              <ProjectionChart
-                result={result}
-                basis={basis}
-                locale={f.locale}
-                currency={f.currency}
-                index={index}
-                plan={plan}
-                mode="netWorth"
-                kind="bar"
-                compact
-                legend
-                height={260}
+      {simple ? (
+        <SimpleDashboard
+          doc={doc}
+          plan={plan}
+          input={input}
+          result={result}
+          isLoading={isLoading}
+          error={error}
+          index={index}
+          basis={basis}
+          f={f}
+          netWorth={now.netWorth}
+          previous={prevSnap}
+          leftOut={leftOut}
+          retireMonth={fi?.retireMonth ?? null}
+          chance={
+            mc
+              ? { rate: mc.result.successRate, sub: mc.example ? "example" : "run" }
+              : checkedRate !== null
+                ? { rate: checkedRate, sub: "checkin" }
+                : null
+          }
+          upcoming={upcoming}
+          audit={audit}
+        />
+      ) : (
+        <>
+          <div className="grid gap-5 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <Stat
+                label="Net worth today"
+                value={f.money(now.netWorth, true)}
+                sub={
+                  <>
+                    {f.money(now.assets, true)} assets · {f.money(now.liabilities, true)}{" "}
+                    liabilities
+                    {prevSnap !== undefined && Math.abs(now.netWorth - prevSnap) < 0.5 ? (
+                      <div className="text-ink-3">Unchanged since last snapshot</div>
+                    ) : prevSnap !== undefined ? (
+                      <div className={now.netWorth >= prevSnap ? "text-positive" : "text-negative"}>
+                        {now.netWorth >= prevSnap ? "▲" : "▼"}{" "}
+                        {f.money(Math.abs(now.netWorth - prevSnap), true)} since last snapshot
+                      </div>
+                    ) : null}
+                    {leftOut ? <div className="text-ochre break-words">{leftOut}</div> : null}
+                  </>
+                }
               />
-            ) : null}
-            {fi && fi.coastNumber !== null ? (
-              <div className="mt-2 text-[12px] text-ink-2">
-                <Info className="mr-1 inline size-3.5 text-ink-3" />
-                Coast FI number today:{" "}
-                <span className="num font-medium">{f.money(fi.coastNumber, true)}</span>
-                {fi.coastReached
-                  ? " — reached: you could stop saving and still hit your FI target by retirement."
-                  : " — not yet reached."}{" "}
-                <span className="text-ink-3">
-                  (25× retirement spending, discounted at {f.percent(fi.realReturn)} real.)
-                </span>
+              <Link to="/progress" aria-label="Open progress history" className="shrink-0 self-end">
+                <Sparkline
+                  values={spark}
+                  width={130}
+                  height={44}
+                  ariaLabel="Net worth history from progress snapshots"
+                />
+              </Link>
+            </div>
+            {on("metrics") ? (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 sm:gap-x-6 xl:grid-cols-5">
+                <Stat
+                  label={fi?.spendingYear ? `Spending in ${fi.spendingYear}` : "Spending"}
+                  value={
+                    fi?.spendingReal !== null && fi?.spendingReal !== undefined
+                      ? f.money(basis === "real" ? fi.spendingReal : (fi.spendingNominal ?? 0))
+                      : "—"
+                  }
+                  sub={basis === "real" ? "Today's money" : "Future money"}
+                />
+                <Stat
+                  label="Retirement"
+                  value={fi?.retireMonth ? fi.retireMonth.slice(0, 4) : "—"}
+                  sub={
+                    fi?.retireMonth
+                      ? formatMonth(fi.retireMonth, f.locale)
+                      : plan
+                        ? "No retirement milestone"
+                        : undefined
+                  }
+                />
+                <Stat
+                  label="Financial independence"
+                  value={fi?.fiYear ?? "—"}
+                  sub={
+                    fi?.yearsToFi !== null && fi?.yearsToFi !== undefined
+                      ? fi.yearsToFi <= 0
+                        ? "Reached"
+                        : `in ${fi.yearsToFi} year${fi.yearsToFi === 1 ? "" : "s"}`
+                      : fi && !fi.hasFiMilestone
+                        ? "No FI milestone in this plan"
+                        : fiTarget
+                          ? `Never reaches ${fiTarget}`
+                          : "Not reached in plan"
+                  }
+                />
+                <Stat
+                  label="Chance of success"
+                  value={
+                    mc
+                      ? f.percent(mc.result.successRate, 0)
+                      : checkedRate !== null
+                        ? f.percent(checkedRate, 0)
+                        : "—"
+                  }
+                  tone={
+                    mc || checkedRate !== null
+                      ? // (i) success bands from Settings → Planning defaults
+                        (
+                          {
+                            positive: "positive",
+                            warning: undefined,
+                            negative: "negative",
+                          } as const
+                        )[successTone(mc ? mc.result.successRate : checkedRate!)]
+                      : undefined
+                  }
+                  sub={
+                    !mc && checkedRate !== null ? (
+                      "At the last check-in"
+                    ) : mc ? (
+                      mc.example ? (
+                        "Example data"
+                      ) : (
+                        <>
+                          {`${mc.result.trials.toLocaleString(f.locale)} trials`}
+                          <ReturnsBasisNote result={mc.result} compact />
+                        </>
+                      )
+                    ) : (
+                      <Link to="/chance" className="underline">
+                        Run it
+                      </Link>
+                    )
+                  }
+                />
+                <Stat
+                  label="Withdrawal rate"
+                  value={
+                    fi?.firstWithdrawalRate !== null && fi?.firstWithdrawalRate !== undefined
+                      ? f.percent(fi.firstWithdrawalRate)
+                      : "—"
+                  }
+                  sub={
+                    fi?.savingsRate !== null && fi?.savingsRate !== undefined && fi.savingsRate > 0
+                      ? `First full retirement year · saving ${f.percent(fi.savingsRate)} now`
+                      : "First full retirement year"
+                  }
+                />
               </div>
             ) : null}
-          </CardBody>
-        </Card>
-      ) : null}
+          </div>
 
-      {on("checkin") ? <ChangesSinceCheckInCard planId={plan?.id} /> : null}
-
-      <div className="grid gap-5 md:grid-cols-2">
-        {on("milestones") ? (
-          <Card>
-            <CardHeader eyebrow="Timeline" title="Upcoming milestones" />
-            <CardBody className="flex flex-col gap-2">
-              {upcoming.length === 0 ? (
-                <div className="text-ink-3">No milestones reached in this plan.</div>
-              ) : null}
-              {upcoming.map((m) => {
-                const y = Number(m.month!.slice(0, 4));
-                return (
-                  <div key={m.milestoneId} className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2">
-                      <Flag className="size-3.5 text-ochre" /> {m.name}
-                    </span>
-                    <span className="num text-[12.5px] text-ink-2">
-                      {formatMonth(m.month!, f.locale)}
-                      <span className="ml-2 text-ink-3">
-                        {y - startYear <= 0 ? "this year" : `in ${y - startYear}y`}
-                      </span>
-                    </span>
-                  </div>
-                );
-              })}
-            </CardBody>
-          </Card>
-        ) : null}
-        {on("warnings") ? (
-          <Card>
-            <CardHeader
-              eyebrow={audit.source === "audit" ? "Assumption audit" : "Simulation warnings"}
-              title="Things to check"
-              actions={
-                <Button size="sm" variant="ghost" asChild>
-                  <Link to="/insights">
-                    Insights <ArrowRight />
-                  </Link>
-                </Button>
-              }
-            />
-            <CardBody className="flex flex-col gap-2">
-              {audit.findings.length === 0 ? (
-                <div className="text-ink-3">Nothing flagged. </div>
-              ) : null}
-              {audit.findings.slice(0, 5).map((x) => (
-                <div key={x.code + x.title} className="flex gap-2 text-[13px]">
-                  <AlertTriangle
-                    className={`mt-0.5 size-3.5 shrink-0 ${x.severity === "critical" ? "text-negative" : x.severity === "warning" ? "text-warning" : "text-ink-3"}`}
+          {on("projection") ? (
+            <Card>
+              <CardHeader
+                eyebrow={plan?.name}
+                title="Projected net worth"
+                actions={
+                  <Button size="sm" variant="ghost" asChild>
+                    <Link to="/results">
+                      Full results <ArrowRight />
+                    </Link>
+                  </Button>
+                }
+              />
+              <CardBody>
+                {isLoading ? <ChartLoading height={260} /> : null}
+                {error ? <ErrorState error={error} title="Simulation failed" /> : null}
+                {result ? (
+                  <ProjectionChart
+                    result={result}
+                    basis={basis}
+                    locale={f.locale}
+                    currency={f.currency}
+                    index={index}
+                    plan={plan}
+                    mode="netWorth"
+                    kind="bar"
+                    compact
+                    legend
+                    height={260}
                   />
-                  <span>
-                    <PrivateText>{x.title}</PrivateText>
-                  </span>
-                </div>
-              ))}
-            </CardBody>
-          </Card>
-        ) : null}
-        {on("balances") ? (
-          <Card>
-            <CardHeader
-              eyebrow="Current finances"
-              title="Assets & liabilities"
-              actions={
-                doc?.finances.asOf ? (
-                  <Badge>As of {formatMonth(doc.finances.asOf, f.locale)}</Badge>
-                ) : null
-              }
-            />
-            <CardBody className="flex flex-col gap-3 py-3">
-              {CATEGORY_ORDER.filter((c) => c !== "real-assets").map((cat) => {
-                const accts = (doc?.finances.accounts ?? []).filter(
-                  (a) => ACCOUNT_TYPE_INFO[a.type].drawdown === cat,
-                );
-                if (!accts.length) return null;
-                return (
-                  <div key={cat}>
-                    <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-3 uppercase tracking-wide">
-                      <span
-                        className="size-2 rounded-[2px]"
-                        style={{ background: categoryColor(theme, cat) }}
-                      />
-                      {CATEGORY_LABEL[cat]}
-                    </div>
-                    {accts.map((a) => (
-                      <div
-                        key={a.id}
-                        className="flex items-center justify-between py-0.5 text-[13px]"
-                      >
-                        <span className="truncate">{a.name}</span>
-                        <span className="num">
-                          {f.moneyIn(a.balance, a.currency ?? f.currency)}
-                        </span>
+                ) : null}
+                {fi && fi.coastNumber !== null ? (
+                  <div className="mt-2 text-[12px] text-ink-2">
+                    <Info className="mr-1 inline size-3.5 text-ink-3" />
+                    Coast FI number today:{" "}
+                    <span className="num font-medium">{f.money(fi.coastNumber, true)}</span>
+                    {fi.coastReached
+                      ? " — reached: you could stop saving and still hit your FI target by retirement."
+                      : " — not yet reached."}{" "}
+                    <span className="text-ink-3">
+                      (25× retirement spending, discounted at {f.percent(fi.realReturn)} real.)
+                    </span>
+                  </div>
+                ) : null}
+              </CardBody>
+            </Card>
+          ) : null}
+
+          {on("checkin") ? <ChangesSinceCheckInCard planId={plan?.id} /> : null}
+
+          <div className="grid gap-5 md:grid-cols-2">
+            {on("milestones") ? (
+              <MilestonesCard upcoming={upcoming} startYear={startYear} locale={f.locale} />
+            ) : null}
+            {on("warnings") ? <ChecksCard audit={audit} /> : null}
+            {on("balances") ? (
+              <Card>
+                <CardHeader
+                  eyebrow="Current finances"
+                  title="Assets & liabilities"
+                  actions={
+                    doc?.finances.asOf ? (
+                      <Badge>As of {formatMonth(doc.finances.asOf, f.locale)}</Badge>
+                    ) : null
+                  }
+                />
+                <CardBody className="flex flex-col gap-3 py-3">
+                  {CATEGORY_ORDER.filter((c) => c !== "real-assets").map((cat) => {
+                    const accts = (doc?.finances.accounts ?? []).filter(
+                      (a) => ACCOUNT_TYPE_INFO[a.type].drawdown === cat,
+                    );
+                    if (!accts.length) return null;
+                    return (
+                      <div key={cat}>
+                        <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-3 uppercase tracking-wide">
+                          <span
+                            className="size-2 rounded-[2px]"
+                            style={{ background: categoryColor(theme, cat) }}
+                          />
+                          {CATEGORY_LABEL[cat]}
+                        </div>
+                        {accts.map((a) => (
+                          <div
+                            key={a.id}
+                            className="flex items-center justify-between py-0.5 text-[13px]"
+                          >
+                            <span className="truncate">{a.name}</span>
+                            <span className="num">
+                              {f.moneyIn(a.balance, a.currency ?? f.currency)}
+                            </span>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                );
-              })}
-              {(doc?.finances.realAssets.length ?? 0) > 0 ? (
-                <div>
-                  <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-3 uppercase tracking-wide">
-                    <span
-                      className="size-2 rounded-[2px]"
-                      style={{ background: categoryColor(theme, "real-assets") }}
-                    />
-                    Property & real assets
-                  </div>
-                  {doc?.finances.realAssets.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex items-center justify-between py-0.5 text-[13px]"
-                    >
-                      <span className="truncate">{r.name}</span>
-                      <span className="num">
-                        {f.moneyIn(r.currentValue, r.currency ?? f.currency)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {now.liabilities > 0 ? (
-                <div>
-                  <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-3 uppercase tracking-wide">
-                    <span className="size-2 rounded-[2px] bg-negative" /> Liabilities
-                  </div>
-                  {doc?.finances.realAssets
-                    .filter((r) => r.loan)
-                    .map((r) => (
-                      <div
-                        key={r.id}
-                        className="flex items-center justify-between py-0.5 text-[13px]"
-                      >
-                        <span className="truncate">{r.name} loan</span>
-                        <span className="num text-negative">
-                          −{f.moneyIn(r.loan!.balance, r.currency ?? f.currency)}
-                        </span>
+                    );
+                  })}
+                  {(doc?.finances.realAssets.length ?? 0) > 0 ? (
+                    <div>
+                      <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-3 uppercase tracking-wide">
+                        <span
+                          className="size-2 rounded-[2px]"
+                          style={{ background: categoryColor(theme, "real-assets") }}
+                        />
+                        Property & real assets
                       </div>
-                    ))}
-                  {doc?.finances.debts.map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex items-center justify-between py-0.5 text-[13px]"
-                    >
-                      <span className="truncate">{d.name}</span>
-                      <span className="num text-negative">
-                        −{f.moneyIn(d.balance, d.currency ?? f.currency)}
-                      </span>
+                      {doc?.finances.realAssets.map((r) => (
+                        <div
+                          key={r.id}
+                          className="flex items-center justify-between py-0.5 text-[13px]"
+                        >
+                          <span className="truncate">{r.name}</span>
+                          <span className="num">
+                            {f.moneyIn(r.currentValue, r.currency ?? f.currency)}
+                          </span>
+                        </div>
+                      ))}
                     </div>
+                  ) : null}
+                  {now.liabilities > 0 ? (
+                    <div>
+                      <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-3 uppercase tracking-wide">
+                        <span className="size-2 rounded-[2px] bg-negative" /> Liabilities
+                      </div>
+                      {doc?.finances.realAssets
+                        .filter((r) => r.loan)
+                        .map((r) => (
+                          <div
+                            key={r.id}
+                            className="flex items-center justify-between py-0.5 text-[13px]"
+                          >
+                            <span className="truncate">{r.name} loan</span>
+                            <span className="num text-negative">
+                              −{f.moneyIn(r.loan!.balance, r.currency ?? f.currency)}
+                            </span>
+                          </div>
+                        ))}
+                      {doc?.finances.debts.map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex items-center justify-between py-0.5 text-[13px]"
+                        >
+                          <span className="truncate">{d.name}</span>
+                          <span className="num text-negative">
+                            −{f.moneyIn(d.balance, d.currency ?? f.currency)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </CardBody>
+              </Card>
+            ) : null}
+            {on("plans") && doc ? (
+              <Card>
+                <CardHeader
+                  eyebrow="Scenarios"
+                  title="Plans"
+                  actions={
+                    <Button size="sm" variant="ghost" asChild>
+                      <Link to="/compare">
+                        Compare <ArrowRight />
+                      </Link>
+                    </Button>
+                  }
+                />
+                <CardBody className="flex flex-col gap-2">
+                  {doc.plans.map((p) => (
+                    <PlanCard key={p.id} plan={p} doc={doc} />
                   ))}
-                </div>
-              ) : null}
-            </CardBody>
-          </Card>
-        ) : null}
-        {on("plans") && doc ? (
-          <Card>
-            <CardHeader
-              eyebrow="Scenarios"
-              title="Plans"
-              actions={
-                <Button size="sm" variant="ghost" asChild>
-                  <Link to="/compare">
-                    Compare <ArrowRight />
-                  </Link>
-                </Button>
-              }
-            />
-            <CardBody className="flex flex-col gap-2">
-              {doc.plans.map((p) => (
-                <PlanCard key={p.id} plan={p} doc={doc} />
-              ))}
-            </CardBody>
-          </Card>
-        ) : null}
-      </div>
-      {on("actions") ? (
-        <Card>
-          <CardHeader eyebrow="Shortcuts" title="Quick actions" />
-          <CardBody className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-            <Quick to="/finances" icon={<Wallet />}>
-              Update balances
-            </Quick>
-            <Quick to="/progress" icon={<Camera />}>
-              Record a snapshot
-            </Quick>
-            <Quick to="/chance" icon={<Dices />}>
-              Run chance of success
-            </Quick>
-            <Quick to="/insights" icon={<SlidersHorizontal />}>
-              Solve & stress-test
-            </Quick>
-            <Quick to="/reports" icon={<Printer />}>
-              Print plan report
-            </Quick>
-          </CardBody>
-        </Card>
-      ) : null}
+                </CardBody>
+              </Card>
+            ) : null}
+          </div>
+          {on("actions") ? (
+            <Card>
+              <CardHeader eyebrow="Shortcuts" title="Quick actions" />
+              <CardBody className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                <Quick to="/finances" icon={<Wallet />}>
+                  Update balances
+                </Quick>
+                <Quick to="/progress" icon={<Camera />}>
+                  Record a snapshot
+                </Quick>
+                <Quick to="/chance" icon={<Dices />}>
+                  Run chance of success
+                </Quick>
+                <Quick to="/insights" icon={<SlidersHorizontal />}>
+                  Solve & stress-test
+                </Quick>
+                <Quick to="/reports" icon={<Printer />}>
+                  Print plan report
+                </Quick>
+              </CardBody>
+            </Card>
+          ) : null}
+        </>
+      )}
     </Page>
   );
 }

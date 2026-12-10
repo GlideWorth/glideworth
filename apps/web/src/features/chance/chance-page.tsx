@@ -37,6 +37,7 @@ import { periodShortLabel } from "../../lib/period";
 import { useResolvedTheme } from "../../lib/theme";
 import { useFormat } from "../../lib/workspace";
 import { successTone, usePrefs } from "../../stores/prefs";
+import { chanceWord } from "./chance-word";
 import { runSimulation } from "../../workers/sim-client";
 import { foreignCurrencies } from "../currency/fx";
 import { cancelDemoChanceRun, useRememberedChance } from "../demo/demo-chance";
@@ -694,16 +695,7 @@ export function ChanceView() {
   const rate = mc?.successRate ?? 0;
   // (i) colour follows the success bands in Settings → Planning defaults.
   const rateColor = `var(--${successTone(rate)})`;
-  const verdict =
-    rate >= 0.9
-      ? "Strong"
-      : rate >= 0.8
-        ? "Good"
-        : rate >= 0.7
-          ? "Fair"
-          : rate >= 0.5
-            ? "At risk"
-            : "Unlikely";
+  const verdict = chanceWord(rate);
   const pctDone = progress.total ? progress.done / progress.total : 0;
 
   return (

@@ -181,6 +181,37 @@ describe("what-if templates and survivor scenarios", () => {
   });
 });
 
+describe("a stored chance of success belongs to the household it read", () => {
+  it("a balance update leaves the plan version alone but drops the stored figure", async () => {
+    // Its own harness: the balance update records progress snapshots the shared one counts.
+    const own = setup({ realEngine: true });
+    try {
+      own.services.households.importDocument(createUkSampleDocument(), {
+        kind: "system",
+        label: "test",
+      });
+      const r = await own.call(`${P}/monte-carlo?wait=100`, { method: "POST", body: {} });
+      expect(r.status).toBe(200);
+      expect(own.services.sim.cachedMonteCarlo("plan-main")).not.toBeNull();
+      const plan = own.services.plans.get("plan-main");
+      const hh = own.services.households.get(plan.householdId);
+      const acct = hh.finances.accounts[0]!;
+      const u = await own.call(`/api/v1/households/${hh.household.id}/balances`, {
+        method: "POST",
+        body: { accounts: [{ accountId: acct.id, balance: acct.balance + 50_000 }] },
+      });
+      expect(u.status, JSON.stringify(u.json)).toBe(200);
+      expect(own.services.plans.get("plan-main").version).toBe(plan.version);
+      // Plan in brief, the dashboard tile and MCP read this: no figure from the old balances.
+      expect(own.services.sim.cachedMonteCarlo("plan-main")).toBeNull();
+      const brief = await own.call<{ confidence: { level: string } }>(`${P}/partner-summary`);
+      expect(brief.json.confidence.level).toBe("unknown");
+    } finally {
+      own.close();
+    }
+  }, 120_000);
+});
+
 describe("solvers and guardrails as jobs on the real engine", () => {
   const run = async (path: string, body: unknown, plan = P) => {
     const r = await post(`${plan}/${path}?wait=100`, body);

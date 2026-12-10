@@ -24,6 +24,7 @@ import { formatMonth } from "../../lib/format";
 import type { makeFormatter } from "../../lib/workspace";
 import { successTone } from "../../stores/prefs";
 import { chanceWord } from "../chance/chance-word";
+import { staleChanceLabel } from "../chance/mc-store";
 import { ChangesSinceCheckInCard } from "../checkins/checkins";
 import type { EntityIndex } from "../results/model";
 import { SimpleProjectionCard, VerdictBanner } from "../results/simple-results";
@@ -50,7 +51,14 @@ export interface SimpleDashboardProps {
   /** Retirement month ("2041-06") from the projection, or null. */
   retireMonth: string | null;
   /** Chance of success: a run in this browser, else the last check-in's (same plan version). */
-  chance: { rate: number; sub: "run" | "example" | "checkin" } | null;
+  chance: {
+    rate: number;
+    sub: "run" | "example" | "checkin";
+    /** Worked out before the latest change to Current finances. */
+    stale?: boolean;
+    /** A fresh run is on its way. */
+    updating?: boolean;
+  } | null;
   upcoming: ProjectionResult["milestones"];
   audit: Parameters<typeof ChecksCard>[0]["audit"];
 }
@@ -192,7 +200,7 @@ function SimpleTiles({
         label="Chance it lasts"
         value={chance ? f.percent(chance.rate, 0) : "—"}
         tone={
-          chance
+          chance && !chance.stale
             ? ({ positive: "positive", warning: undefined, negative: "negative" } as const)[
                 successTone(chance.rate)
               ]
@@ -200,7 +208,9 @@ function SimpleTiles({
         }
         sub={
           chance ? (
-            chance.sub === "example" ? (
+            chance.stale ? (
+              staleChanceLabel(!!chance.updating)
+            ) : chance.sub === "example" ? (
               "Example data"
             ) : chance.sub === "checkin" ? (
               `${chanceWord(chance.rate)} · at your last check-in`

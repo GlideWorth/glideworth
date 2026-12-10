@@ -8,16 +8,21 @@
  * figure computed from the old balances. The plan version covers edits to the plan itself.
  */
 import type { MonteCarloResult } from "@glideworth/core";
+import { useMemo } from "react";
 import { DEMO_KEYS, isDemo } from "../../lib/demo";
+import { householdMark } from "../../lib/household-mark";
+import { useWorkspace } from "../../lib/workspace";
 import { useEditorStore } from "../plan-editor/state/doc-store";
 import type { ChanceRun } from "./mc-store";
+
+export { householdMark };
 
 export interface SavedChance {
   planId: string;
   planVersion: number;
   result: MonteCarloResult;
   at: number;
-  /** Mark of the household's contents when the run finished (absent in the demo's saved run). */
+  /** Mark of the household's contents the run read (absent in runs saved before it existed). */
   householdMark?: string;
 }
 
@@ -25,30 +30,23 @@ export function workspaceChanceKey(householdId: string, planId: string): string 
   return `glideworth:chance:v2:${householdId}:${planId}`;
 }
 
-/** JSON with object keys in a fixed order, so the same contents always give the same text. */
-function canonical(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  if (v && typeof v === "object") {
-    const o = v as Record<string, unknown>;
-    return `{${Object.keys(o)
-      .filter((k) => o[k] !== undefined)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`)
-      .join(",")}}`;
-  }
-  return JSON.stringify(v) ?? "null";
+/** Mark of what a run of `input` reads from the household (see `householdMark`). */
+export function inputMark(input: { household: object; finances: unknown }): string {
+  return householdMark(input.household, input.finances);
 }
 
-/** A short mark of what a Monte Carlo run reads from the household. Not a secret, only a comparison. */
-export function householdMark(household: object, finances: unknown): string {
-  // The save time is set by the server after the contents are already what the run read.
-  const text = canonical({ household: { ...household, updatedAt: undefined }, finances });
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return `${text.length}.${(h >>> 0).toString(36)}`;
+/**
+ * Mark of the household as the analysis pages see it now. A chance run with another mark was
+ * worked out before the latest change to Current finances.
+ */
+export function useHouseholdMark(): string | undefined {
+  const { data } = useWorkspace();
+  const household = data?.doc.household;
+  const finances = data?.doc.finances;
+  return useMemo(
+    () => (household && finances ? householdMark(household, finances) : undefined),
+    [household, finances],
+  );
 }
 
 /** The household open in the editor: its id for the key and the mark of its current contents. */
@@ -108,9 +106,18 @@ export function readSavedChance(planId: string): SavedChance | null {
 /** Persist a finished run. Example previews stay in memory only. */
 export function rememberChanceRun(planId: string, run: ChanceRun): void {
   if (run.example) return;
-  const saved = { planId, planVersion: run.planVersion, result: run.result, at: run.at };
+  const saved = {
+    planId,
+    planVersion: run.planVersion,
+    result: run.result,
+    at: run.at,
+    ...(run.householdMark ? { householdMark: run.householdMark } : {}),
+  };
   if (isDemo()) return writeBlob(DEMO_KEYS.chance, saved);
   const hh = currentHousehold();
   if (!hh) return;
-  writeBlob(workspaceChanceKey(hh.id, planId), { ...saved, householdMark: hh.mark });
+  writeBlob(workspaceChanceKey(hh.id, planId), {
+    ...saved,
+    householdMark: run.householdMark ?? hh.mark,
+  });
 }

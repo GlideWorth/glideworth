@@ -105,10 +105,12 @@ export function reportChance(
   mc: { successRate: number; trials: number; example: boolean } | undefined,
   checkedRate: number | null,
   percent: (v: number) => string,
+  stale = false,
 ): string {
+  const old = stale ? " · out of date: before the latest changes to Current finances" : "";
   if (mc)
-    return `${percent(mc.successRate)}${mc.example ? " (example data)" : ` · ${mc.trials} trials`}`;
-  if (checkedRate !== null) return `${percent(checkedRate)} at the last check-in`;
+    return `${percent(mc.successRate)}${mc.example ? " (example data)" : ` · ${mc.trials} trials`}${old}`;
+  if (checkedRate !== null) return `${percent(checkedRate)} at the last check-in${old}`;
   return "Not run";
 }
 
@@ -122,6 +124,7 @@ export function ReportView() {
   const mc = chance?.run;
   const checkedRate = chance?.sub === "checkin" ? chance.rate : null;
   const fi = result ? fiMetrics(result, plan, doc?.household.people ?? []) : null;
+  const chanceStale = chance?.stale ?? false;
   const cols = useMemo(() => {
     if (!result) return [];
     const all = tableColumns(result, index);
@@ -250,6 +253,7 @@ export function ReportView() {
                         : undefined,
                       checkedRate,
                       (v) => f.percent(v, 0),
+                      chanceStale,
                     ),
                   ],
                 ] as const

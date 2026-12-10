@@ -4,20 +4,28 @@
  *
  * The source is the run remembered for the plan as it is now (`useRememberedChance`: this browser's
  * last run on this plan version, restored from the tab's storage after a reload). Without one, the
- * last check-in's figure when it was taken on this version. This module does not decide when a run
- * goes out of date; `useRememberedChance` and the store do.
+ * last check-in's figure when it was taken on this version. A figure worked out before the latest
+ * change to Current finances is marked `stale` (`chanceFor` and the check-in comparison decide that),
+ * and `updating` while its replacement is being worked out.
  */
 import type { MonteCarloResult } from "@glideworth/core";
 import { useLayoutEffect } from "react";
 import { useChangesSinceCheckin } from "../checkins/checkins";
 import { useRememberedChance } from "../demo/demo-chance";
 import { useEditorStore } from "../plan-editor/state/doc-store";
+import { useWorkspace } from "../../lib/workspace";
 import { readSavedChance } from "./chance-memory";
-import { type ChanceRun, useMcStore } from "./mc-store";
+import { type ChanceRun, type ChanceView, useMcStore } from "./mc-store";
 
-export type PlanChance =
+export type PlanChance = (
   | { sub: "run" | "example"; rate: number; trials: number; run: ChanceRun }
-  | { sub: "checkin"; rate: number; trials: null; run?: undefined };
+  | { sub: "checkin"; rate: number; trials: null; run?: undefined }
+) & {
+  /** Worked out before the latest change to Current finances. */
+  stale: boolean;
+  /** A replacement is being worked out now. */
+  updating: boolean;
+};
 
 /** A stored run, when it was made on this version of the plan. */
 export function runForVersion(
@@ -27,20 +35,28 @@ export function runForVersion(
   return run && planVersion !== undefined && run.planVersion === planVersion ? run : undefined;
 }
 
-/** The last check-in's chance of success, when it was taken on the plan as it is now. */
+/**
+ * The last check-in's chance of success, when it was taken on the plan as it is now; `stale` when
+ * Current finances changed since (`householdChanged` from the check-in comparison).
+ */
 export function checkInChance(
   last: { planVersion: number; successRate: number | null } | null | undefined,
   planVersion: number | undefined,
-): number | null {
-  return last && planVersion !== undefined && last.planVersion === planVersion
-    ? last.successRate
+  householdChanged?: boolean | null,
+): { rate: number; stale: boolean } | null {
+  return last &&
+    planVersion !== undefined &&
+    last.planVersion === planVersion &&
+    last.successRate !== null
+    ? { rate: last.successRate, stale: householdChanged === true }
     : null;
 }
 
 /** What to show: the run for this version, else the check-in's figure for this version, else nothing. */
 export function planChance(
-  run: ChanceRun | undefined,
-  checkedRate: number | null,
+  run: ChanceRun | ChanceView | undefined,
+  checked: { rate: number; stale: boolean } | null,
+  updating = false,
 ): PlanChance | null {
   if (run)
     return {
@@ -48,8 +64,17 @@ export function planChance(
       rate: run.result.successRate,
       trials: run.result.trials,
       run,
+      stale: "stale" in run ? run.stale : false,
+      updating,
     };
-  if (checkedRate !== null) return { sub: "checkin", rate: checkedRate, trials: null };
+  if (checked)
+    return {
+      sub: "checkin",
+      rate: checked.rate,
+      trials: null,
+      stale: checked.stale,
+      updating: false,
+    };
   return null;
 }
 
@@ -57,9 +82,16 @@ export function planChance(
 export function usePlanChance(
   plan: { id: string; version: number } | undefined,
 ): PlanChance | null {
-  const run = useRememberedChance(plan);
-  const lastCheckIn = useChangesSinceCheckin(plan?.id).data?.lastCheckIn;
-  return planChance(run, run ? null : checkInChance(lastCheckIn, plan?.version));
+  // What the pages simulate now: a run that read another household is marked stale.
+  const doc = useWorkspace().data?.doc;
+  const run = useRememberedChance(plan, doc);
+  const since = useChangesSinceCheckin(plan?.id).data;
+  const updating = useMcStore((s) => (plan ? s.demoPhase[plan.id] === "running" : false));
+  return planChance(
+    run,
+    run ? null : checkInChance(since?.lastCheckIn, plan?.version, since?.householdChanged),
+    updating,
+  );
 }
 
 /** A real (not example) run's result, for text that quotes the figure and its trials. */
@@ -87,6 +119,7 @@ export function useRememberedChances(plans: readonly { id: string; version: numb
         planVersion: saved.planVersion,
         example: false,
         at: saved.at,
+        ...(saved.householdMark ? { householdMark: saved.householdMark } : {}),
       });
     }
     // `key` stands for `plans`.

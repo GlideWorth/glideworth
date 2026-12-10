@@ -9,6 +9,7 @@ import type { GlideworthDocument, Plan } from "@glideworth/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useAmountsHidden, useUi } from "../stores/ui";
+import { householdMark } from "./household-mark";
 import { runSimulation } from "../workers/sim-client";
 import { ApiRequestError, loadApi } from "./api-lazy";
 import { type SessionState, sessionAfterUnauthorized } from "./auth";
@@ -157,8 +158,15 @@ export function useActivePlan(): {
 export function useProjection(planId: string | undefined) {
   const { data } = useWorkspace();
   const plan = data?.doc.plans.find((p) => p.id === planId);
+  // Edits to Current finances do not change the plan's version, so the household is in the key too.
+  const household = data?.doc.household;
+  const finances = data?.doc.finances;
+  const mark = useMemo(
+    () => (household && finances ? householdMark(household, finances) : undefined),
+    [household, finances],
+  );
   return useQuery({
-    queryKey: ["projection", data?.source, planId, plan?.version, plan?.updatedAt],
+    queryKey: ["projection", data?.source, planId, plan?.version, plan?.updatedAt, mark],
     enabled: !!data && !!plan,
     queryFn: async () => {
       const { buildSimulationInput } = await import("@glideworth/core");

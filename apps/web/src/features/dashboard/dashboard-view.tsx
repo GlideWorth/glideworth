@@ -48,6 +48,7 @@ import { useUi } from "../../stores/ui";
 import { ChangesSinceCheckInCard } from "../checkins/checkins";
 import { CalculatorHandoffBanner } from "../cloud/handoff-notice";
 import { AssumptionsCard } from "./assumptions-card";
+import { staleChanceLabel } from "../chance/mc-store";
 import { usePlanChance } from "../chance/plan-chance";
 import { auditPlan } from "../results/core-bridge";
 import {
@@ -398,6 +399,8 @@ export function DashboardView() {
   const chance = usePlanChance(plan);
   const mc = chance?.run;
   const checkedRate = chance?.sub === "checkin" ? chance.rate : null;
+  const chanceStale = chance?.stale ?? false;
+  const chanceUpdating = chance?.updating ?? false;
   const primary = doc?.household.people.find((p) => p.role === "primary");
   const accountName = useCloudSession()?.user.name;
   const fi = result ? fiMetrics(result, plan, doc?.household.people ?? []) : null;
@@ -466,7 +469,11 @@ export function DashboardView() {
           previous={prevSnap}
           leftOut={leftOut}
           retireMonth={fi?.retireMonth ?? null}
-          chance={chance ? { rate: chance.rate, sub: chance.sub } : null}
+          chance={
+            chance
+              ? { rate: chance.rate, sub: chance.sub, stale: chanceStale, updating: chanceUpdating }
+              : null
+          }
           upcoming={upcoming}
           audit={audit}
         />
@@ -549,7 +556,7 @@ export function DashboardView() {
                         : "—"
                   }
                   tone={
-                    mc || checkedRate !== null
+                    (mc || checkedRate !== null) && !chanceStale
                       ? // (i) success bands from Settings → Planning defaults
                         (
                           {
@@ -561,7 +568,9 @@ export function DashboardView() {
                       : undefined
                   }
                   sub={
-                    !mc && checkedRate !== null ? (
+                    chanceStale ? (
+                      staleChanceLabel(chanceUpdating)
+                    ) : !mc && checkedRate !== null ? (
                       "At the last check-in"
                     ) : mc ? (
                       mc.example ? (

@@ -119,6 +119,8 @@ describe("finding 11: one chance of success for every page", () => {
       sub: "checkin",
       rate: 0.8,
       trials: null,
+      stale: false,
+      updating: false,
     });
     expect(planChance(undefined, null)).toBeNull();
   });

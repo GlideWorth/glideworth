@@ -387,6 +387,11 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
 - Only the market varies (and, if you switch it on, exchange rates: Chance of success → Settings →
   Exchange-rate risk, a yearly volatility per foreign currency, about 8–10% is typical). Your income,
   spending, tax rules and dates are the plan's, in every trial.
+- A chance of success belongs to the plan **and** your Current finances as they were when it ran. After you
+  change a balance, a person, an exchange rate or anything else in Current finances, the figure is marked
+  "Out of date" (on the dashboard, Chance of success, Compare and the report) and a fresh run starts in the
+  background with the same trials and seed; it replaces the old figure when it finishes. A check-in's figure
+  is marked the same way when your finances changed after the check-in.
 - The **Historical data set** and **Returns** pickers stay in view. What the chosen history is, where it comes
   from (source and licence) and how the returns are used are under **About this data**, closed until you open
   it.

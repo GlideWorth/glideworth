@@ -5,7 +5,7 @@ import type {
   ProjectionResult,
   SimulationInput,
 } from "@glideworth/core";
-import { runForVersion, useRememberedChances } from "../chance/plan-chance";
+import { useRememberedChances } from "../chance/plan-chance";
 import { SimulationOptions } from "@glideworth/core";
 import { useQueries } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -32,7 +32,8 @@ import { useResolvedTheme } from "../../lib/theme";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
 import { runSimulation } from "../../workers/sim-client";
-import { useMcStore } from "../chance/mc-store";
+import { useHouseholdMark } from "../chance/chance-memory";
+import { chanceFor, useMcStore } from "../chance/mc-store";
 import { attempt, bridge, diffFormat } from "../results/core-bridge";
 import { exampleDiff } from "../results/fixtures";
 import { useAnalysis } from "../results/use-analysis";
@@ -124,6 +125,7 @@ export function CompareView() {
   const removeScenario = useScenarioStore((s) => s.remove);
   const setActive = useUi((s) => s.setActivePlan);
   const mcByPlan = useMcStore((s) => s.byPlan);
+  const mark = useHouseholdMark();
   const all = useMemo(() => (doc ? candidates(doc, scenarios) : []), [doc, scenarios]);
   const [ids, setIds] = useState<string[]>([]);
   const [metric, setMetric] = useState<Metric>("netWorth");
@@ -411,13 +413,20 @@ export function CompareView() {
                     {chosen.map((c) => {
                       const e =
                         c.kind === "plan"
-                          ? runForVersion(mcByPlan[c.id], c.plan.version)
+                          ? chanceFor(mcByPlan[c.id], c.plan.version, mark)
                           : undefined;
                       return (
                         <TD key={c.id} numeric className="px-2 sm:px-3">
                           {e ? (
                             <>
-                              {`${f.percent(e.result.successRate, 0)}${e.example ? " (example)" : ""}`}
+                              <span className={e.stale ? "text-ink-3" : undefined}>
+                                {`${f.percent(e.result.successRate, 0)}${e.example ? " (example)" : ""}`}
+                              </span>
+                              {e.stale ? (
+                                <span className="block text-[11px] font-normal text-ink-3">
+                                  out of date
+                                </span>
+                              ) : null}
                               {e.example ? null : (
                                 <ReturnsBasisNote
                                   result={e.result}

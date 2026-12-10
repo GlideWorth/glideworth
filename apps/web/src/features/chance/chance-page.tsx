@@ -41,6 +41,7 @@ import { chanceWord } from "./chance-word";
 import { runSimulation } from "../../workers/sim-client";
 import { foreignCurrencies } from "../currency/fx";
 import { cancelDemoChanceRun, useRememberedChance } from "../demo/demo-chance";
+import { inputMark } from "./chance-memory";
 import { exampleMonteCarlo, exampleTrialMarket } from "../results/fixtures";
 import { useAnalysis } from "../results/use-analysis";
 import { showDemoRunLoading, showNoRunYet } from "./chance-display";
@@ -605,6 +606,40 @@ export function TrialExplorer({
   );
 }
 
+/** Shown above a run worked out before the latest change to Current finances. */
+function StaleChanceNote({
+  updating,
+  onRun,
+  canRun,
+}: {
+  updating: boolean;
+  onRun: () => void;
+  canRun: boolean;
+}) {
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2/60 px-4 py-2.5 text-[12.5px] text-ink-2"
+      role="status"
+    >
+      {updating ? (
+        <>
+          <Loader2 className="size-3.5 animate-spin" /> Your finances changed since this ran.
+          Updating the chance of success…
+        </>
+      ) : (
+        <>
+          <span>
+            Out of date: this was worked out before your latest changes to Current finances.
+          </span>
+          <Button size="sm" variant="secondary" onClick={onRun} disabled={!canRun}>
+            <Play /> Run again
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ChanceView() {
   const { plan, input, result: det, isLoading, error: detError, basis, f, doc } = useAnalysis();
   const simple = useViewMode().mode === "simple";
@@ -622,7 +657,7 @@ export function ChanceView() {
   const [metric, setMetric] = useState<FanMetric>("netWorth");
   const [trial, setTrial] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const stored = useRememberedChance(plan);
+  const stored = useRememberedChance(plan, input);
   const put = useMcStore((s) => s.put);
   const demoPhase = useMcStore((s) => (plan ? s.demoPhase[plan.id] : undefined));
   const mc = stored?.result;
@@ -665,7 +700,13 @@ export function ChanceView() {
           : {}),
         onProgress: (done, total) => setProgress({ done, total }),
       });
-      put(plan.id, { result: r, planVersion: plan.version, example: false, at: Date.now() });
+      put(plan.id, {
+        result: r,
+        planVersion: plan.version,
+        example: false,
+        at: Date.now(),
+        householdMark: inputMark(input),
+      });
       setTrial(null);
       setStatus("done");
     } catch (e) {
@@ -684,11 +725,12 @@ export function ChanceView() {
       planVersion: plan.version,
       example: true,
       at: Date.now(),
+      ...(input ? { householdMark: inputMark(input) } : {}),
     });
     setError(null);
     setStatus("done");
     setTrial(null);
-  }, [det, plan, settings, put]);
+  }, [det, plan, settings, put, input]);
 
   const cats = settings.outcomeCategories;
   const metrics = mc ? availableMetrics(mc) : [];
@@ -840,6 +882,13 @@ export function ChanceView() {
                 the plan.
               </EmptyState>
             </Card>
+          ) : null}
+          {mc && stored?.stale ? (
+            <StaleChanceNote
+              updating={demoPhase === "running" || status === "running"}
+              onRun={run}
+              canRun={!!input && !isLoading}
+            />
           ) : null}
           {mc ? (
             <>

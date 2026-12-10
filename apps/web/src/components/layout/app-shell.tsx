@@ -54,8 +54,8 @@ import { AuthGate, Splash } from "./auth-gate";
 import { GlideworthMark, Wordmark } from "./logo";
 import { DATA_NAV, footerItemFor, hiddenInSimple, type NavItem, navFor, SETTINGS_NAV } from "./nav";
 
-const DemoChanceHost = lazy(() =>
-  import("../../features/demo/demo-chance-host").then((m) => ({ default: m.DemoChanceHost })),
+const ChanceHost = lazy(() =>
+  import("../../features/demo/demo-chance-host").then((m) => ({ default: m.ChanceHost })),
 );
 import { NextSteps } from "./next-steps";
 import { PlanSwitcher } from "./plan-switcher";
@@ -956,11 +956,9 @@ function Frame() {
       data-app-frame
       className="flex h-dvh overflow-hidden bg-bg pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-ink"
     >
-      {isDemo() ? (
-        <Suspense fallback={null}>
-          <DemoChanceHost />
-        </Suspense>
-      ) : null}
+      <Suspense fallback={null}>
+        <ChanceHost />
+      </Suspense>
       <Sidebar />
       <NavDrawer />
       <div className="flex min-w-0 flex-1 flex-col">

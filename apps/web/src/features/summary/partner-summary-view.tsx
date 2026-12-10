@@ -8,6 +8,7 @@
  * been worked out while the dashboard shows it. The server's copy (`GET /plans/{id}/partner-summary`)
  * is the fallback when the browser cannot build it.
  */
+import { useHouseholdMark } from "../chance/chance-memory";
 import {
   buildPartnerSummary,
   type PartnerSummarySurvivorRun,
@@ -92,6 +93,7 @@ export function PartnerSummaryView() {
   const qc = useQueryClient();
   const fromApi = workspace?.source === "api";
   const planId = plan?.id;
+  const mark = useHouseholdMark();
 
   const mc = realRunResult(usePlanChance(plan));
   const local = useMemo(
@@ -101,7 +103,8 @@ export function PartnerSummaryView() {
   );
   const useRemote = fromApi && !local && !isLoading;
   const remote = useQuery({
-    queryKey: ["partner-summary", planId, plan?.version],
+    // The server's summary reads the chance of success stored for this plan AND household version.
+    queryKey: ["partner-summary", planId, plan?.version, mark],
     enabled: useRemote && !!planId,
     queryFn: () => api.partnerSummary(planId!),
   });

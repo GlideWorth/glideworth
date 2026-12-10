@@ -12,6 +12,28 @@ export interface ChanceRun {
   planVersion: number;
   example: boolean;
   at: number;
+  /**
+   * Mark of the household and current finances the run read (chance-memory `householdMark`).
+   * The plan version covers plan edits; this covers balances, people, exchange rates and the rest
+   * of Current finances, which do not change the plan version.
+   */
+  householdMark?: string;
+}
+
+/** A run for the plan as it is now (`stale` when the household changed since it ran). */
+export type ChanceView = ChanceRun & { stale: boolean };
+
+/**
+ * The run to show for a plan: none when it belongs to another plan version, marked `stale` when
+ * Current finances changed since it ran (or the run predates the mark).
+ */
+export function chanceFor(
+  run: ChanceRun | undefined,
+  planVersion: number | undefined,
+  householdMark: string | undefined,
+): ChanceView | undefined {
+  if (!run || planVersion === undefined || run.planVersion !== planVersion) return undefined;
+  return { ...run, stale: householdMark !== undefined && run.householdMark !== householdMark };
 }
 
 /** Where the demo's automatic run is. Absent means it has not reported yet. */
@@ -39,3 +61,8 @@ export const useMcStore = create<McStore>()((set) => ({
       return { demoPhase };
     }),
 }));
+
+/** The sub-line of a chance-of-success figure worked out before the latest finances change. */
+export function staleChanceLabel(updating: boolean): string {
+  return updating ? "Updating for your latest changes…" : "Out of date: before your latest changes";
+}

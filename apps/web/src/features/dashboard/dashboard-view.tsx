@@ -503,7 +503,7 @@ export function DashboardView() {
       ) : (
         <>
           <div className="grid gap-5 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card md:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <Stat
                 label="Net worth today"
                 value={f.money(now.netWorth, true)}

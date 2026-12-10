@@ -38,6 +38,8 @@ import {
   yearTicks,
 } from "../src/features/plan-editor/preview/time-axis";
 import type { HistoryEntry } from "../src/features/plan-editor/state/doc-store";
+import { EngineNotes } from "../src/features/plan-editor/preview/preview-panel";
+import { usePreview } from "../src/features/plan-editor/preview/use-live-projection";
 import { timeContext } from "../src/features/plan-editor/state/resolve";
 
 const mutate = vi.fn();
@@ -327,5 +329,28 @@ describe("milestone names on the line", () => {
       ["Mortgage paid off", false],
       ["Sam's Retirement", true],
     ]);
+  });
+});
+
+describe("engine notes under the timeline", () => {
+  it("take no row when there is nothing to say, and never repeat the header's Results link", () => {
+    const { result } = run(plan);
+    usePreview.setState({ result: { ...result, warnings: [] } });
+    const notes = () =>
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(EngineNotes, { plan }),
+      );
+    const empty = render(notes());
+    expect(empty.container.innerHTML).toBe("");
+    cleanup();
+    usePreview.setState({
+      result: { ...result, warnings: [{ code: "NOTE", message: "A note from the engine" }] },
+    } as never);
+    const noted = render(notes());
+    expect(noted.getByText(/1 note from the engine/)).toBeTruthy();
+    expect(noted.queryByText(/Full results/)).toBeNull();
+    usePreview.setState({ result: null });
   });
 });

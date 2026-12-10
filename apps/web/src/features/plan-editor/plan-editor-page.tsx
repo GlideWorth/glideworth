@@ -193,13 +193,24 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
     [doc, plan, tctx],
   );
 
+  /** The sections sit below the chart and timeline: bring the chosen one up when it is out of sight. */
+  const showSection = () =>
+    requestAnimationFrame(() => {
+      const el = document.getElementById("plan-section");
+      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6)
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
   const go = (s: SectionId) => {
     if (s === "timeline") {
       setTimelineCollapsed(false);
       document
         .getElementById("plan-timeline")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else setSection(s);
+    } else {
+      setSection(s);
+      showSection();
+    }
   };
 
   useConsumeIntent((i: Intent) => {
@@ -280,92 +291,93 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
       >
         <ConflictBanner entity={planKey(plan.id)} what="This plan" />
         <ValidationSummary plan={plan} onOpen={setOpen} onSection={setSection} />
-        {/* Pinned while the sections below scroll; the page background hides what passes under it. */}
-        <div
-          ref={measure}
-          className="sticky top-0 z-20 -mx-4 bg-bg px-4 pt-2 pb-1 sm:-mx-6 sm:px-6"
+        <T.Root
+          value={section}
+          onValueChange={(v) => setSection(v as SectionId)}
+          className="flex min-w-0 flex-col gap-5"
         >
-          <PlanCanvas plan={plan} tctx={tctx} scale={scale} />
-        </div>
-        <div id="plan-timeline" className="-mt-3 scroll-mt-64">
-          <Timeline
-            plan={plan}
-            tctx={tctx}
-            scale={scale}
-            fx={fx}
-            showFlowOrder={section === "flows"}
-            onOpen={onTimeline}
-            collapsed={timelineCollapsed}
-            onToggle={() => setTimelineCollapsed((v) => !v)}
-          />
-        </div>
-        <EngineNotes plan={plan} />
-        <div className="grid items-start gap-5">
-          <T.Root
-            value={section}
-            onValueChange={(v) => setSection(v as SectionId)}
-            orientation="vertical"
-            className="grid min-w-0 items-start gap-4 lg:grid-cols-[168px_minmax(0,1fr)]"
+          {/* Pinned while the page scrolls: the sections to edit, then the chart they change. The
+              page background hides what passes under it. */}
+          <div
+            ref={measure}
+            className="sticky top-0 z-20 -mx-4 bg-bg px-4 pt-2 pb-1 sm:-mx-6 sm:px-6"
           >
             <T.List
               aria-label="Plan sections"
-              className="-mx-1 flex gap-0.5 overflow-x-auto px-1 pb-1 lg:sticky lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
-              style={{ top: pinnedHeight + 12 }}
+              className="-mx-1 mb-2 flex gap-0.5 overflow-x-auto px-1 pb-1"
             >
               {nav.map((s) => (
                 <T.Trigger
                   key={s.id}
                   value={s.id}
+                  onClick={showSection}
                   className="shrink-0 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium whitespace-nowrap pointer-coarse:min-h-11 text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-card"
                 >
-                  <span className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
                     {s.label}
                     <SectionCount plan={plan} id={s.id} />
                   </span>
                 </T.Trigger>
               ))}
             </T.List>
-            <div className="flex min-w-0 flex-col gap-5">
-              <T.Content value="milestones" className="flex flex-col gap-5 outline-none">
-                <MilestonesSection onOpen={(id) => setOpen({ kind: "milestone", id })} />
-              </T.Content>
-              <T.Content value="income" className="flex flex-col gap-5 outline-none">
-                <EventsSection kind="income" onOpen={(id) => setOpen({ kind: "income", id })} />
-              </T.Content>
-              <T.Content value="expenses" className="flex flex-col gap-5 outline-none">
-                <EventsSection kind="expense" onOpen={(id) => setOpen({ kind: "expense", id })} />
-              </T.Content>
-              <T.Content value="flows" className="flex flex-col gap-5 outline-none">
-                <FlowsSection onOpen={(id) => setOpen({ kind: "flow", id })} />
-              </T.Content>
-              <T.Content value="accounts" className="flex flex-col gap-5 outline-none">
-                <AccountsSection />
-              </T.Content>
-              <T.Content value="assets" className="flex flex-col gap-5 outline-none">
-                <AssetsSection />
-              </T.Content>
-              <T.Content value="withdrawals" className="flex flex-col gap-5 outline-none">
-                <WithdrawalsSection />
-              </T.Content>
-              <T.Content value="assumptions" className="flex flex-col gap-5 outline-none">
-                <AssumptionsSection />
-              </T.Content>
-              <T.Content value="taxes" className="flex flex-col gap-5 outline-none">
-                <TaxesSection />
-              </T.Content>
-              <T.Content value="montecarlo" className="flex flex-col gap-5 outline-none">
-                <MonteCarloSection />
-              </T.Content>
-              <T.Content value="whatif" className="flex flex-col gap-5 outline-none">
-                <WhatIfPanel plan={plan} />
-              </T.Content>
-              <T.Content value="details" className="flex flex-col gap-5 outline-none">
-                <DetailsSection plan={plan} />
-              </T.Content>
-            </div>
-          </T.Root>
-          {/* Mounted only where it is visible: a hidden chart has no size to draw into. */}
-        </div>
+            <PlanCanvas plan={plan} tctx={tctx} scale={scale} />
+          </div>
+          <div id="plan-timeline" className="-mt-3 scroll-mt-64">
+            <Timeline
+              plan={plan}
+              tctx={tctx}
+              scale={scale}
+              fx={fx}
+              showFlowOrder={section === "flows"}
+              onOpen={onTimeline}
+              collapsed={timelineCollapsed}
+              onToggle={() => setTimelineCollapsed((v) => !v)}
+            />
+          </div>
+          <EngineNotes plan={plan} />
+          <div
+            id="plan-section"
+            className="flex min-w-0 flex-col gap-5"
+            style={{ scrollMarginTop: pinnedHeight + 12 }}
+          >
+            <T.Content value="milestones" className="flex flex-col gap-5 outline-none">
+              <MilestonesSection onOpen={(id) => setOpen({ kind: "milestone", id })} />
+            </T.Content>
+            <T.Content value="income" className="flex flex-col gap-5 outline-none">
+              <EventsSection kind="income" onOpen={(id) => setOpen({ kind: "income", id })} />
+            </T.Content>
+            <T.Content value="expenses" className="flex flex-col gap-5 outline-none">
+              <EventsSection kind="expense" onOpen={(id) => setOpen({ kind: "expense", id })} />
+            </T.Content>
+            <T.Content value="flows" className="flex flex-col gap-5 outline-none">
+              <FlowsSection onOpen={(id) => setOpen({ kind: "flow", id })} />
+            </T.Content>
+            <T.Content value="accounts" className="flex flex-col gap-5 outline-none">
+              <AccountsSection />
+            </T.Content>
+            <T.Content value="assets" className="flex flex-col gap-5 outline-none">
+              <AssetsSection />
+            </T.Content>
+            <T.Content value="withdrawals" className="flex flex-col gap-5 outline-none">
+              <WithdrawalsSection />
+            </T.Content>
+            <T.Content value="assumptions" className="flex flex-col gap-5 outline-none">
+              <AssumptionsSection />
+            </T.Content>
+            <T.Content value="taxes" className="flex flex-col gap-5 outline-none">
+              <TaxesSection />
+            </T.Content>
+            <T.Content value="montecarlo" className="flex flex-col gap-5 outline-none">
+              <MonteCarloSection />
+            </T.Content>
+            <T.Content value="whatif" className="flex flex-col gap-5 outline-none">
+              <WhatIfPanel plan={plan} />
+            </T.Content>
+            <T.Content value="details" className="flex flex-col gap-5 outline-none">
+              <DetailsSection plan={plan} />
+            </T.Content>
+          </div>
+        </T.Root>
       </Page>
       <EventSheet
         kind="income"

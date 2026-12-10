@@ -1,11 +1,10 @@
 /**
- * Below the plan editor's chart and timeline: the engine's notes on this projection and a link to
- * the full results. The chart itself is plan-canvas.tsx.
+ * Below the plan editor's chart and timeline: the engine's notes on this projection (nothing when
+ * there are none; the page header already links to Results). The chart itself is plan-canvas.tsx.
  */
 
 import type { Plan } from "@glideworth/core";
-import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { formatWarning } from "../../../lib/warning-text";
 import { useFormat } from "../../../lib/workspace";
@@ -21,6 +20,7 @@ export function EngineNotes({ plan }: { plan: Plan | undefined }) {
   const basis = useUi((s) => s.basis);
   const f = useFormat();
   const warnings = (result?.warnings ?? []).filter((w) => w.code !== "SHORTFALL");
+  if (!warnings.length) return null;
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
       {warnings.length ? (
@@ -64,12 +64,6 @@ export function EngineNotes({ plan }: { plan: Plan | undefined }) {
           ) : null}
         </div>
       ) : null}
-      <Link
-        to="/results"
-        className="ml-auto inline-flex items-center gap-1 py-2 text-[12px] font-medium text-accent hover:underline"
-      >
-        Full results <ArrowRight className="size-3.5" />
-      </Link>
     </div>
   );
 }

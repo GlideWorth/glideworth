@@ -61,6 +61,19 @@ describe("buildPartnerSummary", () => {
     for (const t of sentences(summary)) expect(t).not.toMatch(/\d\.\d{2,}/);
   });
 
+  it("groups counts and writes whole-year ages", () => {
+    const s = buildPartnerSummary({
+      input: b.input,
+      result,
+      monteCarlo: { ...monteCarlo, trials: 1000 },
+      survivors: b.survivors.map((x) => ({ ...x, age: x.age + 1 / 6 })),
+      findings: b.findings,
+    });
+    expect(s.figures.find((f) => f.id === "trials")?.display).toBe("1,000");
+    expect(s.confidence.text).toMatch(/1,000/);
+    for (const t of sentences(s)) expect(t).not.toMatch(/\d+\.\d/);
+  });
+
   it("each figure equals the engine field it names", () => {
     const by = Object.fromEntries(summary.figures.map((f) => [f.id, f]));
     expect(by.retirementYear?.value).toBe(result.summary.retirementYear);

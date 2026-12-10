@@ -2,6 +2,7 @@
  * One-at-a-time sensitivity (tornado chart data): move each key assumption down and up, re-run, and
  * record the outcome. Every bar carries the plan patches it used, so the UI can "apply" a bar.
  */
+import { ageInYears } from "../ages.js";
 import { parseMonth } from "../engine/dates.js";
 import { type ProjectionResult, type SimulationInput, toBasis } from "../engine/types.js";
 import { fmtPercent, pluralDuration } from "../insights/format.js";
@@ -157,8 +158,8 @@ export function defaultSensitivityVariables(
     out.push({
       id: `lifeExpectancy:${m.id}`,
       label: m.name,
-      low: { label: `age ${c.age - le}`, patch: mk(c.age - le) },
-      high: { label: `age ${c.age + le}`, patch: mk(c.age + le) },
+      low: { label: `age ${ageInYears(c.age - le)}`, patch: mk(c.age - le) },
+      high: { label: `age ${ageInYears(c.age + le)}`, patch: mk(c.age + le) },
     });
   }
   return out;

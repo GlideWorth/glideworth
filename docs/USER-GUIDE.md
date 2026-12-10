@@ -33,7 +33,10 @@ plan over time.
 **Plan.** A scenario built on top of your finances: milestones, income, expenses, savings flows,
 assumptions, tax settings and withdrawal rules. You can have many plans (retire at 60, retire at 57, downsize
 at 70). A plan keeps a version history; every change is a new version you can go back to. A **branch** is a
-plan that stores only its differences from a parent and follows the parent when it changes.
+plan that stores only its differences from a parent and follows the parent when it changes. One plan is the
+**main plan**: the one the dashboard and every summary show. You can archive any other plan (it is kept with
+its history and hidden from the lists); to archive the main plan, make another plan main first. The web app, the
+API (`409 MAIN_PLAN`) and the assistant tools all refuse to archive the main plan.
 
 **Milestones.** Named moments the plan hangs things on: "Retirement" (say, at age 60), "Mortgage paid off",
 "Life expectancy", "Financial independence" (say, when investments reach 25 times your spending). A milestone
@@ -350,6 +353,16 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
   which is one reason two planners give different answers for the same inputs.
 - The first year's amounts equal what you entered; later years grow by inflation (or by the change you set).
   Amounts entered in today's money are inflated to the year they are paid.
+- **Money from a sale.** When a home or other asset is sold (on its sale date, or by **Sell if needed** to cover
+  a shortfall), what is left after fees and the loan is paid into your accounts. That is not saving, so Results
+  shows it as **Sale money saved**: its own column in the table, its own band in the cash-flow chart and its own
+  figure in the year detail, which also says "… from selling Home went into the household's accounts".
+  **Contributions** and **Saved** count only what was put away out of income. The cash-flow page's **Saved**
+  tile says how much of it came from sales and windfalls.
+- **Ages in sentences.** Ages worked out from a birth month are whole years, rounded down: someone 90 years and
+  2 months old is "90". Ages you set in a plan or that a rule sets keep their months, in words: "retire at 55
+  and 6 months", "penalty-free from 59 and 6 months". Money in sentences uses your household's own currency
+  style, so a US plan says "$645,897", never "US$645,897", in the app, the API and the assistant tools alike.
 
 ### Tax years
 

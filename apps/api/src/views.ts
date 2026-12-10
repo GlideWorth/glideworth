@@ -1,5 +1,6 @@
 /** Compact, agent- and client-friendly projections of engine/stochastic results. Pure functions. */
 import {
+  ageAsSet,
   type DifferenceAttribution,
   financeNames,
   fmtMoney,
@@ -201,12 +202,13 @@ export function mcHeadline(r: MonteCarloResult): string {
   const failed = r.trials - Math.round(r.successRate * r.trials);
   const years = r.failureYearHistogram ?? [];
   const basis = r.returnsAdjustment ? ` ${r.returnsAdjustment.label}` : "";
+  const count = (n: number) => n.toLocaleString("en-US");
   if (!failed)
-    return `${pct} chance of success: none of the ${r.trials} trials ran short of money.${basis}`;
+    return `${pct} chance of success: none of the ${count(r.trials)} trials ran short of money.${basis}`;
   const first = years[0];
   const peak = [...years].sort((a, b) => b.count - a.count)[0];
   return (
-    `${pct} chance of success: ${failed} of ${r.trials} trials ran short` +
+    `${pct} chance of success: ${count(failed)} of ${count(r.trials)} trials ran short` +
     (first && peak ? ` (earliest in ${first.year}, most often in ${peak.year}).` : ".") +
     basis
   );
@@ -327,9 +329,9 @@ export function describeDate(d: DateLike | undefined, ctx: PlanViewContext = {})
     case "date":
       return at === null ? `${d.date}${off}` : formatMonth(at);
     case "age":
-      return `${d.personId} age ${d.age}${off}${at === null ? "" : ` (${formatMonth(at)})`}`;
+      return `${d.personId} age ${typeof d.age === "number" ? ageAsSet(d.age) : String(d.age)}${off}${at === null ? "" : ` (${formatMonth(at)})`}`;
     case "dependentAge":
-      return `dependent ${d.dependentId} age ${d.age}${off}`;
+      return `dependent ${d.dependentId} age ${typeof d.age === "number" ? ageAsSet(d.age) : String(d.age)}${off}`;
     case "milestone":
       return `milestone ${d.milestoneId}${off}`;
     default:

@@ -3,7 +3,13 @@
  * milestone with an offset. Shows the resolved meaning in words so users always know what "end"
  * means.
  */
-import type { DateRef, Dependent, Milestone, Person } from "@glideworth/core";
+import {
+  ageAsSet,
+  type DateRef,
+  type Dependent,
+  type Milestone,
+  type Person,
+} from "@glideworth/core";
 import { Input } from "./input";
 import { NumberInput } from "./number-input";
 import { Select } from "./select";
@@ -179,9 +185,9 @@ export function describeDateRef(
     case "date":
       return `${ref.date}${off}`;
     case "age":
-      return `${people.find((p) => p.id === ref.personId)?.name ?? "?"} age ${ref.age}${off}`;
+      return `${people.find((p) => p.id === ref.personId)?.name ?? "?"} age ${ageAsSet(ref.age)}${off}`;
     case "dependentAge":
-      return `${dependents.find((d) => d.id === ref.dependentId)?.name ?? "?"} age ${ref.age}${off}`;
+      return `${dependents.find((d) => d.id === ref.dependentId)?.name ?? "?"} age ${ageAsSet(ref.age)}${off}`;
     case "milestone":
       return `${milestones.find((m) => m.id === ref.milestoneId)?.name ?? "?"}${off}`;
   }

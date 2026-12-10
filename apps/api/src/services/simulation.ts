@@ -319,11 +319,8 @@ export class SimulationService {
   ) {
     const base = this.projection(basePlanId, { trace: "summary" });
     const other = this.projection(otherPlanId, { trace: "summary" });
-    const diff = this.deps.diffPlans(
-      base.plan,
-      other.plan,
-      this.households.diffNames(base.plan.householdId),
-    );
+    const names = this.households.diffNames(base.plan.householdId);
+    const diff = this.deps.diffPlans(base.plan, other.plan, names);
     let attribution: DifferenceAttribution | undefined;
     if (o.attribute) {
       const { input } = this.inputFor(basePlanId, { trace: "off" });
@@ -335,7 +332,10 @@ export class SimulationService {
         diff,
       })) as DifferenceAttribution;
     }
-    const explanation = this.deps.explainDifference(base.result, other.result, diff, attribution);
+    const explanation = this.deps.explainDifference(base.result, other.result, diff, attribution, {
+      ...(names.currency ? { currency: names.currency } : {}),
+      ...(names.locale ? { locale: names.locale } : {}),
+    });
     return {
       basePlanId,
       otherPlanId,
@@ -609,11 +609,8 @@ export class SimulationService {
         cached: r.cached,
       })),
       differences: runs.slice(1).map((r) => {
-        const diff = this.deps.diffPlans(
-          base.plan,
-          r.plan,
-          this.households.diffNames(base.plan.householdId),
-        );
+        const names = this.households.diffNames(base.plan.householdId);
+        const diff = this.deps.diffPlans(base.plan, r.plan, names);
         return {
           planId: r.id,
           changes: diff.changes.map((c) => c.description),
@@ -625,7 +622,12 @@ export class SimulationService {
             r.result.summary.lifetimeTaxesReal - base.result.summary.lifetimeTaxesReal,
           ),
           ...(explain
-            ? { explanation: this.deps.explainDifference(base.result, r.result, diff) }
+            ? {
+                explanation: this.deps.explainDifference(base.result, r.result, diff, undefined, {
+                  ...(names.currency ? { currency: names.currency } : {}),
+                  ...(names.locale ? { locale: names.locale } : {}),
+                }),
+              }
             : {}),
         };
       }),

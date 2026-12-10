@@ -27,6 +27,7 @@ import {
 } from "../../components/charts/palette";
 import { conv, measureOf, type YearViewOptions } from "../../lib/money";
 import { periodShortLabel } from "../../lib/period";
+import { saleMoneySaved, savedExceptSales } from "./sale-money";
 
 export { conv };
 
@@ -412,7 +413,15 @@ export function modeSeries(
             name: "Contributions",
             color: roleColor(pal.theme, "savings", pal.negative),
             stack: "pos",
-            values: P.map((p) => fl(p, p.totals.contributions)),
+            values: P.map((p) => fl(p, savedExceptSales(p))),
+          },
+          {
+            id: "saleSaved",
+            name: "Sale money saved",
+            color: roleColor(pal.theme, "savings", pal.negative),
+            stack: "pos",
+            hatch: true,
+            values: P.map((p) => fl(p, saleMoneySaved(p))),
           },
           {
             id: "withdrawals",
@@ -642,7 +651,26 @@ export function tableColumns(result: ProjectionResult, index: EntityIndex): Colu
     t("expenses", "Expenses"),
     t("spending", "Spending", true),
     t("taxes", "Taxes", true),
-    t("contributions", "Contributions", true),
+    {
+      // Money paid into accounts out of income. Proceeds from selling a home or other asset are
+      // in their own column: the engine counts them as contributions, but they are not saving.
+      id: "contributions",
+      label: "Contributions",
+      group: "Totals",
+      kind: "money",
+      measure: measureOf("contributions"),
+      get: savedExceptSales,
+      defaultOn: true,
+    },
+    {
+      id: "saleSaved",
+      label: "Sale money saved",
+      group: "Totals",
+      kind: "money",
+      measure: "flow",
+      get: saleMoneySaved,
+      defaultOn: result.periods.some((p) => saleMoneySaved(p) > 0.5),
+    },
     t("withdrawals", "Withdrawals", true),
     t("shortfall", "Shortfall"),
     {

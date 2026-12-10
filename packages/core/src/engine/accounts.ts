@@ -14,6 +14,7 @@
  *     earlyWithdrawal toggle is on and the owner is under the qualified age. A UK LISA early
  *     withdrawal pays the 25% government charge on the whole amount.
  */
+import { ageAsSet, ageInYears } from "../ages.js";
 import type { AccountBehaviour } from "../schema/accounts.js";
 import { pickYear } from "../tax/common.js";
 import { UK_PENSION_ACCESS, UK_TAX_YEARS, ukNormalMinimumPensionAge } from "../tax/data/uk.js";
@@ -561,7 +562,7 @@ export function withdraw(
       severity: "warning",
       ...moneyWarning(
         ctx.household,
-        `In ${ps.bounds.year}, {withdrawn} was withdrawn from ${a.def.name} at age ${age.toFixed(1)}${qAge === null ? "" : `, before its penalty-free age of ${qAge.toFixed(1)}`}, so a ${(rate * 100).toFixed(0)}% early-withdrawal penalty applies.`,
+        `In ${ps.bounds.year}, {withdrawn} was withdrawn from ${a.def.name} at age ${ageInYears(age)}${qAge === null ? "" : `, before its penalty-free age of ${ageAsSet(qAge)}`}, so a ${(rate * 100).toFixed(0)}% early-withdrawal penalty applies.`,
         [{ token: "withdrawn", nominal: w, measure: "flow" }],
       ),
       periodIndex: ps.bounds.index,
@@ -577,7 +578,7 @@ export function withdraw(
     warnOnce(ctx, `early-unpenalised:${a.def.id}`, {
       code: "ASSUMPTION",
       severity: "info",
-      message: `In ${ps.bounds.year}, ${a.def.name} is drawn at age ${age.toFixed(1)}, before its qualified age, with early-withdrawal penalties switched off, so no penalty is charged.`,
+      message: `In ${ps.bounds.year}, ${a.def.name} is drawn at age ${ageInYears(age)}, before its qualified age, with early-withdrawal penalties switched off, so no penalty is charged.`,
       periodIndex: ps.bounds.index,
       refs: [a.def.id],
     });

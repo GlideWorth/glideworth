@@ -2,6 +2,7 @@
  * Plain-English formatting for insights (diff descriptions, explanations, audit messages).
  * Uses Intl only; never hard-codes a currency symbol.
  */
+import { ageAsSet } from "../ages.js";
 import type { Amount, Frequency } from "../schema/primitives.js";
 import type { DateRef, RateSpec, TimeRange } from "../schema/time.js";
 
@@ -19,8 +20,28 @@ export interface FormatContext {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/**
+ * The locale for text written without one: the one whose own currency `currency` is, so a US
+ * household reads "$1,200" (en-GB would write "US$1,200"). Pass the household's locale when known.
+ */
+const CURRENCY_LOCALE: Record<string, string> = {
+  USD: "en-US",
+  GBP: "en-GB",
+  CAD: "en-CA",
+  AUD: "en-AU",
+  NZD: "en-NZ",
+  AED: "en-AE",
+  EUR: "en-IE",
+  INR: "en-IN",
+  SGD: "en-SG",
+  ZAR: "en-ZA",
+};
+export function defaultLocale(currency?: string): string {
+  return (currency && CURRENCY_LOCALE[currency]) ?? "en-GB";
+}
+
 export function fmtMoney(value: number, ctx: FormatContext = {}): string {
-  const locale = ctx.locale ?? "en-GB";
+  const locale = ctx.locale ?? defaultLocale(ctx.currency);
   const frac = Math.abs(value) >= 100 || Number.isInteger(value) ? 0 : 2;
   try {
     if (ctx.currency)
@@ -37,14 +58,16 @@ export function fmtMoney(value: number, ctx: FormatContext = {}): string {
 }
 
 export function fmtPercent(rate: number, ctx: FormatContext = {}): string {
-  return new Intl.NumberFormat(ctx.locale ?? "en-GB", {
+  return new Intl.NumberFormat(ctx.locale ?? defaultLocale(ctx.currency), {
     style: "percent",
     maximumFractionDigits: Math.abs(rate * 100 - Math.round(rate * 100)) < 1e-9 ? 0 : 2,
   }).format(rate);
 }
 
 export function fmtNumber(v: number, ctx: FormatContext = {}, digits = 2): string {
-  return new Intl.NumberFormat(ctx.locale ?? "en-GB", { maximumFractionDigits: digits }).format(v);
+  return new Intl.NumberFormat(ctx.locale ?? defaultLocale(ctx.currency), {
+    maximumFractionDigits: digits,
+  }).format(v);
 }
 
 export const FREQUENCY_PHRASE: Record<Frequency, string> = {
@@ -97,8 +120,9 @@ export function personName(id: string, ctx: FormatContext): string | undefined {
   return ctx.people?.[id];
 }
 
-export function fmtAge(age: number, ctx: FormatContext = {}): string {
-  return fmtNumber(age, ctx, 1);
+/** An age as set in a plan ("55", "55 and 6 months"); see `ageAsSet`. */
+export function fmtAge(age: number, _ctx: FormatContext = {}): string {
+  return ageAsSet(age);
 }
 
 export function fmtDateRef(ref: DateRef, ctx: FormatContext = {}): string {

@@ -6,6 +6,7 @@
  * appears in any sentence is listed in `figures` with the result field it was read from, so a test (and a
  * reviewer) can check each one against its source. Missing inputs give "not run yet" sentences, never a guess.
  */
+import { ageInYears } from "../ages.js";
 import {
   agesAtMilestone,
   retirementMilestone,
@@ -15,7 +16,7 @@ import { type ProjectionResult, type SimulationInput, toBasis } from "../engine/
 import type { Plan } from "../schema/plan.js";
 import type { RateSpec } from "../schema/time.js";
 import type { Finding } from "./contracts.js";
-import { type FormatContext, fmtMoney, fmtPercent } from "./format.js";
+import { type FormatContext, fmtMoney, fmtNumber, fmtPercent } from "./format.js";
 import { survivorScenario } from "./scenarios.js";
 
 /** Ages at which each partner's death is evaluated (the defaults of `survivorScenarios`). */
@@ -209,7 +210,8 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
     let display: string;
     if (kind === "money") display = fmtMoney(roundForPartner(value), fmt);
     else if (kind === "percent") display = fmtPercent(wholePercent(value), { locale });
-    else if (kind === "age") display = String(Math.floor(value));
+    else if (kind === "age") display = ageInYears(value);
+    else if (kind === "count") display = fmtNumber(value, { locale }, 0);
     else display = String(value);
     figures.push({ id, display, value, kind, source });
     return display;
@@ -400,7 +402,7 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
       assumptions.push({
         label: `${nameOf(pid)} lives to`,
         // Ages are fractional when the milestone falls between birthdays; people count whole years.
-        value: String(Math.floor(r.ages[pid])),
+        value: ageInYears(r.ages[pid]),
         source: `projection.milestones[${m.id}].ages.${pid}`,
       });
   }

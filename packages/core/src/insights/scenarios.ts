@@ -2,6 +2,7 @@
  * What-if scenario templates and household survivor scenarios, each expressed as a plan patch so
  * they can be previewed (diff + simulate), applied, or stored as a branch (`createBranch`).
  */
+import { ageAsSet } from "../ages.js";
 import { formatMonth, parseMonth } from "../engine/dates.js";
 import type { SimulationInput } from "../engine/types.js";
 import { ScenarioError } from "../errors.js";
@@ -362,8 +363,8 @@ export function longTermCareScenario(
   const pct = `${Number((premium * 100).toFixed(2))}%`;
   return {
     id: slug(`ltc-${p.id}-${opts.fromAge}`),
-    title: `${p.name} needs care from ${opts.fromAge}`,
-    description: `Care costs of ${money(input, opts.annualCost)} a year (today's money, rising ${pct} above inflation) for ${p.name} from age ${opts.fromAge}${opts.years ? ` for ${pluralDuration(opts.years, "year")}` : ""}.`,
+    title: `${p.name} needs care from ${ageAsSet(opts.fromAge)}`,
+    description: `Care costs of ${money(input, opts.annualCost)} a year (today's money, rising ${pct} above inflation) for ${p.name} from age ${ageAsSet(opts.fromAge)}${opts.years ? ` for ${pluralDuration(opts.years, "year")}` : ""}.`,
     patch: [
       {
         op: "add",
@@ -468,8 +469,8 @@ export function survivorScenario(
   );
   return {
     id: slug(`survivor-${p.id}-${opts.age}`),
-    title: `${p.name} dies at ${opts.age}`,
-    description: `${p.name} dies at age ${opts.age}; ${survivor.name} continues alone. ${p.name}'s own income stops${continued.length > 0 ? `; ${continued.join(", ")} continue${continued.length === 1 ? "s" : ""} at ${fmtPercent(share)} for ${survivor.name}` : ""}.`,
+    title: `${p.name} dies at ${ageAsSet(opts.age)}`,
+    description: `${p.name} dies at age ${ageAsSet(opts.age)}; ${survivor.name} continues alone. ${p.name}'s own income stops${continued.length > 0 ? `; ${continued.join(", ")} continue${continued.length === 1 ? "s" : ""} at ${fmtPercent(share)} for ${survivor.name}` : ""}.`,
     patch,
     notes: [
       ...(ss

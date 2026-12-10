@@ -169,9 +169,16 @@ describe("plan lifecycle tools", () => {
     expect(main).toMatchObject({ id: copy.id, isMain: true, previousMain: "plan-main" });
     expect(h.services.plans.get("plan-main").isMain).toBe(false);
 
+    // The main plan cannot be archived: another plan has to be made main first.
+    const refused = await call(c, "set_plan_archived", { planId: copy.id, archived: true });
+    expect(refused.isError).toBe(true);
+    expect(refused.error.code).toBe("MAIN_PLAN");
+    expect(refused.error.message).toMatch(/Make another plan the main plan first/);
+    expect(h.services.plans.get(copy.id)).toMatchObject({ status: "active", isMain: true });
+    await call(c, "set_main_plan", { planId: "plan-main" });
+
     const archived = await call(c, "set_plan_archived", { planId: copy.id, archived: true });
     expect(archived).toMatchObject({ status: "archived", isMain: false });
-    expect(archived.note).toMatch(/no plan is main now/);
     const back = await call(c, "set_plan_archived", { planId: copy.id, archived: false });
     expect(back).toMatchObject({ status: "active" });
 

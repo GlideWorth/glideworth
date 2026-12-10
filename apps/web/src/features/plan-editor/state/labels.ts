@@ -294,7 +294,6 @@ export const ACCOUNT_TYPE_HINT: Partial<Record<AccountType, string>> = {
   "uk-workplace-pension": "Defined-contribution workplace scheme.",
   "uk-pension": "Any other UK defined-contribution pension pot.",
   "uk-gia": "General investment account: gains and dividends are taxable.",
-  taxable: "Taxable brokerage (non-UK).",
   savings: "Easy-access or fixed savings.",
   cash: "Current account / cash.",
   crypto: "Crypto holdings; returns modelled separately.",
@@ -321,6 +320,20 @@ export const ACCOUNT_TYPE_HINT: Partial<Record<AccountType, string>> = {
   "ae-savings-scheme":
     "An employer end-of-service savings scheme (instead of the gratuity). Untaxed in the UAE; if you live elsewhere, your country may tax its earnings.",
 };
+
+/**
+ * The hint under an account type, worded for the household's country: "taxable" is the plain
+ * brokerage account in the US and most countries, but in the UK it is one held abroad (a UK one is
+ * a General investment account).
+ */
+export function accountTypeHint(type: AccountType, householdCountry: string): string | undefined {
+  if (type === "taxable") {
+    return householdCountry === "GB"
+      ? "Brokerage account held outside the UK: gains and dividends are taxable."
+      : "Brokerage account: gains and dividends are taxable.";
+  }
+  return ACCOUNT_TYPE_HINT[type];
+}
 
 export const REAL_ASSET_TYPES_LABEL: Record<string, string> = {
   house: "Home",

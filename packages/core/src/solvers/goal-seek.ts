@@ -1,4 +1,5 @@
 /** Goal-seek solvers over the deterministic engine or Monte Carlo. Owner: workstream (d). */
+import { ageAsSet } from "../ages.js";
 import { formatMonth, parseMonth } from "../engine/dates.js";
 import type { SimulationInput } from "../engine/types.js";
 import { ScenarioError } from "../errors.js";
@@ -287,7 +288,7 @@ export async function solveEarliestRetirement(
         : gap === 0
           ? " (as planned)"
           : ` (${pluralDuration(Math.abs(gap), "month")} ${gap > 0 ? "later" : "earlier"} than planned)`;
-    r.explanation = `${m.name} can happen as early as ${fmtMonth(formatMonth(month))}, at ${person.name}'s age ${age.toFixed(1)}${delta}, while keeping ${goal}.`;
+    r.explanation = `${m.name} can happen as early as ${fmtMonth(formatMonth(month))}, at ${person.name}'s age ${ageAsSet(age)}${delta}, while keeping ${goal}.`;
   } else {
     r.explanation = `${m.name} cannot be placed anywhere in the plan and still reach ${goal}.`;
   }

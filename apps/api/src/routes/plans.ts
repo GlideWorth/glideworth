@@ -262,7 +262,7 @@ export function planRoutes({ app, svc }: RouteCtx) {
           seg === "set-main"
             ? "Make this the main plan (the previous main plan is demoted)"
             : seg === "archive"
-              ? "Archive a plan (kept, hidden from active lists)"
+              ? "Archive a plan (kept, hidden from active lists; 409 MAIN_PLAN for the main plan: make another plan main first)"
               : "Restore an archived plan",
         request: { params: IdParam, headers: IfMatch },
         responses: { 200: json(Plan, "Updated plan") },

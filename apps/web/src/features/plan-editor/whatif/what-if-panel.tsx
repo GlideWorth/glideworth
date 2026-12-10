@@ -5,6 +5,7 @@
  */
 
 import {
+  ageAsSet,
   type GlideworthDocument,
   type Plan,
   pluralDuration,
@@ -341,7 +342,7 @@ export function WhatIfPanel({ plan }: { plan: Plan }) {
               reason={caps.retirement.reason}
               display={
                 caps.retirement.ok
-                  ? `${(caps.retirement.baseAge ?? 0) + s.retireShift}${caps.retirement.personName ? ` (${caps.retirement.personName})` : ""}`
+                  ? `${ageAsSet((caps.retirement.baseAge ?? 0) + s.retireShift)}${caps.retirement.personName ? ` (${caps.retirement.personName})` : ""}`
                   : "Not an age"
               }
               hint={

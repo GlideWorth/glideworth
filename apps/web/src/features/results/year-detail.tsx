@@ -37,6 +37,7 @@ import { bridge } from "./core-bridge";
 import { agesLabel, conv, type EntityIndex } from "./model";
 import { acaSizeNote, ledgerByKind, yearNarrative } from "./narrative";
 import { PrivateText } from "../../components/ui/private-text";
+import { saleMoneySaved, savedExceptSales } from "./sale-money";
 
 function Section({
   title,
@@ -295,8 +296,11 @@ function YearDetailBody({
               ["Income", T.income, "flow"],
               ["Spending", T.spending, "flow"],
               ["Taxes", T.taxes, "flow"],
-              ["Saved", T.contributions, "flow"],
+              ["Saved", savedExceptSales(p), "flow"],
               ["Withdrawn", T.withdrawals, "flow"],
+              ...(saleMoneySaved(p) > 0.5
+                ? ([["Sale money saved", saleMoneySaved(p), "flow"]] as const)
+                : []),
             ] as const
           ).map(([k, v, measure]) => (
             <div key={k}>

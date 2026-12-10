@@ -10,6 +10,10 @@ import {
 import { and, asc, desc, eq, max, ne } from "drizzle-orm";
 import { plans, planVersions } from "../db/schema.js";
 import { ApiError, conflict, notFound } from "../errors.js";
+
+/** Why the main plan cannot be archived, in the words the web app, REST and MCP all show. */
+export const MAIN_PLAN_ARCHIVE_MESSAGE =
+  "This is the main plan, so it can't be archived. Make another plan the main plan first, then archive this one.";
 import { clone, newId, nowIso } from "../util.js";
 import type { ServiceCtx } from "./context.js";
 import type { HouseholdsService } from "./households.js";
@@ -403,12 +407,16 @@ export class PlansService {
     expectedVersion: number | undefined,
     actor: Actor,
   ): Plan {
+    // The main plan is the one the dashboard and every summary show, so archiving it would leave
+    // the household with no main plan while the pages still headline it. Another plan has to be
+    // made main first, the same rule as deleting.
+    if (archived && this.get(id).isMain)
+      throw conflict(MAIN_PLAN_ARCHIVE_MESSAGE, { planId: id }, "MAIN_PLAN");
     return this.write(
       id,
       (p) => ({
         ...p,
         status: archived ? "archived" : "active",
-        isMain: archived ? false : p.isMain,
       }),
       { actor, expectedVersion, message: archived ? "archived" : "unarchived" },
     );

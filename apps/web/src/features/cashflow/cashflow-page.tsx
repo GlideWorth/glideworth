@@ -379,7 +379,13 @@ export function CashFlowView() {
               <Stat
                 label="Saved"
                 value={f.money(graph.totals.saved, true)}
-                sub="Paid into savings and pensions"
+                sub={
+                  // One-off money that paid for spending never reached an account, so the part
+                  // named here is capped at what was paid in.
+                  Math.min(savingParts?.oneOff ?? 0, graph.totals.saved) > 0.5
+                    ? `Paid into accounts, with ${f.money(Math.min(savingParts?.oneOff ?? 0, graph.totals.saved), true)} from sales and windfalls`
+                    : "Paid into savings and pensions"
+                }
               />
               <Stat
                 label="Savings rate"

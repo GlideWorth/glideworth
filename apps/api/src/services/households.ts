@@ -253,7 +253,11 @@ export class HouseholdsService {
   /** What a plan diff needs to describe changes in plain words: the currency and the finances' names by id. */
   diffNames(id: string): PlanDiffOptions {
     const rec = this.get(id);
-    return { currency: rec.household.currency, entities: financeNames(rec.finances) };
+    return {
+      currency: rec.household.currency,
+      locale: rec.household.locale,
+      entities: financeNames(rec.finances),
+    };
   }
 
   /**

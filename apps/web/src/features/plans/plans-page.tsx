@@ -358,6 +358,10 @@ function PlanCard({
                   </>
                 ) : null}
                 <ActionMenuItem
+                  disabled={p.isMain && p.status !== "archived"}
+                  hint={
+                    p.isMain && p.status !== "archived" ? "Make another plan main first" : undefined
+                  }
                   onSelect={() =>
                     void run(
                       p.status === "archived" ? "restore the plan" : "archive the plan",

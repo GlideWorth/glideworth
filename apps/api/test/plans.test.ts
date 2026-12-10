@@ -126,6 +126,11 @@ describe("plan lifecycle", () => {
     const arch = await h.call<Plan>(`${P}/archive`, { method: "POST" });
     expect(arch.json.status).toBe("archived");
     expect(((await h.call("/api/v1/plans?status=active")).json as { total: number }).total).toBe(2);
+    // The main plan cannot be archived.
+    const refused = await h.call(`/api/v1/plans/${copy.json.id}/archive`, { method: "POST" });
+    expect(refused.status).toBe(409);
+    expect(refused.json).toMatchObject({ error: { code: "MAIN_PLAN" } });
+    expect((await getPlan(copy.json.id)).status).toBe("active");
     expect((await h.call<Plan>(`${P}/unarchive`, { method: "POST" })).json.status).toBe("active");
     expect((await h.call(`/api/v1/plans/${copy.json.id}`, { method: "DELETE" })).status).toBe(204);
     expect((await h.call(`/api/v1/plans/${copy.json.id}`)).status).toBe(404);

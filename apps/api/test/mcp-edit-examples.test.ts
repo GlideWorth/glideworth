@@ -118,7 +118,7 @@ describe("plan op examples in the tool schemas", () => {
       summary: "Gift in January 2027",
     });
     expect(out.isError).toBeUndefined();
-    expect(out.changes).toEqual(["Added income: Gift US$10,000 (future money) in Jan 2027"]);
+    expect(out.changes).toEqual(["Added income: Gift $10,000 (future money) in Jan 2027"]);
     const applied = await call("apply_change_set", { changeSetId: out.id });
     expect(applied.status).toBe("applied");
     const plan = h.services.plans.get("plan-main");
@@ -159,9 +159,7 @@ describe("the multi-plan example in the agent skill", () => {
     h.services.plans.duplicate("plan-main", { name: "Copy" }, actor);
     const out = await call("propose_change_set", example);
     expect(out.isError).toBeUndefined();
-    expect(out.changes).toEqual([
-      "Added income: Deposit refund US$3,462 (future money) in Jan 2027",
-    ]);
+    expect(out.changes).toEqual(["Added income: Deposit refund $3,462 (future money) in Jan 2027"]);
     const active = h.services.plans.list({ status: "active" }).map((p) => p.id);
     expect(active.length).toBeGreaterThan(2);
     expect(out.plans.map((p: Json) => p.planId).sort()).toEqual(active.sort());

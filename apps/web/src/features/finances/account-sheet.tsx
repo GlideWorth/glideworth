@@ -20,7 +20,7 @@ import { FormField, OwnerSelect } from "../plan-editor/components/form";
 import { newAccount, newFlow, newId } from "../plan-editor/state/defaults";
 import { editPlan } from "../plan-editor/state/doc-store";
 import { setIntent } from "../plan-editor/state/intent";
-import { ACCOUNT_TYPE_HINT, accountTypeOptions, HELP } from "../plan-editor/state/labels";
+import { accountTypeHint, accountTypeOptions, HELP } from "../plan-editor/state/labels";
 import { useIssues, withDefaults } from "../plan-editor/state/validation";
 import { AccountBehaviourEditor } from "./account-behaviour";
 import {
@@ -113,7 +113,8 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
       eyebrow="Account"
       title={account.name || "Untitled account"}
       description={
-        ACCOUNT_TYPE_HINT[account.type] ?? `${info.label} · ${info.taxTreatment.replace("-", " ")}`
+        accountTypeHint(account.type, country) ??
+        `${info.label} · ${info.taxTreatment.replace("-", " ")}`
       }
       width={620}
       footer={

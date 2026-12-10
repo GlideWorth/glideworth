@@ -7,6 +7,7 @@
  * (ISA/LISA allowances, pension annual allowance, full new State Pension, State Pension age, US
  * 401(k)/IRA limits) are looked up in the tax data tables (src/tax/data), never hard-coded here.
  */
+import { ageInYears } from "../ages.js";
 import { parseMonth } from "../engine/dates.js";
 import { type ProjectionResult, type SimulationInput, toBasis } from "../engine/types.js";
 import { ACCOUNT_TYPE_INFO } from "../schema/account-types.js";
@@ -282,7 +283,7 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
           "LIFE_EXPECTANCY_SHORT",
           c.age < 85 ? "warning" : "info",
           `Planning horizon for ${p.name} is short`,
-          `The plan assumes ${p.name} lives to ${c.age}. Average life expectancy understates how long many people live: roughly 1 in 4 people now aged 65 reach 95. Planning to 95 avoids running out in your 90s.`,
+          `The plan assumes ${p.name} lives to ${ageInYears(c.age)}. Average life expectancy understates how long many people live: roughly 1 in 4 people now aged 65 reach 95. Planning to 95 avoids running out in your 90s.`,
           {
             refs: [ms.id, p.id],
             evidence: [

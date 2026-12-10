@@ -85,7 +85,9 @@ function fnv(s: string): string {
 
 const BEFORE: Record<string, string> = {
   "sample-us:plan-main": "8a0c18739edb7045",
-  "sample-us:plan-early": "69b4a468bfb6d7d6",
+  // Re-recorded 2026-12-10: only the early-withdrawal warning's wording changed ("at age 54", not
+  // "at age 54.3"); with the old sentence the old hash still matches.
+  "sample-us:plan-early": "7fd61960439e39f5",
   // Re-recorded when the sample's State Pension moved from 67 to 68 (Sam is born 1978; Pensions Act 2007).
   "sample-uk:uk-plan-main": "eb8417e6a89076dc",
   "sample-de:de-plan-main": "d8febc38d5a4d1f9",

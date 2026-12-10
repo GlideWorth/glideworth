@@ -8,6 +8,7 @@
  *   insights/*    explainability, assumption audit, plan diff / patch
  */
 
+export * from "./ages.js";
 export * from "./defaults/country.js";
 export * from "./defaults/country-scope.js";
 export * from "./engine/index.js";

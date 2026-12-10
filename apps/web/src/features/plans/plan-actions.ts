@@ -107,6 +107,10 @@ export async function branchPlan(
   return p;
 }
 
+/** Why the main plan cannot be archived (the API's MAIN_PLAN error says the same). */
+export const MAIN_PLAN_ARCHIVE_MESSAGE =
+  "This is the main plan, so it can't be archived. Make another plan the main plan first, then archive this one.";
+
 export async function setPlanStatus(
   qc: QueryClient,
   plan: Plan,
@@ -115,6 +119,8 @@ export async function setPlanStatus(
   await flushSaves(qc);
   const s = useEditorStore.getState();
   const current = s.base?.plans.find((p) => p.id === plan.id) ?? plan;
+  // The server refuses this too (409 MAIN_PLAN); checked here so the demo and offline copies agree.
+  if (action === "archive" && current.isMain) throw new Error(MAIN_PLAN_ARCHIVE_MESSAGE);
   const applyLocally = () => {
     if (action === "set-main") {
       for (const p of s.draft?.plans ?? [])

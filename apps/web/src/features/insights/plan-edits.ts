@@ -3,7 +3,13 @@
  * NEW plan plus plain-language descriptions of what changed (so the UI can always explain a
  * variant, even before insights.diffPlans is available).
  */
-import type { MarketPath, Plan, ProjectionResult, SimulationInput } from "@glideworth/core";
+import {
+  ageAsSet,
+  type MarketPath,
+  type Plan,
+  type ProjectionResult,
+  type SimulationInput,
+} from "@glideworth/core";
 
 export interface Variant {
   plan: Plan;
@@ -107,7 +113,7 @@ export function shiftMilestoneAge(
     const criteria = m.criteria.map((c) => {
       if (c.kind !== "age") return c;
       touched = true;
-      changes.push(`${m.name} moved from age ${c.age} to ${c.age + years}`);
+      changes.push(`${m.name} moved from age ${ageAsSet(c.age)} to ${ageAsSet(c.age + years)}`);
       return { ...c, age: c.age + years };
     });
     return touched ? { ...m, criteria } : m;

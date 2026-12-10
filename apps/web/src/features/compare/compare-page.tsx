@@ -519,6 +519,7 @@ export function CompareView() {
                             c.plan,
                             diffFormat(doc, f.locale, f.currency),
                           ),
+                          { currency: f.currency, locale: f.locale },
                         ),
                       );
                       return (

@@ -135,6 +135,8 @@ const HINTS: Record<string, string> = {
   ACCOUNT_READ_ONLY:
     "Read tools still work. Tell the user the workspace is read-only and that the workspace owner can change that in the Glideworth app; do not retry.",
   IMPORT_FAILED: "Run preview_csv_import first and fix the blocking issues it lists.",
+  MAIN_PLAN:
+    "The main plan cannot be archived. Ask the user which plan should be main, call set_main_plan on it, then archive this one.",
 };
 /**
  * A lapsed cloud workspace refuses jobs with ACCOUNT_READ_ONLY. The REST API adds the billing URL; an assistant
@@ -2416,20 +2418,12 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Archive or unarchive plan",
         description:
-          "Archive a plan (kept with its history, hidden from active lists; an archived main plan stops being main) or, with archived=false, make it active again. Nothing is deleted.",
+          "Archive a plan (kept with its history, hidden from active lists) or, with archived=false, make it active again. Nothing is deleted. The main plan cannot be archived: set_main_plan on another plan first.",
         input: { planId, archived: z.boolean(), expectedVersion },
         hint: { readOnly: false, idempotent: true, destructive: true },
       },
-      ({ planId, archived, expectedVersion }) => {
-        const wasMain = services.plans.get(planId).isMain;
-        const p = services.plans.setArchived(planId, archived, expectedVersion, actor);
-        return {
-          ...planRow(p),
-          ...(archived && wasMain
-            ? { note: "This was the main plan; no plan is main now. set_main_plan picks one." }
-            : {}),
-        };
-      },
+      ({ planId, archived, expectedVersion }) =>
+        planRow(services.plans.setArchived(planId, archived, expectedVersion, actor)),
     );
 
     // ----------------------------------------------------------------------------- household edits

@@ -6,6 +6,7 @@
 import type { PeriodResult, ProjectionResult, ValueBasis } from "@glideworth/core";
 import { formatWarning } from "../../lib/warning-text";
 import { conv, type EntityIndex } from "./model";
+import { saleMoneySaved, savedExceptSales, soldAssetNames } from "./sale-money";
 
 export interface NarrativeLine {
   tone: "neutral" | "positive" | "negative" | "warning";
@@ -57,11 +58,22 @@ export function yearNarrative(
   });
 
   const contrib = ledgerByKind(p, "contribution");
-  if (T.contributions > 0.5) {
+  // Money from selling a home or other asset is paid into accounts like a contribution, but it is
+  // not saving: it is named on its own and left out of "was saved".
+  const fromSale = saleMoneySaved(p);
+  const saved = savedExceptSales(p);
+  if (fromSale > 0.5) {
+    const sold = soldAssetNames(p, (id) => index.assets.get(id) ?? "an asset");
+    out.push({
+      tone: "neutral",
+      text: `${m(fromSale)} from selling ${sold.length ? joinNames(sold) : "an asset"} went into the household's accounts.`,
+    });
+  }
+  if (saved > 0.5) {
     const top = [...contrib].sort((a, b) => b.amount - a.amount).slice(0, 3);
     out.push({
       tone: "positive",
-      text: `${m(T.contributions)} was saved${T.savingsRate !== null ? ` (savings rate ${pct(T.savingsRate)}${(T.oneOffInflows ?? 0) > 0.5 ? `, counting only the ${m(T.savedFromIncome ?? 0)} saved out of ${m(T.afterTaxIncome ?? 0)} after-tax income, not ${m(T.oneOffInflows ?? 0)} of one-off money` : ""})` : ""}${top.length ? `: ${top.map((e) => `${m(e.amount)} into ${name(e.toRef, e.toLabel)}`).join(", ")}` : ""}.`,
+      text: `${m(saved)} was saved${T.savingsRate !== null ? ` (savings rate ${pct(T.savingsRate)}${(T.oneOffInflows ?? 0) > 0.5 ? `, counting only the ${m(T.savedFromIncome ?? 0)} saved out of ${m(T.afterTaxIncome ?? 0)} after-tax income, not ${m(T.oneOffInflows ?? 0)} of one-off money` : ""})` : ""}${top.length && fromSale <= 0.5 ? `: ${top.map((e) => `${m(e.amount)} into ${name(e.toRef, e.toLabel)}`).join(", ")}` : ""}.`,
     });
   }
   const wd = ledgerByKind(p, "withdrawal");
@@ -114,4 +126,10 @@ export function acaSizeNote(label: string, facts: Record<string, number>): strin
   const size = facts["us.acaHouseholdSize"];
   if (!size || !label.startsWith("ACA premium tax credit")) return "";
   return ` · household of ${size} (${facts["us.acaHouseholdSizeAuto"] ? "automatic" : "set by you"})`;
+}
+
+/** "Home", "Home and Car", "Home, Car and Boat". */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }

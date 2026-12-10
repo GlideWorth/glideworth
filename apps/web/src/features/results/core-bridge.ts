@@ -57,16 +57,22 @@ export const bridge = {
       "insights.explainProjection",
       "d",
     )(input, result, question),
+  /** Pass the household's `{ currency, locale }` so amounts read "$645,897", not "US$645,897". */
   explainDifference: (
     base: ProjectionResult,
     other: ProjectionResult,
     diff: PlanDiff,
+    format?: { currency?: string; locale?: string },
   ): Explanation =>
-    fn<(a: ProjectionResult, b: ProjectionResult, d: PlanDiff) => Explanation>(
-      "explainDifference",
-      "insights.explainDifference",
-      "d",
-    )(base, other, diff),
+    fn<
+      (
+        a: ProjectionResult,
+        b: ProjectionResult,
+        d: PlanDiff,
+        at?: undefined,
+        o?: { currency?: string; locale?: string },
+      ) => Explanation
+    >("explainDifference", "insights.explainDifference", "d")(base, other, diff, undefined, format),
   /**
    * The assumption audit. Always pass the projection of `input`: checks that need it (a high early
    * withdrawal rate, milestone-dated moves, penalties...) are skipped without it, and the dashboard

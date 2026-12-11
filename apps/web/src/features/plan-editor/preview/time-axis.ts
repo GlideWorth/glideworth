@@ -7,7 +7,7 @@ import type { ProjectionResult, ValueBasis } from "@glideworth/core";
 import { total } from "../../../lib/money";
 import { monthIndex } from "../state/finance-math";
 
-export type TimeRange = "next-15" | "whole";
+export type TimeRange = "next-5" | "next-10" | "next-15" | "whole";
 
 /** Space after the plot so the last year label and bar ends are not cut off. */
 export const AXIS_RIGHT = 12;
@@ -19,17 +19,24 @@ export function gutterFor(width: number): number {
   return width < 520 ? 76 : 108;
 }
 
-export const NEXT_YEARS = 15;
+/** How many years each range shows; the whole plan has no limit. */
+export const RANGE_YEARS: Record<TimeRange, number | null> = {
+  "next-5": 5,
+  "next-10": 10,
+  "next-15": 15,
+  whole: null,
+};
 
-/** The months shown for a range: the whole plan, or its first 15 years. `end` is exclusive. */
+/** The months shown for a range: the whole plan, or its first 5, 10 or 15 years. `end` is exclusive. */
 export function visibleRange(
   start: number,
   end: number,
   range: TimeRange,
 ): { start: number; end: number } {
   const planEnd = Math.max(end, start + 12);
-  if (range === "whole") return { start, end: planEnd };
-  return { start, end: Math.min(planEnd, start + NEXT_YEARS * 12) };
+  const years = RANGE_YEARS[range];
+  if (years === null) return { start, end: planEnd };
+  return { start, end: Math.min(planEnd, start + years * 12) };
 }
 
 export interface TimeScale {

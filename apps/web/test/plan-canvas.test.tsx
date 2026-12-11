@@ -71,9 +71,11 @@ const withSpending = (p: Plan, value: number): Plan => ({
 });
 
 describe("one time axis for the chart and the timeline", () => {
-  it("shows the next 15 years by default and the whole plan on request", () => {
+  it("shows the next 5, 10 or 15 years, or the whole plan", () => {
     expect(visibleRange(24300, 24300 + 720, "next-15")).toEqual({ start: 24300, end: 24480 });
     expect(visibleRange(24300, 24300 + 720, "whole")).toEqual({ start: 24300, end: 25020 });
+    expect(visibleRange(24300, 24300 + 720, "next-5")).toEqual({ start: 24300, end: 24360 });
+    expect(visibleRange(24300, 24300 + 720, "next-10")).toEqual({ start: 24300, end: 24420 });
     // A plan shorter than 15 years shows all of it.
     expect(visibleRange(24300, 24300 + 60, "next-15")).toEqual({ start: 24300, end: 24360 });
   });

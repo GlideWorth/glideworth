@@ -25300,6 +25300,8 @@
      "planTimeRange": {
       "type": "string",
       "enum": [
+       "next-5",
+       "next-10",
        "next-15",
        "whole"
       ]

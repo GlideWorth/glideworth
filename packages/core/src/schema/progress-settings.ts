@@ -139,10 +139,10 @@ export const UserPreferences = z
      */
     planChart: z.enum(["shown", "collapsed"]).optional(),
     /**
-     * How much time the plan editor's chart and timeline show: 'next-15' (the next 15 years) or
-     * 'whole' (the whole plan). Absent = the next 15 years.
+     * How much time the plan editor's chart and timeline show: the next 5, 10 or 15 years
+     * ('next-5', 'next-10', 'next-15') or 'whole' (the whole plan). Absent = the next 15 years.
      */
-    planTimeRange: z.enum(["next-15", "whole"]).optional(),
+    planTimeRange: z.enum(["next-5", "next-10", "next-15", "whole"]).optional(),
   })
   .meta({ id: "UserPreferences" });
 export type UserPreferences = z.infer<typeof UserPreferences>;

@@ -78,6 +78,11 @@ describe("my preferences", () => {
     ).toBeGreaterThanOrEqual(400);
     await owner.req(P, { method: "PATCH", body: { planChart: null } });
     expect((await owner.req(P)).json).toEqual({ planTimeRange: "whole" });
+    for (const planTimeRange of ["next-5", "next-10", "next-15"]) {
+      expect((await owner.req(P, { method: "PATCH", body: { planTimeRange } })).json).toEqual({
+        planTimeRange,
+      });
+    }
   });
 
   it("rejects values outside the schema", async () => {

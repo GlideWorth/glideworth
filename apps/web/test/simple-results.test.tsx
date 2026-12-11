@@ -1,6 +1,6 @@
 /**
  * The Results page in Simple view: a one-sentence verdict, one line of what you have over time with
- * Next 15 years / Whole plan, "Show what it's made of", and a shorter, plainer table. Detailed keeps
+ * 5, 10 or 15 years / Whole plan, "Show what it's made of", and a shorter, plainer table. Detailed keeps
  * today's controls and columns.
  */
 import {
@@ -218,13 +218,13 @@ describe("Results page", () => {
     expect(screen.queryByRole("radiogroup", { name: "Display range" })).toBeNull();
     expect(screen.queryByText("Annualised")).toBeNull();
     expect(screen.queryByText(/ms in a worker/)).toBeNull();
-    // Two ranges only.
+    // Four ranges.
     const ranges = screen.getByRole("radiogroup", { name: "Time shown" });
     expect(
       within(ranges)
         .getAllByRole("radio")
         .map((r) => r.textContent),
-    ).toEqual(["Next 15 years", "Whole plan"]);
+    ).toEqual(["5 years", "10 years", "15 years", "Whole plan"]);
     expect(screen.getByRole("slider", { name: "Year on the chart and timeline" })).toBeTruthy();
     // The breakdown, in place.
     const show = screen.getByRole("button", { name: /Show what it's made of/ });

@@ -79,7 +79,9 @@ export function usePlanCanvasPrefs(): {
 }
 
 export const RANGE_OPTIONS: { value: TimeRange; label: string }[] = [
-  { value: "next-15", label: "Next 15 years" },
+  { value: "next-5", label: "5 years" },
+  { value: "next-10", label: "10 years" },
+  { value: "next-15", label: "15 years" },
   { value: "whole", label: "Whole plan" },
 ];
 

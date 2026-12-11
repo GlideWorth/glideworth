@@ -148,8 +148,8 @@ function FooterLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
 }
 
 /**
- * Simple / Detailed, always visible in the sidebar (and the phone drawer). Only changes what is shown.
- * The collapsed sidebar shows one button that switches to the other view.
+ * Simple / Detailed, at the top of the sidebar (and the phone drawer), under the logo. Only changes
+ * what is shown. The collapsed sidebar shows one button that switches to the other view.
  */
 export function ViewModeToggle({ collapsed }: { collapsed: boolean }) {
   const { mode, setMode } = useViewMode();
@@ -162,7 +162,7 @@ export function ViewModeToggle({ collapsed }: { collapsed: boolean }) {
           type="button"
           onClick={() => setMode(next)}
           aria-label={label}
-          className="flex h-8 items-center justify-center rounded-md text-[11px] font-semibold text-ink-3 hover:bg-surface-2 hover:text-ink pointer-coarse:h-11"
+          className="mx-2.5 mb-1 flex h-8 shrink-0 items-center justify-center rounded-md border border-border text-[11px] font-semibold text-ink-3 hover:bg-surface-2 hover:text-ink pointer-coarse:h-11"
         >
           {mode === "simple" ? "S" : "D"}
         </button>
@@ -170,10 +170,10 @@ export function ViewModeToggle({ collapsed }: { collapsed: boolean }) {
     );
   }
   return (
-    <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
-      <span className="text-[11.5px] text-ink-3">View</span>
+    <div className="shrink-0 px-2.5 pb-2">
       <Segmented
         size="sm"
+        fill
         aria-label="How much to show"
         value={mode}
         onChange={setMode}
@@ -208,11 +208,11 @@ function Sidebar() {
           {collapsed ? <GlideworthMark /> : <Wordmark />}
         </Link>
       </div>
+      <ViewModeToggle collapsed={collapsed} />
       <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-2.5 py-2" aria-label="Main">
         <NavGroups collapsed={collapsed} />
       </nav>
       <div className="flex flex-col gap-0.5 border-t border-border px-2.5 py-2">
-        <ViewModeToggle collapsed={collapsed} />
         <div data-tour="nav-data" className="flex flex-col gap-0.5">
           <FooterLinks collapsed={collapsed} />
         </div>
@@ -272,6 +272,7 @@ function NavDrawer() {
               <WorkspaceSwitcher className="px-2.5 pb-2" />
             </Suspense>
           ) : null}
+          <ViewModeToggle collapsed={false} />
           <nav
             className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-2.5 py-2"
             aria-label="Main"
@@ -279,7 +280,6 @@ function NavDrawer() {
             <NavGroups collapsed={false} onNavigate={close} />
           </nav>
           <div className="flex flex-col gap-0.5 border-t border-border px-2.5 py-2 pb-safe">
-            <ViewModeToggle collapsed={false} />
             <FooterLinks collapsed={false} onNavigate={close} />
           </div>
           <style>

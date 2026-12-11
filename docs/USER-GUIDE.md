@@ -80,7 +80,7 @@ number.
 that answers its question and its one key chart, and folds the rest (extra charts, controls and big tables)
 under **Show details**. Nothing is out of reach; it is one click further. **Detailed** shows everything at once,
 with the precise financial terms. You choose once on the welcome screen (Simple is preselected) and can switch at
-any time from the **View** toggle at the bottom of the sidebar (or the phone menu) or in Settings → Appearance.
+any time from the Simple / Detailed switch at the top of the sidebar (or the phone menu) or in Settings → Appearance.
 Switching only changes how pages are shown: your plans and numbers are never changed. The choice is saved with
 your sign-in, so it follows you to other devices. If you used Glideworth before this choice existed, you stay in
 Detailed until you switch.

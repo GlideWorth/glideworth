@@ -20,7 +20,7 @@ export function Stat({
       <div className="eyebrow">{label}</div>
       <div
         className={cn(
-          "display num mt-1 text-[22px] leading-none font-semibold break-words sm:text-[26px]",
+          "display num mt-1 text-[22px] leading-none font-semibold whitespace-nowrap sm:text-[26px]",
           tone === "negative" && "text-negative",
           tone === "positive" && "text-positive",
         )}

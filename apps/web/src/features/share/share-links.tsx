@@ -4,7 +4,8 @@
  */
 import { usePostHog } from "@posthog/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Loader2, Plus, RefreshCw, Share2, TriangleAlert } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Link2, Loader2, Lock, Plus, RefreshCw, Share2, TriangleAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button, buttonVariants } from "../../components/ui/button";
@@ -15,12 +16,14 @@ import { Field, Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { SwitchField } from "../../components/ui/switch";
 import { toast } from "../../components/ui/toaster";
-import { useAccess } from "../../lib/access";
+import { useAccess, type Access } from "../../lib/access";
 import { ApiRequestError, api, type ShareLink } from "../../lib/api";
+import { useCloudSession } from "../../lib/auth";
 import { cn } from "../../lib/cn";
 import { isDemo } from "../../lib/demo";
 import { relativeTime } from "../../lib/format";
 import { useFormat, useWorkspace } from "../../lib/workspace";
+import { bannerFor } from "../cloud/billing-state";
 import { DemoSignUpLink } from "../demo/demo-ui";
 import { CopyButton } from "../settings/keys-section";
 
@@ -55,6 +58,30 @@ export function shareUrl(path: string): string {
   return `${window.location.origin}${path}`;
 }
 
+export type ShareLinksGate =
+  | "open"
+  | { kind: "viewer" }
+  | { kind: "read-only"; text: string; cta: string | null };
+
+/**
+ * Why creating a link is blocked. A viewer is told to ask an editor. An owner or editor in a
+ * read-only workspace (the trial ended, or the subscription lapsed) gets the same notice as the
+ * rest of the app (`bannerFor`), not the viewer line.
+ */
+export function shareLinksGate(
+  access: Pick<Access, "canWrite" | "role" | "planReadOnly">,
+  banner: { text: string; cta: string | null } | null,
+): ShareLinksGate {
+  if (access.canWrite) return "open";
+  if (access.role !== "viewer" && access.planReadOnly)
+    return {
+      kind: "read-only",
+      text: banner?.text ?? "This workspace is read-only.",
+      cta: banner?.cta ?? null,
+    };
+  return { kind: "viewer" };
+}
+
 export function revokePrompt(link: { label: string | null }): {
   title: string;
   description: string;
@@ -74,6 +101,10 @@ export function replaceShareLink<T extends { id: string }>(items: T[], next: T):
 export function ShareLinksPanel({ planId, planName }: { planId?: string; planName?: string }) {
   const { data: ws } = useWorkspace();
   const access = useAccess();
+  const cloudWs = useCloudSession()?.workspace;
+  const readOnlyNotice = cloudWs?.access
+    ? bannerFor(cloudWs.access, cloudWs.trialEndsAt, access.isOwner)
+    : null;
   const f = useFormat();
   const qc = useQueryClient();
   const online = ws?.source === "api";
@@ -147,12 +178,35 @@ export function ShareLinksPanel({ planId, planName }: { planId?: string; planNam
         Share links are served by your Glideworth server; this browser is offline.
       </EmptyState>
     );
-  if (!access.canWrite)
+  if (!access.canWrite) {
+    const gate = shareLinksGate(access, readOnlyNotice);
+    if (gate !== "open" && gate.kind === "read-only")
+      return (
+        <EmptyState
+          icon={Lock}
+          title="Read-only"
+          compact
+          action={
+            gate.cta ? (
+              <Link
+                to="/settings/$section"
+                params={{ section: "billing" }}
+                className="font-semibold text-accent underline underline-offset-2"
+              >
+                {gate.cta}
+              </Link>
+            ) : undefined
+          }
+        >
+          {gate.text}
+        </EmptyState>
+      );
     return (
       <EmptyState icon={Share2} title="View-only access" compact>
         Viewers cannot create share links. Ask the owner or an editor.
       </EmptyState>
     );
+  }
   const items = q.data?.items ?? [];
   const active = items.filter((l) => l.status === "active");
   const inactive = items.filter((l) => l.status !== "active");

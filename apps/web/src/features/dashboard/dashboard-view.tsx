@@ -199,9 +199,14 @@ export function fiTargetLabel(plan: Plan | undefined): string | null {
   return null;
 }
 
+/** The definition, written after a timing phrase ("in 15 years · when work becomes optional"). */
+const WHEN_WORK_OPTIONAL =
+  FINANCIAL_INDEPENDENCE_MEANING.charAt(0).toLowerCase() + FINANCIAL_INDEPENDENCE_MEANING.slice(1);
+
 /**
- * The Financial independence tile's words. The date is when work becomes optional (core's
- * `financialIndependence`), so a fully funded plan always has one; "not reached" comes with its reason.
+ * The Financial independence tile's words. One sub-line: when work becomes optional (core's
+ * `financialIndependence`), or the savings target when that is what made it so. "Not reached" is
+ * the reason alone.
  */
 export function fiTileText(
   fi: FinancialIndependence,
@@ -219,10 +224,10 @@ export function fiTileText(
       ? "Reached"
       : `in ${yearsToFi} year${yearsToFi === 1 ? "" : "s"}`;
   const how =
-    fi.via === "target" ? `savings reach ${target ?? "the plan's target"}` : "when work stops";
+    fi.via === "target" ? `savings reach ${target ?? "the plan's target"}` : WHEN_WORK_OPTIONAL;
   return {
     value: String(fi.year),
-    status: fi.atStart ? "Reached" : `${when}, ${how}`,
+    status: `${when} · ${how}`,
     meaning: FINANCIAL_INDEPENDENCE_MEANING,
   };
 }
@@ -538,7 +543,10 @@ export function DashboardView() {
                   label={fi?.spendingYear ? `Spending in ${fi.spendingYear}` : "Spending"}
                   value={
                     fi?.spendingReal !== null && fi?.spendingReal !== undefined
-                      ? f.money(basis === "real" ? fi.spendingReal : (fi.spendingNominal ?? 0))
+                      ? f.money(
+                          basis === "real" ? fi.spendingReal : (fi.spendingNominal ?? 0),
+                          true,
+                        )
                       : "—"
                   }
                   sub={(() => {
@@ -564,14 +572,7 @@ export function DashboardView() {
                 <Stat
                   label="Financial independence"
                   value={fiTile?.value ?? "—"}
-                  sub={
-                    fiTile ? (
-                      <>
-                        {fiTile.status}
-                        <span className="block">{fiTile.meaning}</span>
-                      </>
-                    ) : undefined
-                  }
+                  sub={fiTile?.status}
                 />
                 <Stat
                   label="Chance of success"

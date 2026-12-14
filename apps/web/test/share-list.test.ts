@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { bannerFor } from "../src/features/cloud/billing-state";
 import {
   deferredChanceState,
   replaceShareLink,
   revokePrompt,
+  shareLinksGate,
 } from "../src/features/share/share-links";
 
 describe("share list updates", () => {
@@ -24,6 +26,40 @@ describe("share list updates", () => {
       { id: "a", status: "revoked" },
       { id: "b", status: "active" },
     ]);
+  });
+
+  it("an owner whose trial ended is not called a viewer", () => {
+    const banner = bannerFor(
+      { level: "read_only", reason: "trial_expired", changesAt: null },
+      null,
+      true,
+    );
+    const gate = shareLinksGate({ canWrite: false, role: "owner", planReadOnly: true }, banner);
+    expect(gate).toMatchObject({ kind: "read-only", cta: "Subscribe" });
+    if (gate !== "open" && gate.kind === "read-only") {
+      expect(gate.text).toMatch(/^Your free trial has ended, so this workspace is read-only\./);
+      expect(gate.text).not.toMatch(/Viewer/);
+    }
+  });
+
+  it("a real viewer is still told they cannot create share links", () => {
+    const banner = bannerFor(
+      { level: "read_only", reason: "trial_expired", changesAt: null },
+      null,
+      false,
+    );
+    expect(shareLinksGate({ canWrite: false, role: "viewer", planReadOnly: false }, null)).toEqual({
+      kind: "viewer",
+    });
+    expect(shareLinksGate({ canWrite: false, role: "viewer", planReadOnly: true }, banner)).toEqual(
+      { kind: "viewer" },
+    );
+  });
+
+  it("an editor with a writable plan can open the list", () => {
+    expect(shareLinksGate({ canWrite: true, role: "editor", planReadOnly: false }, null)).toBe(
+      "open",
+    );
   });
 
   it("stops saying the run is in progress when the job cannot be read", () => {

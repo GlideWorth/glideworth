@@ -26,7 +26,7 @@ describe("Financial independence tile", () => {
     expect(r.milestones.find((m) => m.milestoneId === "ms-fi")?.status).toBe("never");
     expect(text).toEqual({
       value: "2041",
-      status: "in 15 years, when work stops",
+      status: "in 15 years · when work becomes optional",
       meaning: "When work becomes optional",
     });
     expect(JSON.stringify(text)).not.toMatch(/never/i);
@@ -39,7 +39,7 @@ describe("Financial independence tile", () => {
       { op: "replace", path: "/milestones/[id=ms-fi]/criteria/0/threshold/multiple", value: 12 },
     ]);
     const { text } = tile(plan);
-    expect(text.status).toMatch(/^in \d+ years, savings reach 12× spending$/);
+    expect(text.status).toMatch(/^in \d+ years · savings reach 12× spending$/);
   });
 
   it("says why when the money runs short", () => {

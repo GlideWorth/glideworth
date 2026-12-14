@@ -324,6 +324,15 @@ describe("Dashboard in Detailed view is unchanged", () => {
     ])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(screen.getByText(/^Spending in /)).toBeTruthy();
+    const { fiMetrics } = await import("../src/features/dashboard/dashboard-view");
+    const metrics = fiMetrics(result, plan, people);
+    const spending = screen.getByText(/^Spending in /).parentElement!;
+    expect(spending.textContent).toContain(f.money(metrics.spendingReal!, true));
+    expect(spending.textContent).not.toContain(f.money(metrics.spendingReal!, false));
+    const independence = screen.getByText("Financial independence").parentElement!;
+    expect(independence.textContent).toMatch(/in \d+ years · when work becomes optional/);
+    expect(independence.textContent).not.toMatch(/when work stops/);
+    expect(independence.textContent).not.toMatch(/When work becomes optional/);
     expect(screen.getByText("Timeline")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Insights/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Customise/ })).toBeTruthy();

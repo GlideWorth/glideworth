@@ -231,8 +231,7 @@ export type WidgetPayload = z.infer<typeof WidgetPayload>;
 export type WidgetViewName = WidgetPayload["view"];
 
 /**
- * Which tools render which view. A tool listed here gets the widget template (`_meta.ui.resourceUri`) and returns
- * a payload. `get_job` is not here: it renders nothing itself, but returns an `outcome` payload for a finished
+ * Views available from each source. Only automatic mode attaches templates to calculations. `get_job` is not here: it renders nothing itself, but returns an `outcome` payload for a finished
  * Monte Carlo job and an `answer` payload for a finished solver job, so a pending widget can finish.
  */
 export const WIDGET_TOOLS = {

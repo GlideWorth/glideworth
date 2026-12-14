@@ -60,6 +60,8 @@ import {
 
 export interface McpContext {
   services: Services;
+  /** Opt in to the original automatic calculation templates. */
+  automaticWidgets?: boolean;
   /** Scopes of the caller's key (stdio: derived from the allow-writes flag). */
   scopes: Scope[];
   /** Whether write tools may be registered (server flag && key scope). */
@@ -93,25 +95,20 @@ const SOLVER_KINDS = new Set([
 ]);
 
 export const SERVER_INSTRUCTIONS = [
-  "Glideworth is a personal financial planning engine (retirement / life-plan projections).",
-  "UNITS: money is in MAJOR currency units of the household currency (1234.56). Rates are decimal fractions (0.07 = 7%/yr).",
-  'Amounts have a basis: "real" = today\'s money, "nominal" = future money. Tool outputs default to REAL (today\'s money) unless they say otherwise.',
-  "START: get_plan_summary (plan, net worth and outcome in one call; planId defaults to the main plan, householdId to the only household). Use ids exactly as returned by list_* tools.",
-  "HOUSEHOLD: get_household is every account, property and debt (foreign rows also in the base currency), totals with netWorth and the FX rates in one call (includeArchived=true for archived items).",
-  'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve kind=max-spending; "retire N years earlier" -> preview_changes templateId=early-retirement, create_branch with the same template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
-  "MULTI-CURRENCY: rates and converted totals come with get_household; change a rate with set_fx_rate (rate=null removes it); move an item into another currency with a convertCurrency operation in preview_household_change (it converts every amount); sync many balances at once, each in its own currency, with update_account_balances.",
-  "CHECK-INS: what_changed_since_checkin (byCause=true: why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
-  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year (one year, or a range without year), audit_plan, sensitivity, compare_plans (attribute=true: the gap per edit; outcomes=false: inputs only), solve (kind: max spending, earliest retirement, required savings / portfolio, safe withdrawal rate, goal-seek), optimise_plan (which flow levers best meet a goal), guardrails (method risk / guyton-klinger), optimise_tax_strategy, strategy_matrix, tax_report (view breakdown / by-rate), plan_roth_conversions (US: a conversion amount per year with the reason).",
-  "WHAT-IF: list_whatif_templates -> preview_changes with templateId and params (nothing stored) -> create_branch with the same; survivor_scenarios for couples.",
-  "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_report view=by-country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
-  "DATA: export_table / export_report for tables and report data; preview_csv_import (dry run) before apply_csv_import; balance history per account (a spreadsheet of dates x accounts): preview_balance_history_import before apply_balance_history_import.",
-  "EDITS: plan changes are never overwrites. Use preview_changes for what-ifs, then propose_change_set -> show the user the diff + before/after -> apply_change_set only after they agree. Same edit in all plans: propose_change_set allPlans=true (or planIds), then apply_change_set groupId. Edits are RFC 6902 ops; address list items by id: /income/[id=salary]/amount/value. Plans themselves: duplicate_plan, rename_plan, set_main_plan, set_plan_archived.",
-  "Household data (balances, snapshots, CSV imports) is written directly by update_account_balances / record_progress_snapshot / apply_csv_import; other household edits (accounts, property, debts, people) by preview_household_change -> apply_household_change; plan edits always go through change sets or branches.",
-  "Read-only unless the server enables writes; write tools are absent otherwise.",
-  'Tools return compact JSON; pass detail="full" only when you need everything.',
-  "INTERACTIVE VIEW: in hosts that show Glideworth's interactive view, it already shows the chart and the numbers: answer in a few sentences and do not restate every figure.",
-  "ESTIMATES, NOT ADVICE: results are projections from the plan's assumptions, not financial, tax or investment advice; say so when the user may act on a figure. Glideworth never moves money or places trades.",
+  "START: get_plan_summary. MAJOR currency units, event currency overrides household. Rates are fractions. Real = today's money.",
+  "Use preview_scenarios or preview_changes, then propose_change_set, show diff and outcomes, apply_change_set only after approval. For household edits use preview_household_change before apply_household_change. Balance updates and imports write directly.",
+  "Calculate quietly. For one final interactive view call display_result once. Use get_job for run_monte_carlo and solver jobs. See glideworth://docs/guide for simulate_plan, compare_plans, audit_plan and explain_year.",
+  "Estimates only, not financial, tax or investment advice. Say so before a user acts on results.",
 ].join("\n");
+
+const DISPLAY_SOURCES = [
+  "simulate_plan",
+  "preview_changes",
+  "compare_plans",
+  "explain_year",
+  "tax_report",
+  "get_job",
+] as const;
 
 const asText = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value) }],
@@ -294,19 +291,47 @@ export function createMcpServer(ctx: McpContext): McpServer {
    * who may call them: a read-and-simulate key still can.
    */
   const CALCULATION: Hint = { readOnly: false, idempotent: true, audit: false };
+  // Only explicitly allowed, registered read handlers can be replayed. Jobs are looked up by ID.
+  const views = new Map<string, (input: Record<string, unknown>, extra: Extra) => unknown>();
   function tool<S extends z.ZodRawShape>(
     name: string,
     cfg: { title: string; description: string; input: S; hint: Hint },
     handler: (args: z.infer<z.ZodObject<S>>, extra: Extra) => unknown | Promise<unknown>,
   ) {
-    // Widget tools name the widget template; tools the widget calls are marked callable (widgets.ts).
-    const meta = widgetToolMeta(name);
+    const automatic =
+      ctx.automaticWidgets ||
+      ["propose_change_set", "propose_revert", "display_result"].includes(name);
+    const meta = widgetToolMeta(name, automatic);
+    const inView = ["get_job", "preview_changes", "explain_year"].includes(name);
+    if (
+      (cfg.hint.readOnly || name === "compare_plans") &&
+      DISPLAY_SOURCES.some((source) => source === name)
+    ) {
+      views.set(name, (input, extra) => {
+        // Attribution can start a quota-consuming job. Only the side-by-side comparison is a view.
+        if (name === "compare_plans" && (input.attribute || input.outcomes === false))
+          throw new ApiError(
+            400,
+            "VALIDATION",
+            "Display a comparison with outcomes and no attribution.",
+          );
+        const args = z.strictObject(cfg.input).parse(input);
+        if (cfg.input.planId === planId && !("planId" in args && args.planId !== undefined))
+          Object.assign(args, { planId: defaultPlanId() });
+        return handler(args, extra);
+      });
+    }
     server.registerTool(
       name,
       {
         title: cfg.title,
         description: cfg.description,
-        inputSchema: cfg.input,
+        inputSchema: inView
+          ? {
+              ...cfg.input,
+              widgetData: z.boolean().optional().describe("Open widgets only."),
+            }
+          : cfg.input,
         annotations: {
           // Claude's directory reads the title from the annotations; other clients read the top-level one.
           title: cfg.title,
@@ -335,7 +360,10 @@ export function createMcpServer(ctx: McpContext): McpServer {
             a.householdId === undefined
           )
             a.householdId = defaultHouseholdId();
+          const includeWidget = automatic || (inView && a.widgetData === true);
+          if (inView) delete a.widgetData;
           const out = await handler(args, extra);
+
           if (cfg.hint.audit ?? !cfg.hint.readOnly)
             services.audit.record({
               userId: ctx.principal?.userId ?? null,
@@ -350,7 +378,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             });
           if (out instanceof WithWidget) {
             // The model reads the same text as without a widget; the payload rides in `_meta`.
-            const payload = widgetMeta(name, out);
+            const payload = includeWidget ? widgetMeta(name, out) : undefined;
             return { ...asText(out.text), ...(payload ? { _meta: payload } : {}) };
           }
           return asText(out);
@@ -1493,6 +1521,45 @@ export function createMcpServer(ctx: McpContext): McpServer {
       },
     );
 
+    const previewOps = z
+      .array(z.record(z.string(), z.unknown()))
+      .min(1)
+      .max(50)
+      .describe('[{"op":"replace","path":"/expenses/[id=rent]/amount/value","value":2400}]');
+    const cashYears = z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .default(5)
+      .describe("Cash window from plan start.");
+    tool(
+      "preview_scenarios",
+      {
+        title: "Compare named what-ifs",
+        description:
+          "Independent patches against one baseline. FI, retirement, real shortfalls and minimum period-end cash. Saves nothing.",
+        input: {
+          planId,
+          cashYears,
+          scenarios: z
+            .array(z.object({ name: z.string().trim().min(1).max(80), ops: previewOps }))
+            .min(1)
+            .max(10),
+        },
+        hint: { readOnly: true },
+      },
+      ({ planId, cashYears, scenarios }) => {
+        if (new Set(scenarios.map((s) => s.name)).size !== scenarios.length)
+          throw new ApiError(400, "VALIDATION", "Give each scenario a distinct name.");
+        return services.sim.previewScenarios(
+          planId,
+          scenarios.map((s) => ({ ...s, ops: parseOps(s.ops) })),
+          cashYears,
+        );
+      },
+    );
+
     tool(
       "preview_changes",
       {
@@ -1501,6 +1568,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           "What-if, stored nowhere: plan edits you write (RFC 6902 ops) or a ready-made template (templateId and params from list_whatif_templates), applied in memory, with the readable changes (and the template's ops) and before/after outcomes. Then propose_change_set with the ops, or create_branch with the same templateId. Household items: preview_household_change.",
         input: {
           planId,
+          cashYears,
           ops: z
             .array(z.record(z.string(), z.unknown()))
             .min(1)
@@ -1518,7 +1586,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
         },
         hint: { readOnly: true },
       },
-      async ({ planId, ops, templateId, params }) => {
+      async ({ planId, ops, templateId, params, cashYears }) => {
         if (!ops === !templateId)
           throw new ApiError(400, "VALIDATION", "Pass either ops or templateId");
         if (templateId) {
@@ -1526,6 +1594,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             planId,
             templateId,
             params ?? {},
+            cashYears,
           );
           return withWidget(out, () => {
             if (!out.before || !out.after || !results) return null;
@@ -1553,7 +1622,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             });
           });
         }
-        const out = services.sim.preview(planId, parseOps(ops!));
+        const out = services.sim.preview(planId, parseOps(ops!), true, cashYears);
         const text = {
           planVersion: out.plan.version,
           changes: out.diff.changes.slice(0, 40).map((c) => c.description),
@@ -1884,7 +1953,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
                       : r,
         );
         // No template of its own, but a finished Monte Carlo or solver job completes a pending widget.
-        return job.status === "succeeded" ? jobWidget(job, text) : text;
+        return jobWidget(job, text);
       },
     );
   }
@@ -2892,6 +2961,30 @@ export function createMcpServer(ctx: McpContext): McpServer {
       ({ linkId }) => services.shares.revoke(linkId),
     );
   }
+
+  if (views.size)
+    tool(
+      "display_result",
+      {
+        title: "Display a final result",
+        description:
+          "One final view. Pass original arguments, or get_job with {jobId} for Monte Carlo and solvers. Other sources recalculate.",
+        input: { source: z.enum(DISPLAY_SOURCES), arguments: z.record(z.string(), z.unknown()) },
+        hint: { readOnly: true },
+      },
+      async ({ source, arguments: input }, extra) => {
+        const render = views.get(source);
+        if (!render) throw new ApiError(403, "FORBIDDEN", "Source unavailable with these scopes.");
+        const result = await render(input, extra);
+        if (!(result instanceof WithWidget))
+          throw new ApiError(
+            400,
+            "VALIDATION",
+            "This result has no interactive view. Check job type and status.",
+          );
+        return result;
+      },
+    );
 
   registerResources(server, ctx);
   registerWidgetResource(server, widgetEnv.webUrl);

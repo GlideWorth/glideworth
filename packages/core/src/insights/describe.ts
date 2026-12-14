@@ -114,6 +114,7 @@ function describeEntity(
   if (kind === "income" || kind === "expense") {
     const e = v as unknown as IncomeEvent | ExpenseEvent;
     if (!e.amount || !e.range) return name;
+    if (e.currency) f = { ...f, currency: e.currency };
     if (e.type === "hourly")
       return `${name} ${hourlyAmount(e.amount, e.hoursPerWeek, f)} ${fmtRange(e.range, false, f)}`;
     const once = e.frequency === "once";
@@ -261,14 +262,20 @@ export function describeChange(op: PatchOp, input: DescribeInput): PlanChange | 
     typeof after === "number" &&
     typeof before === "number"
   ) {
-    const per = frequencyPhrase(entityRoot);
-    const nowAmount =
-      isPlainObject(entityRoot) && entityRoot.type === "hourly"
-        ? `${fmtAmount({ value: after, basis: "real" }, undefined, f)} an hour`
-        : fmtAmount({ value: after, basis: "real" }, per, f);
+    const previous = lookup(input.base, segs.slice(0, 2));
+    const render = (value: number, root: unknown, showPeriod: boolean) => {
+      const event = isPlainObject(root) ? root : {};
+      const format = typeof event.currency === "string" ? { ...f, currency: event.currency } : f;
+      const basis =
+        isPlainObject(event.amount) && event.amount.basis === "nominal" ? "nominal" : "real";
+      const hourly = event.type === "hourly";
+      const per = showPeriod && !hourly ? frequencyPhrase(root) : undefined;
+      return fmtAmount({ value, basis }, per, format) + (hourly && showPeriod ? " an hour" : "");
+    };
+    const both = frequencyPhrase(previous) !== frequencyPhrase(entityRoot);
     return mk(
       "changed",
-      `${who} changed from ${fmtAmount({ value: before, basis: "real" }, undefined, f)} to ${nowAmount}`,
+      `${who} changed from ${render(before, previous, both)} to ${render(after, entityRoot, true)}`,
     );
   }
   if (ENTITY_ARRAYS[top] && key === "basis" && typeof after === "string")

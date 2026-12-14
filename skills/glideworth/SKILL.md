@@ -50,15 +50,28 @@ benefits can carry spending the pot alone would not); when `year` is null, `notR
   call `list_households` or `list_plans` and pass the id.
 - Errors come back as `{ "error": { "code", "message", "hint" } }`. Follow the `hint`.
 
+## Compare and present
+
+Use `preview_scenarios` for up to ten named alternatives. Each item in `scenarios` has a distinct `name` and
+an `ops` array applied independently to the original plan. Read FI and retirement by milestone ID and check
+the criteria. Total net worth includes home equity. The FI result can also come from funded years after work stops. A year-only result has no precise month or age. Metric triggers and cash minima use annual period ends.
+The cash window starts at plan start and defaults to five years. For Monte Carlo, report the share reaching
+the milestone alongside timing percentiles, which cover only trials reaching it.
+
+Keep intermediate calculations quiet. In MCP Apps hosts, call `display_result` once for the chosen final view.
+Use `{"source":"get_job","arguments":{"jobId":"..."}}` for Monte Carlo and solver jobs. For a selected scenario
+use `preview_changes` as the source with its plan ID and ops. Deterministic views recalculate the current plan.
+Proposals already show a review. Leave widgetData unset.
+
 ## Units
 
-| What        | How it is written                                                                           |
-| ----------- | ------------------------------------------------------------------------------------------- |
-| Money       | A plain number in major units of the household currency: `1234.56`, not cents               |
-| Rates       | Fractions: `0.07` is 7% a year                                                              |
-| Basis       | `real` is today's money, `nominal` is future money. Outputs are in today's money by default |
-| Frequencies | "20k a month" is `20000` with frequency `monthly`                                           |
-| Dates       | Months are `YYYY-MM` (`2027-01`; "in 2027" is `2027-01`); only snapshot dates take a day    |
+| What        | How it is written                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| Money       | Major units such as `1234.56`. Use the event currency when set, otherwise household currency |
+| Rates       | Fractions: `0.07` is 7% a year                                                               |
+| Basis       | `real` is today's money, `nominal` is future money. Outputs are in today's money by default  |
+| Frequencies | "20k a month" is `20000` with frequency `monthly`                                            |
+| Dates       | Months are `YYYY-MM` (`2027-01`; "in 2027" is `2027-01`); only snapshot dates take a day     |
 
 Report money in today's money unless the user asks otherwise, and say so.
 

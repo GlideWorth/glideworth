@@ -563,3 +563,69 @@ describe("scenario templates and survivor scenarios", () => {
     expect(r.trace.some((t) => t.code === "SURVIVOR_TRANSFER")).toBe(true);
   });
 });
+
+describe("foreign event units", () => {
+  function salary(value: number) {
+    const input = makeInput({
+      years: 2,
+      plan: {
+        income: [
+          {
+            id: "salary",
+            type: "salary",
+            owner: "me",
+            name: "Salary",
+            currency: "AED",
+            amount: { value },
+            frequency: "monthly",
+            range: always,
+          },
+        ],
+        assumptions: { fxRates: [{ from: "GBP", to: "AED", rate: 5 }] },
+      },
+    });
+    input.finances.fxRates = [{ from: "AED", to: "GBP", rate: 0.5, annualDrift: 0 }];
+    return input;
+  }
+
+  it.each([249999, 250000, 250001])(
+    "compares %i AED to the household threshold using the inverse plan override",
+    (value) => {
+      const finding = auditAssumptions(salary(value)).find(
+        (f) => f.code === "FREQUENCY_SUSPICIOUS",
+      );
+      expect(!!finding).toBe(value > 250000);
+      if (finding) {
+        expect(finding.message).toMatch(/AED\s*250,001 a month.*AED\s*3,000,012 a year/);
+        expect(finding.message).not.toContain("£");
+      }
+    },
+  );
+
+  it("converts once for simulation and formats each side of a currency change independently", () => {
+    const input = salary(60000);
+    const local = applyPlanPatch(input.plan, [
+      { op: "remove", path: "/income/0/currency" },
+      { op: "replace", path: "/income/0/amount/value", value: 12000 },
+    ]);
+    const diff = diffPlans(input.plan, local, { currency: "GBP" });
+    expect(diff.changes.map((c) => c.description).join(" ")).toMatch(
+      /AED\s*60,000 to £12,000 a month/,
+    );
+    const income = simulate(input).periods[0]!.totals.income;
+    expect(income).toBeCloseTo(144000);
+    expect(income).toBeCloseTo(simulate({ ...input, plan: local }).periods[0]!.totals.income);
+  });
+
+  it("compares expenses in household units and reports the entered currency", () => {
+    const input = makeInput({
+      plan: { expenses: [expense("rent", 60000, { currency: "AED", frequency: "monthly" })] },
+    });
+    input.finances.fxRates = [{ from: "AED", to: "GBP", rate: 0.2, annualDrift: 0 }];
+    expect(codes(auditAssumptions(input))).not.toContain("FREQUENCY_SUSPICIOUS");
+    input.plan.expenses[0]!.amount.value = 130000;
+    expect(auditAssumptions(input).find((f) => f.code === "FREQUENCY_SUSPICIOUS")?.message).toMatch(
+      /AED\s*130,000 a month/,
+    );
+  });
+});

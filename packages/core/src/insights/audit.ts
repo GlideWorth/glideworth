@@ -8,10 +8,12 @@
  * 401(k)/IRA limits) are looked up in the tax data tables (src/tax/data), never hard-coded here.
  */
 import { ageInYears } from "../ages.js";
+import { fxRateTo } from "../currency/item-money.js";
 import { parseMonth } from "../engine/dates.js";
 import { type ProjectionResult, type SimulationInput, toBasis } from "../engine/types.js";
 import { ACCOUNT_TYPE_INFO } from "../schema/account-types.js";
 import type { AccountType } from "../schema/accounts.js";
+import { mergeFxRates } from "../schema/assumptions.js";
 import type { PatchOp } from "../schema/changes.js";
 import type { ExpenseEvent } from "../schema/events.js";
 import { FREQUENCY_PER_YEAR } from "../schema/primitives.js";
@@ -105,6 +107,14 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
   const cur = household.currency;
   const m = (v: number) => fmtMoney(v, { currency: cur, locale: household.locale });
   const a = plan.assumptions;
+  const rates = mergeFxRates(fin.fxRates, a.fxRates);
+  // Compare today's amounts in household units. Never guess parity for an unpriced currency.
+  const base = (value: number, currency?: string) => {
+    const rate = fxRateTo(rates, currency, cur);
+    return rate === null ? undefined : value * rate;
+  };
+  const original = (e: { currency?: string | undefined }, value: number) =>
+    fmtMoney(value, { currency: e.currency ?? cur, locale: household.locale });
   const start = parseMonth(fin.asOf);
   const excluded = new Set(plan.excludedIds);
   const accounts = [
@@ -116,7 +126,7 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
   const enabledExpenses = plan.expenses.filter((e) => e.enabled);
   const essentialAnnual = enabledExpenses
     .filter((e) => e.spendingType === "essential" && e.range.start.kind === "planStart")
-    .reduce((s, e) => s + annual(e), 0);
+    .reduce((s, e) => s + (base(annual(e), e.currency) ?? 0), 0);
 
   // --- Returns above historical norms (real, total return incl. dividends/yield).
   const stock = fixed(a.stockReturn);
@@ -441,7 +451,7 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
   for (const { r, b } of homes.filter((h) => h.b.usage === "primary-residence")) {
     const costs: string[] = [];
     if (r.loan && r.loan.balance > 0)
-      costs.push(`mortgage payments of ${m(r.loan.monthlyPayment.value)} a month`);
+      costs.push(`mortgage payments of ${original(r, r.loan.monthlyPayment.value)} a month`);
     if (b.propertyTax && b.propertyTax.cost.kind !== "none") costs.push("property tax");
     if (b.maintenance.kind !== "none") costs.push("maintenance");
     if (b.insurance.kind !== "none") costs.push("insurance");
@@ -452,12 +462,17 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
           "HOUSING_DOUBLE_COUNTED",
           "warning",
           "Housing costs may be counted twice",
-          `${r.name} already generates ${costs.join(", ")}, and the expense "${e.name}" (${m(annual(e))} a year) looks like the same costs. Counting them twice makes the plan look far worse than it is.`,
+          `${r.name} already generates ${costs.join(", ")}, and the expense "${e.name}" (${original(e, annual(e))} a year) looks like the same costs. Counting them twice makes the plan look far worse than it is.`,
           {
             refs: [r.id, e.id],
             evidence: [
               { source: "plan", asset: r.id, costs },
-              { source: "plan", path: `/expenses/[id=${e.id}]`, annual: annual(e) },
+              {
+                source: "plan",
+                path: `/expenses/[id=${e.id}]`,
+                annual: annual(e),
+                currency: e.currency ?? cur,
+              },
             ],
             fix: {
               description: `Example change: disable the "${e.name}" expense`,
@@ -491,7 +506,7 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
             "EXPENSES_END_AT_RETIREMENT",
             "warning",
             `"${e.name}" stops at retirement`,
-            `"${e.name}" (${m(annual(e))} a year) ends at ${retirement.name} and nothing replaces it, so retirement looks almost free. Most people's spending falls only modestly when they stop work.`,
+            `"${e.name}" (${original(e, annual(e))} a year) ends at ${retirement.name} and nothing replaces it, so retirement looks almost free. Most people's spending falls only modestly when they stop work.`,
             {
               refs: [e.id, retirement.id],
               fix: {
@@ -512,7 +527,7 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
   // --- Emergency buffer.
   const cashBalance = accounts
     .filter((x) => ACCOUNT_TYPE_INFO[x.type].drawdown === "cash" && "balance" in x)
-    .reduce((s, x) => s + x.balance, 0);
+    .reduce((s, x) => s + (base(x.balance, x.currency) ?? 0), 0);
   if (essentialAnnual > 0 && cashBalance < (3 * essentialAnnual) / 12) {
     const target = Math.round((6 * essentialAnnual) / 12 / 100) * 100;
     const cashAcct = fin.accounts.find(
@@ -566,10 +581,10 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
   const investable = accounts.filter(
     (x) => ACCOUNT_TYPE_INFO[x.type].drawdown !== "cash" && "balance" in x,
   );
-  const invTotal = investable.reduce((s, x) => s + x.balance, 0);
+  const invTotal = investable.reduce((s, x) => s + (base(x.balance, x.currency) ?? 0), 0);
   const crypto = investable
     .filter((x) => ACCOUNT_TYPE_INFO[x.type].assetClass === "crypto")
-    .reduce((s, x) => s + x.balance, 0);
+    .reduce((s, x) => s + (base(x.balance, x.currency) ?? 0), 0);
   if (invTotal > 0 && crypto / invTotal > 0.2)
     out.push(
       f(
@@ -580,7 +595,7 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
         { evidence: [{ source: "finances", crypto, investable: invTotal }] },
       ),
     );
-  const property = homes.reduce((s, h) => s + h.r.currentValue, 0);
+  const property = homes.reduce((s, h) => s + (base(h.r.currentValue, h.r.currency) ?? 0), 0);
   const totalAssets = property + invTotal + cashBalance;
   if (totalAssets > 0 && property / totalAssets > 0.75)
     out.push(
@@ -667,14 +682,14 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
       (e.type === "living" || e.type === "housing") &&
       e.frequency === "yearly" &&
       e.amount.value > 0 &&
-      e.amount.value < 2_400
+      (base(e.amount.value, e.currency) ?? Infinity) < 2_400
     )
       out.push(
         f(
           "FREQUENCY_SUSPICIOUS",
           "info",
           `Is "${e.name}" monthly?`,
-          `"${e.name}" is ${m(e.amount.value)} a year, which is unusually low for ${e.type} costs. Did you mean ${m(e.amount.value)} a month?`,
+          `"${e.name}" is ${original(e, e.amount.value)} a year, which is unusually low for ${e.type} costs. Did you mean ${original(e, e.amount.value)} a month?`,
           {
             refs: [e.id],
             fix: {
@@ -686,13 +701,13 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
           },
         ),
       );
-    if (e.frequency === "monthly" && e.amount.value > 25_000)
+    if (e.frequency === "monthly" && (base(e.amount.value, e.currency) ?? 0) > 25_000)
       out.push(
         f(
           "FREQUENCY_SUSPICIOUS",
           "info",
           `Is "${e.name}" yearly?`,
-          `"${e.name}" is ${m(e.amount.value)} a month (${m(e.amount.value * 12)} a year). Did you mean a year?`,
+          `"${e.name}" is ${original(e, e.amount.value)} a month (${original(e, e.amount.value * 12)} a year). Did you mean a year?`,
           {
             refs: [e.id],
             fix: {
@@ -707,14 +722,14 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
     if (
       (i.type === "salary" || i.type === "self-employment") &&
       i.frequency === "monthly" &&
-      i.amount.value > 50_000
+      (base(i.amount.value, i.currency) ?? 0) > 50_000
     )
       out.push(
         f(
           "FREQUENCY_SUSPICIOUS",
           "info",
           `Is "${i.name}" yearly?`,
-          `"${i.name}" is ${m(i.amount.value)} a month (${m(i.amount.value * 12)} a year). Did you mean a year?`,
+          `"${i.name}" is ${original(i, i.amount.value)} a month (${original(i, i.amount.value * 12)} a year). Did you mean a year?`,
           {
             refs: [i.id],
             fix: {
@@ -739,7 +754,7 @@ export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}
           "NOMINAL_FUTURE_AMOUNT",
           "info",
           `"${e.name}" is in future money`,
-          `"${e.name}" (${m(e.amount.value)}) starts in ${e.range.start.date} and is entered in future (nominal) money, so after inflation it is worth noticeably less in today's money. If you meant today's prices, switch it to today's money.`,
+          `"${e.name}" (${original(e, e.amount.value)}) starts in ${e.range.start.date} and is entered in future (nominal) money, so after inflation it is worth noticeably less in today's money. If you meant today's prices, switch it to today's money.`,
           {
             refs: [e.id],
             fix: {

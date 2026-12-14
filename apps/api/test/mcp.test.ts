@@ -670,6 +670,14 @@ describe("resources and prompts", () => {
     const instr = c.getInstructions()!;
     expect(instr).toContain("MAJOR currency units");
     expect(instr).toContain("propose_change_set");
+    expect(instr).toContain("only after approval");
+    expect(instr.length).toBeLessThan(800);
+    const guide = await c.readResource({ uri: "glideworth://docs/guide" });
+    expect(guide.contents[0]).toMatchObject({ text: expect.stringContaining("COMMON QUESTIONS") });
+    for (const tool of (await c.listTools()).tools) {
+      expect(tool.description).not.toContain("COMMON QUESTIONS");
+      expect(tool.description).not.toContain(instr);
+    }
   });
 });
 

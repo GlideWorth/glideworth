@@ -204,9 +204,9 @@ export class ScenariosService {
   }
 
   /** `preview`, plus the before/after projections its outcomes come from (the chat widgets chart them). */
-  previewWithResults(planId: string, templateId: string, params: unknown) {
+  previewWithResults(planId: string, templateId: string, params: unknown, cashYears?: number) {
     const { template } = this.instantiate(planId, templateId, params);
-    const out = this.sim.preview(planId, template.patch);
+    const out = this.sim.preview(planId, template.patch, true, cashYears);
     const body = {
       planId,
       planVersion: out.plan.version,

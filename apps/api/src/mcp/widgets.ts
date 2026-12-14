@@ -1,7 +1,7 @@
 /**
  * Server side of the Glideworth chat widgets (MCP Apps, rendered by ChatGPT and Claude).
  *
- * One HTML resource holds every view. Tools in `WIDGET_TOOLS` name it as their template; their results carry a
+ * One HTML resource holds every view. Only explicit displays and reviews advertise the template by default; their results carry a
  * payload in `_meta[WIDGET_META_KEY]` (see widget-contract.ts) next to the unchanged text the model reads. Each
  * payload is built from the same result object as that text, so the widget and the model see the same numbers.
  *
@@ -69,9 +69,15 @@ const INVOCATION: Record<keyof typeof WIDGET_TOOLS, [invoking: string, invoked: 
 };
 
 /** Tool `_meta` for a widget tool or a tool the widget calls; undefined for every other tool. */
-export function widgetToolMeta(name: string): Record<string, unknown> | undefined {
+export function widgetToolMeta(
+  name: string,
+  automatic: boolean,
+): Record<string, unknown> | undefined {
   const callable = (WIDGET_CALLABLE_TOOLS as readonly string[]).includes(name);
-  const invocation = INVOCATION[name as keyof typeof WIDGET_TOOLS];
+  const invocation =
+    name === "display_result"
+      ? ["Preparing result", "Displayed result"]
+      : automatic && INVOCATION[name as keyof typeof WIDGET_TOOLS];
   if (!invocation && !callable) return undefined;
   return {
     ...(invocation

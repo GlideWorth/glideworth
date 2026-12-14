@@ -31,10 +31,15 @@ let h: Harness;
 let c: Client;
 const clients: Client[] = [];
 
-async function connect(o: { canWrite: boolean; webUrl?: string | null }): Promise<Client> {
+async function connect(o: {
+  quiet?: boolean;
+  canWrite: boolean;
+  webUrl?: string | null;
+}): Promise<Client> {
   const [a, b] = InMemoryTransport.createLinkedPair();
   const server = createMcpServer({
     services: h.services,
+    automaticWidgets: !o.quiet,
     scopes: o.canWrite ? ["read", "simulate", "write"] : ["read", "simulate"],
     canWrite: o.canWrite,
     actor: { kind: "mcp", label: "mcp-test" },
@@ -102,10 +107,76 @@ describe("widget resource", () => {
   });
 });
 
+describe("quiet analysis", { timeout: 60_000 }, () => {
+  it("offers exactly one display after five previews and a polled seeded job", async () => {
+    const client = await connect({ canWrite: false, quiet: true });
+    const tools = (await client.listTools()).tools;
+    const templates = tools.filter(
+      (t) => t._meta?.["ui/resourceUri"] || t._meta?.["openai/outputTemplate"] || t._meta?.ui,
+    );
+    expect(templates.map((t) => t.name)).toEqual(["display_result"]);
+    const quiet = async (name: string, args: Record<string, unknown>) => {
+      const result = await call(client, name, args);
+      expect(result.raw._meta).toBeUndefined();
+      expect(result.raw.content.map((c) => c.type)).toEqual(["text"]);
+      return result.out;
+    };
+    for (let i = 0; i < 5; i++)
+      await quiet("preview_changes", {
+        ops: [{ op: "replace", path: "/expenses/0/amount/value", value: 5000 + i }],
+      });
+    const { jobId } = await quiet("run_monte_carlo", { trials: 200, seed: 98765, wait: 0 });
+    await quiet("get_job", { jobId });
+    const done = await quiet("get_job", { jobId, wait: 60 });
+    expect(done.status).toBe("succeeded");
+    const final = await call(client, "display_result", { source: "get_job", arguments: { jobId } });
+    expect(final.out).toEqual(done);
+    expect(final.widget).toMatchObject({
+      view: "outcome",
+      kind: "monte-carlo",
+      outcome: { successRate: done.successRate },
+    });
+    const poll = await call(client, "get_job", { jobId, widgetData: true });
+    expect(poll.widget).toEqual(final.widget);
+  });
+
+  it("replays validated read inputs with defaults, never writes or starts a new job", async () => {
+    const client = await connect({ canWrite: true, quiet: true });
+    const args = { ops: [{ op: "replace", path: "/expenses/0/amount/value", value: 5201 }] };
+    const quiet = await call(client, "preview_changes", args);
+    const final = await call(client, "display_result", {
+      source: "preview_changes",
+      arguments: args,
+    });
+    expect(final.text).toEqual(quiet.text);
+    expect(final.widget.view).toBe("compare");
+    const compare = await call(client, "display_result", {
+      source: "compare_plans",
+      arguments: { planIds: ["plan-main", "plan-early"] },
+    });
+    expect(compare.widget.view).toBe("compare");
+    const blocked = await client.callTool({
+      name: "display_result",
+      arguments: {
+        source: "compare_plans",
+        arguments: { planIds: ["plan-main", "plan-early"], attribute: true, metric: "successRate" },
+      },
+    });
+    expect(blocked.isError).toBe(true);
+    for (const source of ["apply_change_set", "run_monte_carlo", "preview_changes"]) {
+      const rejected = await client.callTool({
+        name: "display_result",
+        arguments: { source, arguments: {} },
+      });
+      expect(rejected.isError).toBe(true);
+    }
+  });
+});
+
 describe("tool metadata", () => {
   it("puts the template on exactly the widget tools and widgetAccessible on the callable ones", async () => {
     const tools = (await c.listTools()).tools;
-    const widgetTools = new Set(Object.keys(WIDGET_TOOLS));
+    const widgetTools = new Set([...Object.keys(WIDGET_TOOLS), "display_result"]);
     const callable = new Set<string>(WIDGET_CALLABLE_TOOLS);
     for (const name of [...widgetTools, ...callable])
       expect(tools.map((t) => t.name)).toContain(name);
@@ -236,7 +307,7 @@ describe("payloads", { timeout: 60_000 }, () => {
     const ops = [{ op: "replace", path: "/expenses/[id=exp-travel]/amount/value", value: 20_000 }];
     const { out, text, widget } = await call(c, "preview_changes", { planId: "plan-main", ops });
     // The same text as the preview itself produces.
-    const direct = h.services.sim.preview("plan-main", ops as never);
+    const direct = h.services.sim.preview("plan-main", ops as never, true, 5);
     expect(text).toBe(
       JSON.stringify({
         planVersion: direct.plan.version,
@@ -244,6 +315,7 @@ describe("payloads", { timeout: 60_000 }, () => {
         preview: direct.preview,
       }),
     );
+    expect(out.preview).toMatchObject(h.services.sim.preview("plan-main", ops as never).preview!);
     expect(widget.view).toBe("compare");
     expect(widget.before.endNetWorth).toBe(out.preview.before.endNetWorthReal);
     expect(widget.after.endNetWorth).toBe(out.preview.after.endNetWorthReal);
@@ -263,7 +335,9 @@ describe("payloads", { timeout: 60_000 }, () => {
       params: { year: 2030 },
     });
     expect(crash.text).toBe(
-      JSON.stringify(h.services.scenarios.preview("plan-main", "market-crash", { year: 2030 })),
+      JSON.stringify(
+        h.services.scenarios.previewWithResults("plan-main", "market-crash", { year: 2030 }, 5).out,
+      ),
     );
     const w = crash.widget;
     expect(w.view).toBe("compare");
@@ -540,6 +614,7 @@ describe("what-if wording: account names and the plan's own milestone name", () 
       const [a, b] = InMemoryTransport.createLinkedPair();
       const server = createMcpServer({
         services: own.services,
+        automaticWidgets: true,
         scopes: ["read", "simulate"],
         canWrite: false,
         actor: { kind: "mcp", label: "mcp-test" },

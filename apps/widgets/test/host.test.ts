@@ -104,7 +104,10 @@ describe("MCP Apps protocol", () => {
     const { host, deliver, request } = await initialised();
     const pending = host.callTool({ name: "explain_year", arguments: { planId: "p", year: 2041 } });
     const sent = request("tools/call");
-    expect(sent?.params).toEqual({ name: "explain_year", arguments: { planId: "p", year: 2041 } });
+    expect(sent?.params).toEqual({
+      name: "explain_year",
+      arguments: { planId: "p", year: 2041, widgetData: true },
+    });
     deliver({ jsonrpc: "2.0", id: sent?.id, result: { content: [{ type: "text", text: "{}" }] } });
     await expect(pending).resolves.toEqual({ content: [{ type: "text", text: "{}" }] });
   });
@@ -210,7 +213,7 @@ describe("ChatGPT globals fallback", () => {
     await expect(host.callTool({ name: "get_job", arguments: { jobId: "j" } })).resolves.toEqual({
       structuredContent: { ok: 1 },
     });
-    expect(openai.callTool).toHaveBeenCalledWith("get_job", { jobId: "j" });
+    expect(openai.callTool).toHaveBeenCalledWith("get_job", { jobId: "j", widgetData: true });
     expect(host.canSendMessage()).toBe(true);
     await host.sendMessage("hi");
     expect(openai.sendFollowUpMessage).toHaveBeenCalledWith({ prompt: "hi" });

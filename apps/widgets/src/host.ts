@@ -331,14 +331,16 @@ export function createHost(win: HostWindow = window): Host {
       return () => listeners.delete(listener);
     },
     async callTool(call) {
+      const args = ["get_job", "preview_changes", "explain_year"].includes(call.name)
+        ? { ...call.arguments, widgetData: true }
+        : call.arguments;
       if (state.mode === "mcp") {
         return (await request("tools/call", {
           name: call.name,
-          arguments: call.arguments,
+          arguments: args,
         })) as ToolResult;
       }
-      if (openai?.callTool)
-        return normalizeOpenAiResult(await openai.callTool(call.name, call.arguments));
+      if (openai?.callTool) return normalizeOpenAiResult(await openai.callTool(call.name, args));
       throw new Error("This chat can't run Glideworth actions from the view.");
     },
     async openLink(url) {

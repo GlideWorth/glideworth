@@ -43,6 +43,48 @@ async function call(c: Client, name: string, args: Record<string, unknown> = {})
   return Object.assign(Array.isArray(parsed) ? [...parsed] : parsed, { isError: !!res.isError });
 }
 
+describe("foreign currency", () => {
+  it("preserves a foreign monthly salary throughout reads and previews", async () => {
+    h = setup({ realEngine: true });
+    const doc = createUkSampleDocument();
+    const plan = doc.plans[0]!;
+    const salary = plan.income[0]!;
+    salary.frequency = "monthly";
+    salary.currency = "AED";
+    salary.amount.value = 60000;
+    doc.finances.accounts[0]!.currency = "AED";
+    doc.finances.fxRates = [{ from: "GBP", to: "AED", rate: 5, annualDrift: 0 }];
+    h.services.households.importDocument(doc, { kind: "system", label: "test" });
+    const c = await connect(false);
+    const planId = plan.id;
+    const summary = await call(c, "get_plan_summary", { planId });
+    expect(summary.plan.income[0]).toMatchObject({
+      currency: "AED",
+      amount: "AED 60000 real/monthly",
+    });
+    expect(summary.outcome.currency).toBe("GBP");
+    const household = await call(c, "get_household", { householdId: doc.household.id });
+    expect(household.accounts[0]).toMatchObject({ currency: "AED", balance: 18000 });
+    expect(summary.finances.netWorth).toBe(18000 / 5 + 64000 + 22000 + 4000 + 95000 + 48000);
+    expect(summary.finances.netWorth).toBe(household.totals.netWorth);
+    for (const id of ["0", "[id=uk-salary]"]) {
+      const result = await call(c, "preview_changes", {
+        planId,
+        ops: [{ op: "replace", path: `/income/${id}/amount/value`, value: 65000 }],
+      });
+      expect(result.changes[0]).toMatch(/AED\s*60,000.*AED\s*65,000 a month/);
+      expect(result.changes[0]).not.toContain("£");
+    }
+    const audit = await call(c, "audit_plan", { planId });
+    expect(audit.isError).toBe(false);
+    expect(
+      audit.findings.some(
+        (f: Json) => f.code === "FREQUENCY_SUSPICIOUS" && f.refs.includes(salary.id),
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("minimal inputs", () => {
   it("defaults planId to the main plan and householdId to the only household", async () => {
     h = setup({ realEngine: true });
@@ -297,5 +339,64 @@ describe("the six agent tasks, using tools alone", () => {
     expect(before.version).toBe(1); // proposing changes nothing
     const applied = await call(c, "apply_change_set", { changeSetId: cs.id });
     expect(applied.newVersion).toBe(2);
+  });
+});
+
+describe("named scenarios", () => {
+  it("matches each separate preview from a single unchanged baseline and labels FI scope", async () => {
+    h = setup({ realEngine: true });
+    const c = await connect(false);
+    const scenarios = [
+      {
+        name: "High expenses",
+        ops: [{ op: "replace", path: "/expenses/0/amount/value", value: 100000 }],
+      },
+      {
+        name: "Include equity",
+        ops: [
+          {
+            op: "replace",
+            path: "/milestones/[id=ms-fi]/criteria/0/metric/kind",
+            value: "netWorth",
+          },
+        ],
+      },
+    ];
+    const original = await call(c, "get_plan", { detail: "full" });
+    const batch = await call(c, "preview_scenarios", { scenarios, cashYears: 1 });
+    expect(batch.isError).toBe(false);
+    const summary = await call(c, "get_plan_summary");
+    expect(batch.baseline.financialIndependence).toMatchObject({
+      month: summary.outcome.financialIndependence.month,
+      via: summary.outcome.financialIndependence.via,
+    });
+    expect(batch.baseline.minimumPeriodEndCash.month).toBe("2026-12");
+    expect(batch.baseline.milestones).toContainEqual(
+      expect.objectContaining({
+        kind: "retirement",
+        month: "2041-03",
+        ages: expect.objectContaining({ "p-avery": 57 }),
+      }),
+    );
+    expect(batch.baseline.milestones).toContainEqual(
+      expect.objectContaining({ kind: "financial-independence", status: "never", month: null }),
+    );
+    expect(batch.scenarios[0].firstShortfallReal).toBeGreaterThan(0);
+    expect(
+      batch.scenarios[1].milestones.find((m: Json) => m.id === "ms-fi").netWorthScope,
+    ).toContain("home equity");
+    for (const [i, { name, ops }] of scenarios.entries()) {
+      const single = await call(c, "preview_changes", { ops, cashYears: 1 });
+      expect(batch.baseline).toEqual(single.preview.before);
+      expect(batch.scenarios[i]).toMatchObject({
+        name,
+        ...single.preview.after,
+        deltaEndNetWorthReal: single.preview.after.endNetWorthReal - batch.baseline.endNetWorthReal,
+      });
+    }
+    expect(
+      (await call(c, "preview_scenarios", { scenarios: [scenarios[0], scenarios[0]] })).isError,
+    ).toBe(true);
+    expect(await call(c, "get_plan", { detail: "full" })).toEqual(original);
   });
 });

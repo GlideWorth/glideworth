@@ -3,6 +3,8 @@ import {
   ageAsSet,
   type DifferenceAttribution,
   financeNames,
+  financialIndependence,
+  type Household,
   fmtMoney,
   formatMonth,
   type GoalSeekResult,
@@ -143,6 +145,81 @@ export function outcomeOf(
   };
 }
 
+/** Deterministic observations only. Metric triggers and cash are measured at period end. */
+export function scenarioOutcome(
+  plan: Plan,
+  result: ProjectionResult,
+  cashYears: number,
+  people: Household["people"],
+) {
+  const start = parseMonth(result.meta.startMonth);
+  let minimum: { month: string; valueReal: number } | null = null;
+  let totalShortfall = 0;
+  let firstShortfallReal: number | null = null;
+  for (const period of result.periods) {
+    const shortfall = inBasis(period.totals.shortfall, period, "real", "flow");
+    totalShortfall += shortfall;
+    if (period.status === "shortfall") firstShortfallReal ??= shortfall;
+    const end = parseMonth(period.startMonth) + period.months - 1;
+    if (end >= start + 12 * cashYears) continue;
+    const cash = inBasis(period.totals.cash, period, "real", "stock");
+    if (!minimum || cash < minimum.valueReal)
+      minimum = { month: formatMonth(end), valueReal: cash };
+  }
+  const milestones = result.milestones.flatMap((m) => {
+    const def = plan.milestones.find((d) => d.id === m.milestoneId);
+    if (
+      !def ||
+      (def.kind !== "retirement" &&
+        def.kind !== "financial-independence" &&
+        !def.kind.endsWith("-fi") &&
+        def.kind !== "custom")
+    )
+      return [];
+    return [
+      {
+        id: def.id,
+        name: def.name,
+        kind: def.kind,
+        personId: def.personId,
+        status: m.status,
+        month: m.month,
+        ages: Object.fromEntries(Object.entries(m.ages).map(([id, age]) => [id, Math.floor(age)])),
+        via: m.via,
+        combinator: def.combinator,
+        criteria: def.criteria,
+        ...(def.criteria.some((c) => c.kind === "metric" && c.metric.kind === "netWorth")
+          ? { netWorthScope: "Total net worth includes home equity." }
+          : {}),
+      },
+    ];
+  });
+  const fi = financialIndependence(result, { milestones: plan.milestones, people });
+  const month = fi.byYear ? null : fi.month;
+  return {
+    ...outcomeOf(result),
+    financialIndependence: {
+      ...fi,
+      month,
+      ages: month
+        ? Object.fromEntries(
+            people.map((person) => [
+              person.id,
+              Math.floor((parseMonth(month) - parseMonth(person.birthMonth)) / 12),
+            ]),
+          )
+        : null,
+    },
+    currency: result.meta.currency,
+    milestones,
+    firstShortfallYear: result.summary.firstShortfallYear,
+    firstShortfallReal,
+    totalShortfallReal: totalShortfall,
+    cashYears,
+    minimumPeriodEndCash: minimum,
+  };
+}
+
 export interface McViewOptions {
   detail?: "summary" | "full" | undefined;
   metrics?: string | undefined;
@@ -189,7 +266,7 @@ export function compactMonteCarlo(result: MonteCarloResult, o: McViewOptions = {
     milestoneTiming: result.milestoneTiming,
     ...(result.durationMs !== undefined ? { durationMs: result.durationMs } : {}),
     trialSummaries: undefined,
-    note: "detail=summary: fan thinned, per-trial rows omitted. Request detail=full for everything.",
+    note: "Timing percentiles cover trials reaching the milestone. reachedShare covers all trials. Metric dates can vary by trial. Fan thinned, per-trial rows omitted. Request detail=full for everything.",
   };
 }
 
@@ -355,6 +432,7 @@ function describeRange(r: Range | undefined, ctx: PlanViewContext) {
 }
 
 type Evt = {
+  currency?: string;
   id: string;
   name: string;
   type?: string;
@@ -366,11 +444,14 @@ type Evt = {
 };
 
 const evt = (ctx: PlanViewContext) => (e: Evt) => ({
+  currency: e.currency ?? ctx.currency,
   id: e.id,
   name: e.name,
   ...(e.type ? { type: e.type } : {}),
   owner: e.owner,
-  amount: e.amount ? `${e.amount.value} ${e.amount.basis}/${e.frequency}` : undefined,
+  amount: e.amount
+    ? `${e.currency ? e.currency + " " : ""}${e.amount.value} ${e.amount.basis}/${e.frequency}`
+    : undefined,
   ...describeRange(e.range, ctx),
   ...(e.enabled === false ? { disabled: true } : {}),
 });

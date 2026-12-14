@@ -32,7 +32,7 @@ import type { JobKind } from "../jobs/run.js";
 import { inBasis } from "../money.js";
 import type { MonteCarloRequest, ProjectionView } from "../schemas.js";
 import { hashOf } from "../util.js";
-import { compactProjection, outcomeOf, presentedWarnings } from "../views.js";
+import { compactProjection, outcomeOf, presentedWarnings, scenarioOutcome } from "../views.js";
 import type { ResultCache } from "./cache.js";
 import type { ServiceCtx } from "./context.js";
 import type { HouseholdsService } from "./households.js";
@@ -728,11 +728,37 @@ export class SimulationService {
   }
 
   // ----------------------------------------------------------------------------- what-if
+  /** Each patch starts at the same plan version. Only the baseline uses the projection cache. */
+  previewScenarios(
+    planId: string,
+    scenarios: { name: string; ops: PatchOp[] }[],
+    cashYears: number,
+  ) {
+    const { plan, result } = this.projection(planId, { trace: "off" });
+    const people = this.households.get(plan.householdId).household.people;
+    const baseline = scenarioOutcome(plan, result, cashYears, people);
+    return {
+      planVersion: plan.version,
+      baseline,
+      scenarios: scenarios.map(({ name, ops }) => {
+        const patched = this.deps.applyPlanPatch(plan, ops);
+        const { input } = this.inputFor(planId, { trace: "off" }, patched);
+        const outcome = scenarioOutcome(patched, this.deps.simulate(input), cashYears, people);
+        return {
+          name,
+          ...outcome,
+          deltaEndNetWorthReal: outcome.endNetWorthReal - baseline.endNetWorthReal,
+          deltaTotalShortfallReal: outcome.totalShortfallReal - baseline.totalShortfallReal,
+        };
+      }),
+    };
+  }
+
   /**
    * Apply ops in memory: diff + before/after outcomes. Nothing is stored. `results` are the two projections the
    * outcomes come from (the chat widgets chart them).
    */
-  preview(planId: string, ops: PatchOp[], withOutcome = true) {
+  preview(planId: string, ops: PatchOp[], withOutcome = true, cashYears?: number) {
     const plan = this.plans.get(planId);
     const patched = this.deps.applyPlanPatch(plan, ops);
     const diff: PlanDiff = this.deps.diffPlans(
@@ -748,7 +774,13 @@ export class SimulationService {
       plan,
       patched,
       diff,
-      preview: { before: outcomeOf(beforeResult), after: outcomeOf(afterResult) },
+      preview:
+        cashYears === undefined
+          ? { before: outcomeOf(beforeResult), after: outcomeOf(afterResult) }
+          : {
+              before: scenarioOutcome(plan, beforeResult, cashYears, input.household.people),
+              after: scenarioOutcome(patched, afterResult, cashYears, input.household.people),
+            },
       results: { before: beforeResult, after: afterResult },
     };
   }

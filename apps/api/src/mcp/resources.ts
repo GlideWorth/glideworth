@@ -5,6 +5,22 @@ import { allows } from "../auth.js";
 import { compactPlan, planViewContext } from "../views.js";
 import type { McpContext } from "./server.js";
 
+const GUIDE = [
+  "HOUSEHOLD: get_household is every account, property and debt (foreign rows also in the base currency), totals with netWorth and the FX rates in one call (includeArchived=true for archived items).",
+  'COMMON QUESTIONS: "chance of success / why does it fail" -> run_monte_carlo (read failureAnalysis) then explain_year on the first failing year; "how much can I spend" -> solve kind=max-spending; "retire N years earlier" -> preview_changes templateId=early-retirement, create_branch with the same template, compare_plans; "problems with my assumptions" -> audit_plan (each finding may carry a suggested change you can preview with preview_changes); "update balances" -> update_account_balances; "I opened an account / sold the car / my mortgage rate changed" -> preview_household_change then apply_household_change; "overpay the mortgage or invest / which savings changes let me retire earliest" -> optimise_plan, then preview_changes with its ops.',
+  "MULTI-CURRENCY: rates and converted totals come with get_household; change a rate with set_fx_rate (rate=null removes it); move an item into another currency with a convertCurrency operation in preview_household_change (it converts every amount); sync many balances at once, each in its own currency, with update_account_balances.",
+  "CHECK-INS: what_changed_since_checkin (byCause=true: why a result moved, by cause), get_plan_health_history, list_notifications; create_share_link for read-only sharing.",
+  "ANALYSE: simulate_plan (deterministic), run_monte_carlo (chance of success), explain_projection / explain_year (one year, or a range without year), audit_plan, sensitivity, compare_plans (attribute=true: the gap per edit; outcomes=false: inputs only), solve (kind: max spending, earliest retirement, required savings / portfolio, safe withdrawal rate, goal-seek), optimise_plan (which flow levers best meet a goal), guardrails (method risk / guyton-klinger), optimise_tax_strategy, strategy_matrix, tax_report (view breakdown / by-rate), plan_roth_conversions (US: a conversion amount per year with the reason).",
+  "WHAT-IF: list_whatif_templates -> preview_changes with templateId and params (nothing stored) -> create_branch with the same; survivor_scenarios for couples.",
+  "ASSETS ABROAD: the household lives in one country for the whole plan; accounts, property and income in another country are taxed there as a non-resident, with treaty relief at home. tax_report view=by-country (rows by country and basis), explain_item_taxation (how one item is taxed and why), cross_border_rules (non-resident rules, treaties, wrapper recognition).",
+  "DATA: export_table / export_report for tables and report data; preview_csv_import (dry run) before apply_csv_import; balance history per account (a spreadsheet of dates x accounts): preview_balance_history_import before apply_balance_history_import.",
+  "EDITS: plan changes are never overwrites. Use preview_changes for what-ifs, then propose_change_set -> show the user the diff + before/after -> apply_change_set only after they agree. Same edit in all plans: propose_change_set allPlans=true (or planIds), then apply_change_set groupId. Edits are RFC 6902 ops; address list items by id: /income/[id=salary]/amount/value. Plans themselves: duplicate_plan, rename_plan, set_main_plan, set_plan_archived.",
+  "Household data (balances, snapshots, CSV imports) is written directly by update_account_balances / record_progress_snapshot / apply_csv_import; other household edits (accounts, property, debts, people) by preview_household_change -> apply_household_change; plan edits always go through change sets or branches.",
+  "Read-only unless the server enables writes; write tools are absent otherwise.",
+  'Tools return compact JSON; pass detail="full" only when you need everything.',
+  "Compare independent patches with preview_scenarios. Call display_result once for a final view. Proposals show their own review.",
+].join("\n\n");
+
 export const GLOSSARY = `# Glideworth glossary
 
 - **Household**: the people (1-2), dependents, location and currency being planned for.
@@ -23,7 +39,7 @@ export const GLOSSARY = `# Glideworth glossary
 
 export const UNITS = `# Units and conventions
 
-- Money: major currency units of the household currency, as numbers (1234.56). Never cents.
+- Money: major units (1234.56). Use the event currency when set, otherwise the household currency. Projections convert to the household currency.
 - Rates: decimal fractions per year (0.07 = 7%).
 - Amount: \`{ value, basis: "real" | "nominal" }\` plus a frequency (once, weekly, biweekly, semimonthly, monthly, quarterly, semiannually, yearly). "$20k/month" is value 20000 with frequency "monthly", NOT yearly.
 - Months: "YYYY-MM". Dates: "YYYY-MM-DD".
@@ -96,6 +112,7 @@ export function registerResources(server: McpServer, ctx: McpContext): void {
   const staticReaders: Record<string, () => Contents> = {
     "schema/document": () => schemaOf(GlideworthDocument),
     "schema/plan": () => schemaOf(Plan),
+    "docs/guide": () => markdown(GUIDE),
     "docs/edit-paths": () => markdown(EDIT_PATHS),
     "docs/glossary": () => markdown(GLOSSARY),
     "docs/units": () => markdown(UNITS),
@@ -131,6 +148,12 @@ export function registerResources(server: McpServer, ctx: McpContext): void {
       mimeType: "application/schema+json",
     },
     (uri) => text(uri.href, staticReaders["schema/plan"]!()),
+  );
+  server.registerResource(
+    "guide",
+    `${RESOURCE_SCHEME}docs/guide`,
+    { title: "Glideworth tool guide", mimeType: "text/markdown" },
+    (uri) => text(uri.href, staticReaders["docs/guide"]!()),
   );
   server.registerResource(
     "edit-paths",

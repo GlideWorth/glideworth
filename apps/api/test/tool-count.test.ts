@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { expect, it } from "vitest";
@@ -15,7 +16,17 @@ it("registers the documented number of tools (docs/MCP.md)", async () => {
     await c.close();
     return { total: t.length, readOnly: t.filter((x) => x.annotations?.readOnlyHint).length };
   };
-  expect(await count(["read", "simulate", "write"], true)).toEqual({ total: 61, readOnly: 30 });
-  expect((await count(["read", "simulate"], false)).total).toBe(38);
+  const all = await count(["read", "simulate", "write"], true);
+  const read = await count(["read", "simulate"], false);
+  expect(all).toEqual({ total: 63, readOnly: 32 });
+  expect(read.total).toBe(40);
+  // The registry groups tools by key scope. A read key can also start calculation jobs.
+  const manifest = JSON.parse(
+    readFileSync(new URL("../../../server.json", import.meta.url), "utf8"),
+  );
+  expect(manifest._meta["io.modelcontextprotocol.registry/publisher-provided"].tools).toEqual({
+    readOnly: read.total,
+    write: all.total - read.total,
+  });
   h.close();
 });

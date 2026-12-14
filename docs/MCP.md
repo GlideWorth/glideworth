@@ -35,6 +35,7 @@ Design rules:
 - **Read-only means read-only.** Read and compute tools never change household or plan data (verified by
   row counts before/after calling every one). Compute tools do write cache and job rows, which is why Monte
   Carlo results are reproducible and repeat calls are instant.
+- Income and expense amounts use the event currency when set. Projections convert these amounts into the household currency.
 - **Units are spelled out** in the server instructions: money in major currency units, rates as
   fractions, `real` = today's money, "20k/month" is `20000` with frequency `monthly`. The tool schemas that
   edit plans and households carry the date format (months are `YYYY-MM`, "in 2027" is `2027-01`) and a
@@ -92,7 +93,7 @@ Claude Desktop's local servers).
 **Check any client** by asking: _"Use Glideworth: call `list_households`, then `get_plan_summary`, and tell me
 my main plan's name and whether it runs out of money."_ `list_households` succeeds (it returns `[]` before you
 have entered anything); `get_plan_summary` returns `plan`, `finances` and `outcome` once a plan exists. With
-the default read-only setup, the client lists 38 tools; with writes on and a `write` key, 61.
+the default read-only setup, the client lists 40 tools; with writes on and a `write` key, 63.
 
 For an agent that should install and connect Glideworth end to end, see
 [docs/agents/SETUP.md](./agents/SETUP.md). To teach an assistant how to use the tools well, install the
@@ -367,7 +368,7 @@ Details, endpoints and the security rules are in [API.md](./API.md#oauth-for-rem
 
 ## Tools
 
-61 tools: 38 read/compute tools and 23 write-scope tools (only with writes enabled and a `write` key; never for a `viewer`). Every tool carries a `title` and accurate annotations: the read tools are `readOnlyHint`; the 10 that start a calculation (`run_monte_carlo`, `run_historical_backtest`, `sensitivity`, `solve`, `guardrails`, `compare_plans`, `optimise_tax_strategy`, `strategy_matrix`, `plan_roth_conversions`, `optimise_plan`) are not, because each stores a job record and counts against the job quota (OpenAI's tool scan rejects `readOnlyHint` on them). They are read-scope tools all the same (a read-and-simulate key calls them), change no plan or household data, are idempotent and not destructive, and are not written to the audit log. `list_share_links` is write scope (share links are sensitive) and `readOnlyHint` too, because it only reads; so is `preview_household_change`, which stores nothing. The write tools that only add (`propose_change_set`, `propose_revert`, `create_branch`, `duplicate_plan`, `record_progress_snapshot`, `run_checkin`, `create_share_link`) are not destructive. `destructiveHint` is true for every tool that overwrites or removes existing state (applying a change set, an import or a household change, setting balances, FX rates or the check-in schedule, renaming a plan, changing the main plan, archiving or unarchiving, discarding or cancelling, revoking a link, marking notifications read), even where the plan history can undo it; `openWorldHint` is true only for `create_share_link`, which publishes plan results at a public URL. The hosted service (cloud mode) has the same tools; there, writes are enabled per workspace by its owner (workspace settings, `mcpWrites`) instead of `GLIDEWORTH_MCP_ALLOW_WRITES`, credentials are `gwk_…` API keys or `gwa_…` OAuth tokens of one workspace, the OAuth consent page signs you in with your Glideworth account and asks which workspace to connect, and a read-only workspace (trial ended, payment lapsed) offers no write tools while job tools answer `ACCOUNT_READ_ONLY` with the billing link. The server instructions the client receives (about 4 KB) point agents at the right tool for the common questions, with one line each for household and multi-currency tasks. Each tool description says in its first sentence what that tool is for and names the better tool for a nearby need (`simulate_plan` / `explain_projection` / `explain_year`, `preview_changes` / `preview_household_change`). `apps/api/test/tool-description-budget.test.ts` caps the total length of the tool and parameter descriptions a client loads, so they cannot grow unnoticed.
+63 tools: 40 read/compute tools and 23 write-scope tools (only with writes enabled and a `write` key; never for a `viewer`). Every tool carries a `title` and accurate annotations: the read tools are `readOnlyHint`; the 10 that start a calculation (`run_monte_carlo`, `run_historical_backtest`, `sensitivity`, `solve`, `guardrails`, `compare_plans`, `optimise_tax_strategy`, `strategy_matrix`, `plan_roth_conversions`, `optimise_plan`) are not, because each stores a job record and counts against the job quota (OpenAI's tool scan rejects `readOnlyHint` on them). They are read-scope tools all the same (a read-and-simulate key calls them), change no plan or household data, are idempotent and not destructive, and are not written to the audit log. `list_share_links` is write scope (share links are sensitive) and `readOnlyHint` too, because it only reads; so is `preview_household_change`, which stores nothing. The write tools that only add (`propose_change_set`, `propose_revert`, `create_branch`, `duplicate_plan`, `record_progress_snapshot`, `run_checkin`, `create_share_link`) are not destructive. `destructiveHint` is true for every tool that overwrites or removes existing state (applying a change set, an import or a household change, setting balances, FX rates or the check-in schedule, renaming a plan, changing the main plan, archiving or unarchiving, discarding or cancelling, revoking a link, marking notifications read), even where the plan history can undo it; `openWorldHint` is true only for `create_share_link`, which publishes plan results at a public URL. The hosted service (cloud mode) has the same tools; there, writes are enabled per workspace by its owner (workspace settings, `mcpWrites`) instead of `GLIDEWORTH_MCP_ALLOW_WRITES`, credentials are `gwk_…` API keys or `gwa_…` OAuth tokens of one workspace, the OAuth consent page signs you in with your Glideworth account and asks which workspace to connect, and a read-only workspace (trial ended, payment lapsed) offers no write tools while job tools answer `ACCOUNT_READ_ONLY` with the billing link. Short server instructions link to the shared tool guide at `glideworth://docs/guide`. Each tool description says in its first sentence what that tool is for and names the better tool for a nearby need (`simulate_plan` / `explain_projection` / `explain_year`, `preview_changes` / `preview_household_change`). `apps/api/test/tool-description-budget.test.ts` caps the total length of the tool and parameter descriptions a client loads, so they cannot grow unnoticed.
 
 Money in outputs is in today's money unless a `basis` argument says otherwise. Ids are always the
 ones returned by the list tools; pass them back verbatim.
@@ -417,6 +418,8 @@ ones returned by the list tools; pass them back verbatim.
 | `strategy_matrix`         | strategies x metrics (lifetime tax, net legacy, chance of success, final net worth) with scores; a job                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `list_whatif_templates`   | scenario templates and their parameters (JSON Schema)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `survivor_scenarios`      | couples: what if each partner dies at 70 / 80 / 90 (or your ages), with before/after outcomes (a one-person household gets an explanatory note, not an empty list)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `preview_scenarios`       | Up to ten independent named sets of ops against a shared baseline, with changes in end net worth and shortfall.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `display_result`          | Display one chosen interactive view using a source tool name and its arguments.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `preview_changes`         | what-if: apply your ops, or a template (`templateId`, `params`), **in memory**; returns the readable changes (and a template's ops) + before/after; stores nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `get_job`                 | status/progress/result of a long job (`wait` seconds optional)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
@@ -483,6 +486,7 @@ Read `glideworth://schema/plan` (below) for the exact shapes.
 | `glideworth://schema/document`                   | JSON Schema of the whole `GlideworthDocument` (about 100 KB)                                  |
 | `glideworth://schema/plan`                       | JSON Schema of a plan (about 100 KB)                                                          |
 | `glideworth://docs/edit-paths`                   | the dozen most common plan edits as ready-to-adapt ops (read before the big schemas)          |
+| `glideworth://docs/guide`                        | Tool selection and common workflows                                                           |
 | `glideworth://docs/glossary`                     | terms: household, plan, branch, milestone, flow, real vs nominal, success rate, change set... |
 | `glideworth://docs/units`                        | money, rates, bases, frequencies, patch addressing                                            |
 | `glideworth://docs/change-sets`                  | the propose / review / apply workflow                                                         |
@@ -508,7 +512,38 @@ listed and are deprecated.
 
 ## Interactive views (ChatGPT and Claude)
 
-Hosts that support MCP Apps (ChatGPT, Claude) show some results as an interactive view instead of only text:
+Calculation and polling tools return text without opening a view. In hosts supporting MCP Apps, use
+`display_result` once after analysis. Supply `{"source":"get_job","arguments":{"jobId":"..."}}` to show a
+Monte Carlo or solver job without rerunning it. Pending views poll in place. For deterministic tools pass
+the tool name and original arguments to recalculate against the current plan. For example, after comparing
+alternatives, display only the selected patch with `{"source":"preview_changes","arguments":{"planId":"plan-main","ops":[{"op":"replace","path":"/expenses/0/amount/value","value":5400}]}}`.
+For `compare_plans`, use the default outcomes view without attribution. For `tax_report`, use the breakdown.
+Proposal tools automatically show a review. The widget requests data for in-place actions with `widgetData`.
+Embedded servers can opt into the previous automatic templates with `automaticWidgets: true`.
+
+Both `preview_changes` and `preview_scenarios` report FI and retirement milestones with their own criteria,
+resolution, ages and months. The FI result uses the same funded-work-stop and target rules as the summary. Year-only FI estimates omit the exact month and ages. Total net worth includes home equity. Metric triggers are evaluated at annual
+period ends. Minimum cash is the lowest real period-end balance observed in the first `cashYears` years
+(default 5), which can miss dips within a year. Shortfalls are in today's household money. Enter event
+amounts in their original currency. Monte Carlo milestone timing percentiles cover trials that reached the
+milestone, with `reachedShare` measured across all trials. Metric-based dates may vary with markets.
+
+For example, compare two independent alternatives without saving either.
+
+```json
+{
+  "scenarios": [
+    {
+      "name": "Lower spending",
+      "ops": [{ "op": "replace", "path": "/expenses/0/amount/value", "value": 5000 }]
+    },
+    {
+      "name": "Higher spending",
+      "ops": [{ "op": "replace", "path": "/expenses/0/amount/value", "value": 5500 }]
+    }
+  ]
+}
+```
 
 | View            | Tools                                                                                                       |
 | --------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -519,7 +554,7 @@ Hosts that support MCP Apps (ChatGPT, Claude) show some results as an interactiv
 | One year        | `explain_year`                                                                                              |
 | Tax over time   | `tax_report` (breakdown view)                                                                               |
 
-These tools name the view's template, `ui://glideworth/app-<hash>.html` (`text/html;profile=mcp-app`), in their
+The display and proposal tools name the view's template, `ui://glideworth/app-<hash>.html` (`text/html;profile=mcp-app`), in their
 `_meta`. The view's data arrives in the tool result's `_meta["glideworth/widget"]`, which the host passes to the
 view and not to the model: the text the model reads is the same compact JSON as in any other client, and its numbers
 are the view's numbers. The view fetches nothing itself, so its content security policy lists no domains. It links

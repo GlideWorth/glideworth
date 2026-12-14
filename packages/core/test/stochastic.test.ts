@@ -483,6 +483,37 @@ describe("runMonteCarlo", () => {
     expect(getTrialMarketPath(input, s, worst.trial)).toEqual(full.market);
   });
 
+  it("keeps fixed retirement dates constant while metric-based retirement varies by trial", () => {
+    const input = retiree({ spend: 30000 });
+    const settings = mc({ method: "historical-random-restart", trials: 100, seed: 31415 });
+    const retirement = {
+      id: "ret",
+      name: "Retirement",
+      kind: "retirement" as const,
+      personId: "me",
+    };
+    input.plan.milestones = [{ ...retirement, criteria: [{ kind: "date", date: "2030-03" }] }];
+    const fixed = runMonteCarlo(input, settings).milestoneTiming[0]!;
+    expect(fixed.reachedShare).toBe(1);
+    expect(new Set(fixed.percentiles.map((p) => p.month))).toEqual(new Set(["2030-03"]));
+    input.plan.milestones = [
+      {
+        ...retirement,
+        criteria: [
+          {
+            kind: "metric",
+            metric: { kind: "netWorth" },
+            comparator: ">=",
+            threshold: { kind: "amount", amount: { value: 1500000 } },
+          },
+        ],
+      },
+    ];
+    const variable = runMonteCarlo(input, settings).milestoneTiming[0]!;
+    expect(new Set(variable.percentiles.map((p) => p.month)).size).toBeGreaterThan(1);
+    expect(variable.reachedShare).toBeLessThan(1);
+  });
+
   it("milestone timing: reach probability, percentiles and cumulative share", () => {
     const input = retiree({ spend: 30_000 });
     (input.plan as { milestones?: unknown[] }).milestones = [

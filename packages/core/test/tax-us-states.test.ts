@@ -255,7 +255,7 @@ describe("US states 2026: retirement income and Social Security (checked 2026-11
   });
 
   it("Rhode Island: at full retirement age, SS and 50,000 of pension exempt below the AGI limit", () => {
-    // pension 60,000 + SS 20,000: taxable SS 17,000; AGI 77,000 < 107,000
+    // pension 60,000 + SS 20,000: taxable SS 17,000; AGI 77,000 < 110,500
     const o = facts("RI", retiree(68, [pension(60_000), ss(20_000)]));
     expect(o["us.stateSocialSecurityExempt"]).toBeCloseTo(17_000, 6);
     expect(o["us.stateRetirementExclusion"]).toBeCloseTo(50_000, 6);
@@ -483,6 +483,106 @@ describe("US states 2026: Alabama to Illinois and Missouri (checked 2026-11-19)"
     const mo = state("MO", { income: wages(60_000) });
     expect(mo.facts["us.stateFederalTaxDeduction"]).toBeCloseTo(753, 6);
     expect(total(mo)).toBeCloseTo(1_847.277, 6);
+  });
+});
+
+describe("US states 2026: Louisiana, Rhode Island and Vermont (checked 2026-12-14)", () => {
+  const pension = (amount: number) => ({ character: "pension" as const, amount });
+  const ss = (amount: number) => ({ character: "social-security" as const, amount });
+  const at = (age: number, income: Parameters<typeof taxInput>[0]["income"]) => ({
+    people: [{ age }],
+    income,
+  });
+  const couple = (age: number, income: Parameters<typeof taxInput>[0]["income"]) => ({
+    people: [{ age }, { age }],
+    config: { filingStatus: "married-joint" as const },
+    income,
+  });
+
+  // Louisiana RIB 26-019 (28 September 2026): final 2026 standard deduction $12,838 single,
+  // $25,676 joint; flat 3% (RIB 25-012). Worked by hand from those two bulletins.
+  it("Louisiana: final 2026 standard deduction 12,838 single (RIB 26-019)", () => {
+    expect(total(state("LA", { income: wages(12_738) }))).toBe(0);
+    expect(total(state("LA", { income: wages(12_838) }))).toBe(0);
+    // (12,938 - 12,838) x 3% = 3.00
+    expect(total(state("LA", { income: wages(12_938) }))).toBeCloseTo(3, 6);
+    // (50,000 - 12,838) x 3% = 1,114.86
+    expect(total(state("LA", { income: wages(50_000) }))).toBeCloseTo(1_114.86, 6);
+  });
+
+  it("Louisiana: final 2026 standard deduction 25,676 joint (RIB 26-019)", () => {
+    expect(total(state("LA", { ...joint, income: wages(25_576) }))).toBe(0);
+    expect(total(state("LA", { ...joint, income: wages(25_676) }))).toBe(0);
+    expect(total(state("LA", { ...joint, income: wages(25_776) }))).toBeCloseTo(3, 6);
+    // (100,000 - 25,676) x 3% = 2,229.72
+    expect(total(state("LA", { ...joint, income: wages(100_000) }))).toBeCloseTo(2_229.72, 6);
+  });
+
+  // Rhode Island ADV 2026-24, p. 4: 2026 income limits $110,500 single / $138,100 joint for the
+  // Social Security and the pension modifications. The 2026 RI-1040 instructions test federal AGI
+  // "less than or equal to" the limit, so the limit itself still qualifies.
+  it("Rhode Island: pension modification stops above AGI 110,500 single (ADV 2026-24)", () => {
+    const excl = (agi: number) =>
+      state("RI", at(68, [pension(agi)])).facts["us.stateRetirementExclusion"];
+    expect(excl(110_499)).toBe(50_000);
+    expect(excl(110_500)).toBe(50_000);
+    expect(excl(110_501)).toBe(0);
+    // Between the 2025 limit (107,000) and the 2026 limit: still allowed.
+    expect(excl(108_000)).toBe(50_000);
+  });
+
+  it("Rhode Island: pension modification stops above AGI 138,100 joint (ADV 2026-24)", () => {
+    const excl = (agi: number) =>
+      state("RI", couple(68, [pension(agi)])).facts["us.stateRetirementExclusion"];
+    expect(excl(138_099)).toBe(50_000);
+    expect(excl(138_100)).toBe(50_000);
+    expect(excl(138_101)).toBe(0);
+  });
+
+  it("Rhode Island: Social Security modification uses the same 110,500 limit", () => {
+    // SS 20,000 with other income above the federal thresholds: 85% (17,000) is in federal AGI.
+    // pension 93,500 -> AGI 110,500 (allowed); pension 93,501 -> AGI 110,501 (not allowed)
+    const exempt = (p: number) =>
+      state("RI", at(68, [pension(p), ss(20_000)])).facts["us.stateSocialSecurityExempt"];
+    expect(exempt(93_499)).toBeCloseTo(17_000, 6);
+    expect(exempt(93_500)).toBeCloseTo(17_000, 6);
+    expect(exempt(93_501)).toBe(0);
+  });
+
+  // Vermont "2026 Preliminary Vermont Tax Rates" (2026 Form IN-114 instructions, p. 2). The
+  // schedule's base tax amounts (1,700 / 6,459 / 16,601 single; 2,837 joint) are these sums
+  // rounded to the dollar. Single: taxable income = wages - 7,850 - 5,400.
+  it("Vermont single: 6.60% from 50,750, 7.60% from 122,850, 8.75% from 256,300", () => {
+    const vt = (taxable: number) => total(state("VT", { income: wages(taxable + 13_250) }));
+    expect(vt(50_650)).toBeCloseTo(1_696.775, 6); // 3.35% x 50,650
+    expect(vt(50_750)).toBeCloseTo(1_700.125, 6); // 3.35% x 50,750 (schedule: 1,700)
+    expect(vt(50_850)).toBeCloseTo(1_706.725, 6); // + 6.60% x 100
+    expect(vt(122_750)).toBeCloseTo(6_452.125, 6); // 1,700.125 + 6.60% x 72,000
+    expect(vt(122_850)).toBeCloseTo(6_458.725, 6); // schedule: 6,459
+    expect(vt(122_950)).toBeCloseTo(6_466.325, 6); // + 7.60% x 100
+    expect(vt(256_200)).toBeCloseTo(16_593.325, 6); // 6,458.725 + 7.60% x 133,350
+    expect(vt(256_300)).toBeCloseTo(16_600.925, 6); // schedule: 16,601
+    expect(vt(256_400)).toBeCloseTo(16_609.675, 6); // + 8.75% x 100
+  });
+
+  it("Vermont joint: 6.60% from 84,700, 7.60% from 204,750, 8.75% from 312,050", () => {
+    // taxable income = wages - 15,700 - 10,800
+    const vt = (taxable: number) =>
+      total(state("VT", { ...joint, income: wages(taxable + 26_500) }));
+    expect(vt(84_600)).toBeCloseTo(2_834.1, 6); // 3.35% x 84,600
+    expect(vt(84_700)).toBeCloseTo(2_837.45, 6); // schedule: 2,837
+    expect(vt(84_800)).toBeCloseTo(2_844.05, 6); // + 6.60% x 100
+    expect(vt(204_750)).toBeCloseTo(10_760.75, 6); // 2,837.45 + 6.60% x 120,050 (schedule: 10,761)
+    expect(vt(204_850)).toBeCloseTo(10_768.35, 6); // + 7.60% x 100
+    expect(vt(312_050)).toBeCloseTo(18_915.55, 6); // 10,760.75 + 7.60% x 107,300 (schedule: 18,916)
+    expect(vt(312_150)).toBeCloseTo(18_924.3, 6); // + 8.75% x 100
+  });
+
+  it("Louisiana and Rhode Island are confirmed; Vermont's thresholds stay labelled preliminary", () => {
+    const row = (code: string) => US_STATES_2026.find((s) => s.code === code)!;
+    expect(row("LA").unconfirmed).toBeUndefined();
+    expect(row("RI").unconfirmed).toBeUndefined();
+    expect(row("VT").unconfirmed).toMatch(/Preliminary/);
   });
 });
 

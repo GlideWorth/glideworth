@@ -32,6 +32,14 @@ const seppV = (over: Values = {}) => ({ ...defaults(SPECS["sepp-72t"]), ...over 
 const irmaaV = (over: Values = {}) => ({ ...defaults(SPECS.irmaa), ...over });
 
 describe("RMD calculator", () => {
+  it("age 75 is 4.07% of the balance (100 ÷ the Uniform Lifetime period 24.6)", () => {
+    // Publication 590-B (2025), Appendix B, Table III, and its 2026 example: $100,000 ÷ 24.6 = $4,065.
+    // The percentage column is 100 ÷ the period, rounded to two decimal places (4.065…% → 4.07%).
+    expect(UNIFORM_LIFETIME[75]).toBe(24.6);
+    expect((100 / UNIFORM_LIFETIME[75]!).toFixed(2)).toBe("4.07");
+    expect(Math.round(100_000 / UNIFORM_LIFETIME[75]!)).toBe(4_065);
+  });
+
   it("the worked example: this year's RMD is core's usRequiredDistribution", async () => {
     const v = rmdV();
     const born = v.born as number;

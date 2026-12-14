@@ -148,10 +148,10 @@ export const pages = {
     ogEyebrow: "Free calculator",
   },
   "/tools/rmd-calculator/": {
-    title: "RMD calculator: required minimum distributions",
+    title: "RMD calculator by age: 2026 required minimums",
     description:
-      "Free RMD calculator: your required minimum distribution for a year, the age RMDs start for your birth year and later RMDs, from the IRS Uniform Lifetime table.",
-    ogTitle: "RMD calculator",
+      "RMD calculator by age: the percentage of last year’s 31 December balance you must withdraw at each age, from the IRS Uniform Lifetime Table.",
+    ogTitle: "RMD calculator by age",
     ogEyebrow: "Free calculator",
   },
   "/tools/inherited-ira-rmd-calculator/": {

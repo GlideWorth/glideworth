@@ -39,6 +39,16 @@ describe("page descriptions", () => {
     expect(meta.title).toContain("three IRS methods");
   });
 
+  it("keeps the RMD calculator on the by-age query and inside the search limits", () => {
+    const meta = pages["/tools/rmd-calculator/"];
+    expect(`${meta.title} · ${site.name}`.length).toBeLessThanOrEqual(60);
+    expect(meta.description.length).toBeGreaterThanOrEqual(120);
+    expect(meta.description.length).toBeLessThanOrEqual(160);
+    expect(meta.title.toLowerCase()).toContain("rmd calculator by age");
+    expect(meta.description.toLowerCase()).toContain("rmd calculator by age");
+    expect(meta.description.toLowerCase()).toContain("uniform lifetime");
+  });
+
   it("keeps the withdrawal calculator title and description inside the search limits", () => {
     const meta = pages["/tools/retirement-withdrawal-calculator/"];
     expect(meta.title.length).toBeLessThanOrEqual(60);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ssEarningsTest } from "../src/engine/tables.js";
 import { simulate, ssClaimFactor, ssFullRetirementAge } from "../src/index.js";
 import type { IncomeEventInput } from "../src/schema/events.js";
 import {
@@ -356,11 +357,91 @@ describe("income: US Social Security estimate", () => {
         years: 1,
       }),
     );
-    // 16,800 benefit - (50,000 - 23,400) / 2
+    // 2027 exempt amount 25,560 (91 FR 67380): 16,800 benefit - (50,000 - 25,560) / 2
     expect(period(r, 2027).income.find((l) => l.sourceId === "ss-me")!.amount).toBeCloseTo(
-      16_800 - 13_300,
+      16_800 - 12_220,
       6,
     );
+  });
+
+  describe("earnings test exempt amounts by year (SSA, 91 FR 67380)", () => {
+    const benefit = (o: {
+      birth: string;
+      start: string;
+      pia: number;
+      claim: number;
+      pay: number;
+    }) => {
+      const year = Number(o.start.slice(0, 4));
+      const r = simulate(
+        sim({
+          births: [o.birth],
+          accounts: [cash],
+          plan: {
+            income: [
+              ss("me", o.pia, o.claim),
+              { ...income({ type: "salary", amount: { value: o.pay } }), id: "sal" },
+            ],
+          },
+          years: 1,
+          start: o.start,
+        }),
+      );
+      return period(r, year).income.find((l) => l.sourceId === "ss-me")!.amount;
+    };
+
+    it("published amounts: 2025, 2026, 2027; years outside the table use the nearest", () => {
+      expect(ssEarningsTest(2024)).toMatchObject({ underFra: 23_400, fraYear: 62_160 });
+      expect(ssEarningsTest(2025)).toMatchObject({ underFra: 23_400, fraYear: 62_160 });
+      expect(ssEarningsTest(2026)).toMatchObject({ underFra: 24_480, fraYear: 65_160 });
+      expect(ssEarningsTest(2027)).toMatchObject({ underFra: 25_560, fraYear: 67_920 });
+      expect(ssEarningsTest(2031)).toMatchObject({ underFra: 25_560, fraYear: 67_920 });
+    });
+
+    // SSA, "Receiving Benefits While Working" (read 2026-12-14),
+    // https://www.ssa.gov/benefits/retirement/planner/whileworking.html: under full retirement
+    // age all year, $800 a month, earnings $33,400 ($8,920 over the $24,480 limit): "You would
+    // receive $5,140 of your $9,600 in benefits for the year."
+    // Born January 1962 (full retirement age 67), claiming at 64: 36 months early, 80% of 1,000.
+    it("2026, SSA's example: 800 a month and 33,400 of earnings leave 5,140", () => {
+      const o = { birth: "1962-01", start: "2026-01", pia: 1_000, claim: 64 };
+      expect(benefit({ ...o, pay: 33_400 })).toBeCloseTo(5_140, 6);
+      expect(benefit({ ...o, pay: 24_380 })).toBeCloseTo(9_600, 6);
+      expect(benefit({ ...o, pay: 24_480 })).toBeCloseTo(9_600, 6);
+      expect(benefit({ ...o, pay: 24_580 })).toBeCloseTo(9_600 - 50, 6);
+    });
+
+    // Same page: reaching full retirement age in August 2026, $800 a month, $66,000 earned from
+    // January to July ($840 over the $65,160 limit): benefits "reduced through July by $280".
+    // Born October 1959 (full retirement age 66 and 10 months, August 2026), claiming at 64:
+    // 34 months early, factor 1 - 34 x 5/900. Pay is spread evenly, so 66,000 x 12 / 7 a year.
+    it("2026, SSA's example for the year of full retirement age: 280 withheld", () => {
+      const o = { birth: "1959-10", start: "2026-01", pia: 800 / (1 - (34 * 5) / 900), claim: 64 };
+      const pay = (beforeFra: number) => (beforeFra * 12) / 7;
+      expect(benefit({ ...o, pay: pay(66_000) })).toBeCloseTo(9_600 - 280, 6);
+      expect(benefit({ ...o, pay: pay(65_100) })).toBeCloseTo(9_600, 6);
+      expect(benefit({ ...o, pay: pay(65_160) })).toBeCloseTo(9_600, 6);
+      expect(benefit({ ...o, pay: pay(65_220) })).toBeCloseTo(9_600 - 20, 6);
+    });
+
+    // 2027: 25,560 and 67,920 (91 FR 67380, "Retirement Earnings Test Exempt Amounts"); same
+    // withholding rules, worked by hand.
+    it("2027: nothing withheld up to 25,560, then 1 for every 2", () => {
+      const o = { birth: "1963-01", start: "2027-01", pia: 1_000, claim: 64 };
+      expect(benefit({ ...o, pay: 25_460 })).toBeCloseTo(9_600, 6);
+      expect(benefit({ ...o, pay: 25_560 })).toBeCloseTo(9_600, 6);
+      expect(benefit({ ...o, pay: 25_660 })).toBeCloseTo(9_600 - 50, 6);
+    });
+
+    it("2027, year of full retirement age: nothing withheld up to 67,920, then 1 for every 3", () => {
+      // Born February 1960: full retirement age 67 in February 2027, so one month counts.
+      const o = { birth: "1960-02", start: "2027-01", pia: 1_000, claim: 64 };
+      const pay = (beforeFra: number) => beforeFra * 12;
+      const full = benefit({ ...o, pay: 0 });
+      expect(benefit({ ...o, pay: pay(67_860) })).toBeCloseTo(full, 6);
+      expect(benefit({ ...o, pay: pay(67_920) })).toBeCloseTo(full, 6);
+      expect(benefit({ ...o, pay: pay(67_980) })).toBeCloseTo(full - 20, 6);
+    });
   });
 
   it("adds spousal benefits and switches to the survivor benefit after a death", () => {

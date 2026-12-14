@@ -46,7 +46,7 @@ import { annualLimit } from "./limits.js";
 import { countryRules } from "./rules.js";
 import { resolvePoints } from "./schedule.js";
 import { deathMonthOf, ownerCutoff, survivorOf } from "./survivor.js";
-import { SS_EARNINGS_TEST, ssClaimFactor, ssFullRetirementAge, ssSpousalFactor } from "./tables.js";
+import { ssClaimFactor, ssEarningsTest, ssFullRetirementAge, ssSpousalFactor } from "./tables.js";
 import type { IncomeLine } from "./types.js";
 
 const GOV_BENEFITS = new Set(["social-security", "state-pension", "ca-cpp", "ca-oas", "ca-gis"]);
@@ -777,10 +777,9 @@ function socialSecurityEstimate(
       if (i.owner === e.owner && (i.character === "wage" || i.character === "self-employment"))
         earnings += i.amount;
     const fraYear = yearOf(self.fraMonth) === ps.bounds.year;
+    const table = ssEarningsTest(yearOf(ctx.start));
     const exempt =
-      (fraYear ? SS_EARNINGS_TEST.fraYear : SS_EARNINGS_TEST.underFra) *
-      ps.piStart *
-      (ps.bounds.months / 12);
+      (fraYear ? table.fraYear : table.underFra) * ps.piStart * (ps.bounds.months / 12);
     const share = fraYear
       ? Math.min(1, Math.max(0, self.fraMonth - ps.bounds.start) / ps.bounds.months)
       : 1;

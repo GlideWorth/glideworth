@@ -179,7 +179,7 @@ export const ca: LandingEntry = {
           href: "/blog/oas-clawback-2026/",
         },
         {
-          label: "RRIF minimum and LIF maximum tables for 2026",
+          label: "RRIF and LIF withdrawal rates 2026: min and max",
           href: "/blog/rrif-and-lif-withdrawal-rates-2026/",
         },
         {

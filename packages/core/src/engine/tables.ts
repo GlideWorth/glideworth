@@ -141,5 +141,41 @@ export function ssSpousalFactor(monthsEarly: number): number {
   return 1 - Math.min(monthsEarly, 36) * (25 / 3600) - Math.max(0, monthsEarly - 36) * (5 / 1200);
 }
 
-/** Social Security earnings test exempt amounts (2025, real; indexed with the price index). */
-export const SS_EARNINGS_TEST = { underFra: 23_400, fraYear: 62_160 };
+/**
+ * Social Security retirement earnings test: annual exempt amounts by year, for people under full
+ * retirement age all year (`underFra`, $1 withheld per $2 over) and in the year they reach it
+ * (`fraYear`, $1 per $3 over, earnings before that month only). Section 203(f)(8) of the Social
+ * Security Act; the amounts follow the national average wage index.
+ *
+ * Sources (read 2026-12-14):
+ * - 2026 and 2027: SSA, "Cost-of-Living Increase and Other Determinations for 2027", 91 FR 67380
+ *   (26 October 2026), section "Retirement Earnings Test Exempt Amounts": monthly $2,130 and
+ *   $5,660 for 2027 ("The lower annual exempt amount is $25,560"; the higher is 12 x $5,660 =
+ *   $67,920), against the 2026 monthly amounts of $2,040 and $5,430 (x 12 = $24,480 and $65,160).
+ *   https://www.govinfo.gov/content/pkg/FR-2026-10-26/html/2026-21796.htm
+ * - 2026 also on SSA's "Receiving Benefits While Working" page ("For 2026, that limit is
+ *   $24,480"; "$65,160"), read in a browser:
+ *   https://www.ssa.gov/benefits/retirement/planner/whileworking.html
+ * - 2025 ($23,400 / $62,160): SSA, "Exempt Amounts Under the Earnings Test", table "Annual
+ *   Retirement Earnings Test Exempt Amounts", https://www.ssa.gov/oact/cola/rtea.html
+ */
+export const SS_EARNINGS_TEST_YEARS: readonly {
+  year: number;
+  underFra: number;
+  fraYear: number;
+}[] = [
+  { year: 2025, underFra: 23_400, fraYear: 62_160 },
+  { year: 2026, underFra: 24_480, fraYear: 65_160 },
+  { year: 2027, underFra: 25_560, fraYear: 67_920 },
+];
+
+/**
+ * Earnings test exempt amounts in the money of the plan's first year: the published amounts for
+ * `startYear` (the earliest or latest published year when it is outside the table). The engine
+ * indexes them from the plan start with the price index, so later years are estimates.
+ */
+export function ssEarningsTest(startYear: number): { underFra: number; fraYear: number } {
+  let best = SS_EARNINGS_TEST_YEARS[0]!;
+  for (const row of SS_EARNINGS_TEST_YEARS) if (row.year <= startYear) best = row;
+  return best;
+}

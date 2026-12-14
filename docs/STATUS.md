@@ -163,20 +163,26 @@ Figures that could not be confirmed or are provisional:
   applied, so pensions are taxed in full; a Knesset Research and Information Center paper of 5 January 2025 mentions
   a 52% exempt share for 2025, which no Book of Laws checked sets); and how the Bituach Leumi old-age allowance is
   taxed (taxed as ordinary income). Both need the Tax Authority or National Insurance pages, which refuse this network.
-- US states (rechecked 2026-12-08): **confirmed** Arizona's 2.5% rate (A.R.S. 43-1011(A)(9) as quoted in HCR 2012, and
+- US states (rechecked 2026-12-08 and 2026-12-14): **confirmed** Arizona's 2.5% rate (A.R.S. 43-1011(A)(9) as quoted in HCR 2012, and
   the Department's highlights page from its Internet Archive copy; HCR 2012's 2.0% rate from 2027 was held in committee
   in 2025 and never went to voters); Colorado allows the federal senior deduction (the State Auditor's report 2026-TE5,
   29 June 2026: it "will automatically apply to Colorado taxable income"; only overtime was decoupled in advance).
   **Corrected**: South Carolina's 2026 dependent exemption is $5,040 (dor.sc.gov; $4,930 was the 2025 amount).
-  **Still not confirmed, not yet published on 2026-12-08** (the 2025 amounts are used): Idaho's 2026 zero-rate band
-  (the Tax Commission's rate schedule, in an Internet Archive copy of 2026-12-01, still ends at 2025: $4,811 / $9,622;
+  **Corrected 2026-12-14**: Louisiana's final 2026 standard deduction is $12,838 / $25,676 (Revenue Information
+  Bulletin 26-019 of 28 September 2026; the provisional $12,875 / $25,750 of the withholding tables had been used);
+  Rhode Island's 2026 income limits for the Social Security and pension modifications are $110,500 / $138,100 joint
+  (advisory ADV 2026-24 of 25 November 2026, p. 4, and the 2026 RI-1040 instructions, both read from Internet Archive
+  copies; the 2025 limits had been used); Vermont's brackets now use the Department's "2026 Preliminary Vermont Tax
+  Rates" (2026 Form IN-114 instructions: $50,750 / $122,850 / $256,300 single, $84,700 / $204,750 / $312,050 joint;
+  the 2025 schedules had been used), and stay labelled not confirmed until the final 2026 schedules are published.
+  **Still not confirmed, not yet published on 2026-12-14** (the 2025 amounts are used): Idaho's 2026 zero-rate band
+  (the Tax Commission's rate schedule, in an Internet Archive copy of 2026-12-09, still ends at 2025: $4,811 / $9,622;
   Idaho's 5.3% rate, federal standard deduction and federal senior deduction were confirmed on 2026-11-22 from Idaho
-  Code 63-3024, 63-3022 and 63-3004); Louisiana's final standard deduction (the Department's $12,875 / $25,750 is
-  provisional, from CPI data of 1 December 2025); Maine's pension deduction phase-out thresholds (indexed under 36
-  M.R.S. 5403(11)); Montana's senior subtraction (the Department's tables stop at 2025, $5,660; not modelled); Ohio's
-  exemptions (indexed each August under R.C. 5747.025(C), published in the 2026 IT 1040 booklet); Rhode Island's
-  retirement income limits (for 2025 its advisory says $133,750 joint and its retirement guide $133,500; the advisory
-  is used); and Vermont's brackets (32 V.S.A. 5822(b)(2); the Department lists rate schedules to 2025). Idaho, Ohio,
+  Code 63-3024, 63-3022 and 63-3004); Maine's pension deduction phase-out thresholds (indexed under 36
+  M.R.S. 5403(11); the 2026 forms page lists Schedule 1S without a file yet); Montana's senior subtraction (the
+  Department's tables stop at 2025, $5,660; not modelled); and Ohio's exemptions (indexed each August under R.C.
+  5747.025(C); the draft 2026 IT 1040 booklet, "subject to change until January 2027", shows the 2025 amounts,
+  $2,400 / $2,150 / $1,900). Idaho, Ohio,
   Arizona, Colorado and Rhode Island official sites refuse automated access or do not answer from this network; their
   pages were read through the legislature's own sites or Internet Archive copies, labelled as such. Each is named in
   that state's simplifications.
@@ -229,7 +235,11 @@ Figures that could not be confirmed or are provisional:
   worker's PIA less their own PIA, or their own benefit with credits if that is more. The engine and the calculator
   had added the top-up to the benefit with credits; both now follow the manual. The engine also reduces a spousal top-up for the months before full retirement age at the spouse's own
   claim, while the calculator uses the month the top-up starts (20 CFR 404.410(b)); they differ only when the
-  worker claims after the spouse.
+  worker claims after the spouse. **Corrected 2026-12-14**: the earnings test used the 2025 exempt amounts
+  ($23,400 / $62,160) as if they were the plan's first-year money; it now uses the published amounts for the plan's
+  first year, $24,480 / $65,160 for 2026 and $25,560 / $67,920 for 2027 (SSA, 91 FR 67380 of 26 October 2026, and
+  SSA's "Receiving Benefits While Working" page, whose two worked examples are test vectors), indexed with prices
+  after that. The amounts follow average wages in law, so later years are estimates.
 - Ireland (checked 2026-11-19): CGT is 33% to 6 October 2026 and 31% from 7 October 2026 (Revenue); with no disposal
   dates, 2026 uses the average by days (32.53%) and 2027 onward 31%. The 2027 table is Budget 2027 as announced
   (Department of Finance Tax Policy Changes book and summary, Parliamentary Budget Office paper; Finance (No. 2) Bill
@@ -294,7 +304,7 @@ Tax sources, checked 2026-11-16 and 2026-11-19 (the status of each country's sou
 | Country                           | Sourcing status                                                                                                   |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | US federal, payroll               | ok (IRS, SSA, CMS; 2027 figures checked 2026-11-19)                                                               |
-| US states and cities              | ok for 50 states, DC, 5 cities (2026-11-19; rechecked 12-08); 2026 amounts of 7 states not yet published (above)  |
+| US states and cities              | ok for 50 states, DC, 5 cities (2026-11-19; rechecked 12-14); 2026 amounts of 5 states not final (above)          |
 | Canada                            | ok (CRA, provinces; 2026-11-19); Quebec lower rates and Manitoba bracket conflict not confirmed (above)           |
 | Israel                            | ok on brackets, credit point, surtax and NI (Knesset, NII; 2026-11-19); capital-income rates not confirmed        |
 | United Arab Emirates              | ok (u.ae, FTA, DIFC, GPSSA; 2026-11-19)                                                                           |

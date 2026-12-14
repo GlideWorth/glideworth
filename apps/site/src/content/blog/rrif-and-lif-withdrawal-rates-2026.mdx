@@ -1,7 +1,8 @@
 ---
-title: "RRIF minimum and LIF maximum tables for 2026"
-description: "The RRIF minimum withdrawal formula and table, the 2026 LIF maximum tables for Ontario and federal plans, LIF vs RRIF, withholding tax and LIF unlocking."
+title: "RRIF and LIF withdrawal rates 2026: min and max"
+description: "LIF withdrawal rates for 2026: minimum and maximum tables by age for Ontario and federal plans, the formula behind the maximum, and the RRIF minimum."
 pubDate: 2026-11-26
+updatedDate: 2026-12-14
 author: [glideworth-team]
 tags: [Retirement, Withdrawal rates, Tax, Canada]
 draft: false
@@ -12,9 +13,10 @@ import Callout from '../../components/Callout.astro';
 The RRIF minimum withdrawal is the fund's value at the start of the year multiplied by a factor for your age at the start of
 that year: 1 ÷ (90 − age) up to 70, then a prescribed table from 5.28% at 71 to 20% from 95
 ([CRA: prescribed factors](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/completing-slips-summaries/t4rsp-t4rif-information-returns/payments/chart-prescribed-factors.html)).
-A life income fund (LIF) has the same minimum, plus a **maximum** set by pension law. For an Ontario LIF the 2026 maximum
-ranges from 6.45% of the start-of-year balance at 55 to 100% in the year you turn 90, or the previous year's investment
-earnings if that is more. Federally regulated LIFs use a different, lower 2026 table.
+A life income fund (LIF) has the same minimum, plus a **maximum** set by pension law. The 2026 LIF withdrawal rates
+below are that minimum and the maximum. For an Ontario LIF the maximum is 6.45234% of the start-of-year balance in the
+year you turn 55, up to 100% in the year you turn 90, or the previous year's investment earnings if that is more.
+Federally regulated LIFs use a lower 2026 table.
 
 <Callout type="note" title="Education, not advice">
   These are explanations and calculations on stated assumptions, not forecasts and not tax or pension advice. Your
@@ -109,32 +111,78 @@ Which rules apply depends on the pension law that governs the money: Ontario's P
 the federal Pension Benefits Standards Act for federally regulated plans. Each regulator sets its own maximum and unlocking
 rules. If you are not sure which applies, your financial institution can tell you.
 
-## LIF maximum withdrawal: the formula
+## How the LIF maximum is calculated
 
-For an Ontario LIF the maximum for a year is the greater of
-([FSRA guidance PE0196INF](https://www.fsrao.ca/industry/pensions/regulatory-framework/guidance-pensions/life-income-fund-lif-and-locked-retirement-income-fund-lrif-maximum-annual-income-payment-amount-table)):
+Pension law sets the maximum. The Income Tax Act sets the minimum. Ontario and the federal rules both divide the balance
+by an annuity factor to age 90. Ontario floors the interest rate at 6% for the first 15 years and, when they are larger,
+uses the previous year's investment earnings. The federal calculation uses the November bond rate itself for those 15
+years and pays C/F, without substituting investment earnings.
 
-1. the investment earnings of the LIF in the previous year, including unrealised gains and losses, and
-2. **C ÷ F**, where C is the value at the start of the year and F is the present value of $1 a year, paid in advance, from
-   the start of the year to 31 December of the year you turn 90.
+### Ontario: the greater of investment earnings and C/F
 
-F uses the greater of 6% and the long-term Government of Canada bond rate (Statistics Canada CANSIM series V122487) for
-November of the applicable year for the first 15 years, and 6% after that. Because that bond rate has been below 6%, Ontario's
-percentages do not change from year to year, and FSRA's table applies to any year until a November rate above 6% replaces
-it. A third option applies to money transferred in from another LIF in its first year. Percentages are prorated in a first
-year of less than 12 months, counting part of a month as a full month.
+For an Ontario LIF governed by Schedule 1.1 to Regulation 909, the income paid in a fiscal year must not exceed the
+greatest of three amounts
+([section 6](https://www.ontario.ca/laws/regulation/900909)):
 
-Federal LIFs use the actual November bond rate for the first 15 years, with no 6% floor, so their maximums change every year.
-For 2026 the rate is 3.49%, which gives lower maximums than Ontario's
-([OSFI: LIFs, RLIFs and variable benefit accounts](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/life-income-funds-restricted-life-income-funds-variable-benefits-accounts)).
-If the Income Tax Act minimum is higher than the federal maximum, the minimum is paid.
+1. the investment earnings of the fund in the previous fiscal year, including unrealised gains and losses;
+2. if the money was transferred directly from another LIF or a locked-in retirement income fund (LRIF), and this is the
+   fiscal year after the receiving fund was set up, the sum of both funds' investment earnings in the previous fiscal year;
+3. **C ÷ F**.
 
-## LIF maximum withdrawal table 2026
+C is the value of the assets at the beginning of the fiscal year. F is the present value, at that date, of an annuity of
+$1 payable annually in advance from then until 31 December of the year the owner turns 90.
 
-### Ontario LIF (FSRA)
+The interest rate inside F is the greater of 6% and the nominal long-term Government of Canada bond rate for November of
+the year before the fiscal year, from Statistics Canada CANSIM series V122487, for each of the first 15 fiscal years, and
+6% for every year after that. For 2026 the November 2025 rate is 3.49%, which is below 6%
+([OSFI, Table 2](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/life-income-funds-restricted-life-income-funds-variable-benefits-accounts);
+[BCFSA](https://www.bcfsa.ca/public-resources/pensions/lif-maximum-annual-withdrawal)).
+Ontario therefore uses 6% for the whole of F. That is why FSRA's percentage table does not change from year to year until
+a November rate above 6% replaces it
+([FSRA PE0196INF](https://www.fsrao.ca/industry/pensions/regulatory-framework/guidance-pensions/life-income-fund-lif-and-locked-retirement-income-fund-lrif-maximum-annual-income-payment-amount-table)).
+
+In the fiscal year money is transferred in from another LIF or LRIF, the maximum on that money is zero. If the fund's
+first fiscal year is shorter than 12 months, the maximum is prorated by the number of months, and part of a month counts
+as a full month. The amount paid must still be at least the RRIF minimum. If that minimum is higher than the maximum, the
+minimum is paid.
+
+Older Ontario LIFs (Schedule 1) and LRIFs (Schedule 2) use the same C/F percentages. Schedule 1 states the cap as the
+greater of the previous year's investment earnings and C/F. FSRA's table is that C/F result for all three schedules.
+
+<Callout type="note" title="Illustrative">
+  An Ontario LIF is worth $200,000 on 1 January 2026, and the owner turns 65 during 2026. FSRA's percentage for that age
+  is 7.25513%, so C ÷ F is 7.25513% × $200,000 = **$14,510.26**. If the fund's investment earnings in 2025, including
+  unrealised gains and losses, were $16,000, the maximum is the greater of the two, **$16,000**. The minimum is the RRIF
+  minimum for age 64 at the start of the year: $200,000 ÷ 26 = **$7,692.31**. Anything from $7,692.31 to $16,000 is
+  inside the 2026 range. Made-up figures, not a forecast or advice.
+</Callout>
+
+### Federal plans: C/F, with no 6% floor
+
+A federally regulated LIF, restricted LIF or variable benefit account does not use the 6% floor, and OSFI does not
+substitute the previous year's investment earnings. Sections 20.1, 20.3 and 21.1 of the Pension Benefits Standards
+Regulations, 1985 cap the income at C/F. OSFI builds F with series V122487 for November before the year, for the first 15
+years, and 6% for the years after that, through the end of the year the holder turns 90. For 2026 that November 2025 rate
+is 3.49%, so the federal percentages are lower than Ontario's and change when the November rate changes
+([OSFI](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/life-income-funds-restricted-life-income-funds-variable-benefits-accounts);
+[Pension Benefits Standards Regulations, 1985, section 20.1](https://laws-lois.justice.gc.ca/eng/regulations/SOR-87-19/section-20.1.html)).
+
+In the calendar year the holder turns 90, and in every later year, the maximum is the value of the fund. The first
+calendar year is prorated by the months remaining, and part of a month counts as a full month. If the Income Tax
+Regulations minimum is higher than this maximum, the minimum is paid.
+
+## LIF maximum withdrawal by age, 2026
+
+Percentages of the balance. For an Ontario LIF, use the previous year's investment earnings instead when they are larger.
+New Brunswick's 2026 table prints the same percentages, for the age you turn during the year.
+
+### Ontario LIF (FSRA) and New Brunswick
 
 By age attained during the year, as a percentage of the balance at the start of the year
 ([FSRA PE0196INF, Appendix A](https://www.fsrao.ca/industry/pensions/regulatory-framework/guidance-pensions/life-income-fund-lif-and-locked-retirement-income-fund-lrif-maximum-annual-income-payment-amount-table)).
+For ages 55 to 90, New Brunswick's 2026 table is the same percentage, to five decimal places, for the same age attained
+during the year
+([FCNB: 2026 LIF maximum](https://fcnb.ca/sites/default/files/2025-12/2026%20New%20Brunswick%20LIF%20Maximum.pdf)).
 Remember that the previous year's investment earnings are used instead if they are larger.
 
 | Age | Maximum | Age | Maximum | Age | Maximum |
@@ -155,8 +203,10 @@ Remember that the previous year's investment earnings are used instead if they a
 ### Federally regulated LIF and RLIF (OSFI), 2026
 
 By age on 31 December 2025, as a percentage of the balance on 1 January 2026
-([OSFI, Table 1](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/life-income-funds-restricted-life-income-funds-variable-benefits-accounts)).
-Note the different age basis: OSFI's age 64 row and Ontario's age 65 row both cover someone who turns 65 in 2026.
+([OSFI, Table 2 for 2026](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/life-income-funds-restricted-life-income-funds-variable-benefits-accounts)).
+On 14 December 2026 that page leads with Table 1 for 2027, at the November 2026 rate of 3.92%. The figures below are
+Table 2, at the November 2025 rate of 3.49%. OSFI's age 64 row and Ontario's age 65 row both cover someone who turns 65
+in 2026.
 
 | Age | Maximum | Age | Maximum | Age | Maximum |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -173,7 +223,36 @@ Note the different age basis: OSFI's age 64 row and Ontario's age 65 row both co
 | 65 | 6.0272% | 77 | 9.3729% | 89 | 100.0000% |
 | 66 | 6.1586% | 78 | 9.9935% | | |
 
-Other provinces publish their own LIF rules and tables; use the one from the regulator that governs your account.
+### Other provinces
+
+British Columbia and Alberta use the 6% floor and the greater of the previous year's investment return and the balance
+times a percentage, and they publish that percentage rounded to two decimals on their own age rows. BCFSA prints 6.51% at
+age 55, 7.38% at 65 and 100% from 89, and lists the 2026 reference rate as 3.49%
+([BCFSA: LIF maximum annual withdrawal](https://www.bcfsa.ca/public-resources/pensions/lif-maximum-annual-withdrawal)).
+Alberta's January 2026 table prints 6.27% at age 50, the same rounded figure BCFSA prints for that age
+([Alberta Superintendent of Pensions, interest rate tables, January 2026](https://open.alberta.ca/dataset/f0c27086-6b12-4aa3-881a-b895498221fa/resource/613dd0f1-130b-41fb-a271-4b03b0750cf4/download/tbf-superintendent-of-pensions-interest-rate-tables-2026.pdf)).
+
+Newfoundland and Labrador's 2026 PDF uses the unrounded 6% factors, labelled by age at the start of the fiscal year. The
+age-55 row is 0.0650697, which is Ontario's 6.50697% for age 56 attained during the year, and the rate is 1.0000000 from
+age 89
+([Newfoundland and Labrador, 2026 maximum LIF withdrawal rates](https://www.gov.nl.ca/gs/files/pensions-pdf-max-lif-withdrawal-rates-2026.pdf)).
+
+Manitoba's maximum is the greater of a factor times the opening balance (plus eligible transfers) and the previous year's
+income and gains plus 6% of eligible new transfers. The reference rate is the greater of 6% and a rounded conversion of
+the November V122487 yield. The bulletin does not set out a percentage-by-age table
+([Manitoba Pension Commission, LIF FAQ](https://www.gov.mb.ca/pension/faq/specific/lif.html);
+[Policy Bulletin 2](https://manitoba.ca/asset_library/en/pension/pdf/bulletin2.pdf), updated 2 January 2026).
+Nova Scotia's pensions forms page links a 2026 LIF calculator. Percentages from that spreadsheet are not copied here
+([Nova Scotia pensions: forms and documents](https://www.novascotia.ca/pensions-forms-and-documents)).
+
+Quebec calculates a life income under its own regulation. For 2026, Retraite Québec prescribes 6.25% for the upper limit of life
+income under age 55, and 4.5% as the interest rate when a financial institution uses the regulation's method to estimate
+life income at 55 and over
+([Retraite Québec: rates relating to LIF calculations](https://www.retraitequebec.gouv.qc.ca/en/professionals-employers/professionals-involved-pension-plans/liras-lifs/rates-relating-lif-calculations)).
+
+Saskatchewan has not allowed a new LIF or LRIF since 1 April 2002. Its prescribed RRIF has a minimum and no maximum. The
+regulator's retirement-options guide does not publish a LIF percentage table
+([FCAA: Retirement options](https://fcaa.gov.sk.ca/public/CKeditorUpload/Pensions/2024/Guide_-_Retirement_Options_(August_31_2017).pdf)).
 
 <Callout type="note" title="Illustrative">
   An Ontario LIF worth $200,000 on 1 January 2026, owner turning 65 in 2026 (64 at the start of the year).
@@ -233,8 +312,8 @@ year's maximum pensionable earnings, and financial hardship unlocking.
 Glideworth applies the RRIF minimum to every RRIF automatically, using the CRA factors above, and RRIF withdrawals are
 taxed as income in the Canadian tax estimate, with pension income splitting optimised. It uses the owner's age; the
 spouse's age election is not modelled. It estimates the tax owed for each year and does not model withholding at source,
-which is a prepayment of that tax. See [retirement planning in Canada](/planning/ca/) and
-[withdrawal strategies](/features/withdrawal-strategies/) for the rest.
+which is a prepayment of that tax. See the [Canada retirement planner](/ca/), [retirement planning in Canada](/planning/ca/)
+and [withdrawal strategies](/features/withdrawal-strategies/) for the rest.
 
 LIRA is an account type, but there is no separate LIF account type, and the planner does not apply a LIF maximum or any
 unlocking rule. You can set an account's required distributions to "Canada RRIF minimum" to give it the LIF minimum. A plan
@@ -243,8 +322,10 @@ table for your province.
 
 <FAQ items={[
   { q: "How is the RRIF minimum withdrawal calculated?", a: "<p>Multiply the RRIF's value at the start of the year by the factor for your age at the start of the year: 1 divided by (90 minus your age) up to 70, then the prescribed table, from 5.28% at 71 to 20% from 95. No minimum applies in the year the RRIF is opened.</p>" },
+  { q: "What is the LIF withdrawal formula?", a: "<p>For an Ontario LIF the maximum is the greatest of the previous year's investment earnings and C divided by F. C is the balance at the start of the year. F is the present value of $1 a year, paid in advance, to 31 December of the year you turn 90. F uses the greater of 6% and the November CANSIM V122487 rate for the first 15 years, then 6%. A federal LIF uses C/F with that November rate itself for the first 15 years (3.49% for 2026) and 6% after that, and does not substitute investment earnings. The steps are under <a href=\"#how-the-lif-maximum-is-calculated\">How the LIF maximum is calculated</a>.</p>" },
+  { q: "What is the maximum LIF withdrawal in 2026?", a: "<p>It depends on the pension law that governs the account, and on your age. In the year an Ontario owner turns 65, FSRA's percentage is 7.25513% of the 1 January balance, or the previous year's investment earnings if that is more. A federal LIF for someone aged 64 on 31 December 2025 pays at most 5.9084% of the 1 January 2026 balance. The maximum reaches 100% of the balance in the year an Ontario owner turns 90, and at age 89 on 31 December 2025 for a federal LIF. The <a href=\"#lif-maximum-withdrawal-by-age-2026\">2026 tables</a> are above. Quebec, Manitoba and Nova Scotia publish their own rules, linked under those tables.</p>" },
   { q: "What is the LIF maximum withdrawal in Ontario for 2026?", a: "<p>The greater of the LIF's investment earnings in 2025 and FSRA's table percentage for your age in 2026, for example 7.25513% of the 1 January balance in the year you turn 65.</p>" },
-  { q: "Is the LIF minimum the same as the RRIF minimum?", a: "<p>Yes. A LIF is a locked-in RRIF for tax purposes, so the same prescribed factors apply.</p>" },
+  { q: "Is the LIF minimum the same as the RRIF minimum?", a: "<p>Yes. The Income Tax Act minimum for a RRIF is also the minimum for a LIF, and pension law says the fund must pay at least that amount. The same prescribed factors apply. The maximum is the part pension law adds.</p>" },
   { q: "Can I unlock 50% of my LIF?", a: "<p>In Ontario, up to 50% of the money transferred into a Schedule 1.1 LIF, if the application reaches your financial institution within 60 days of the transfer. For federally regulated money, up to 50% through a restricted LIF from age 55, within 60 days of opening it. Other provinces have their own rules.</p>" },
   { q: "Is tax withheld on RRIF withdrawals?", a: "<p>Not on the minimum. Amounts above it have 10%, 20% or 30% withheld depending on the amount (5%, 10% or 15% federally in Quebec, plus Quebec tax).</p>" }
 ]} />
@@ -259,8 +340,18 @@ table for your province.
 - [CRA: RRSP and RRIF frequently asked questions](https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/registered-retirement-savings-plans-registered-retirement-income-funds-rrsps-rrifs/registered-retirement-savings-plans-registered-retirement-income-funds-rrsps-rrifs.html), section 7, withholding on RRIF payments, read 26 November 2026.
 - [CRA: tax rates on withdrawals](https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/making-withdrawals/tax-rates-on-withdrawals.html), read 26 November 2026.
 - [CRA: pension income splitting](https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/pension-income-splitting.html), read 26 November 2026.
-- [FSRA: guidance PE0196INF, LIF and LRIF maximum annual income payment amount table](https://www.fsrao.ca/industry/pensions/regulatory-framework/guidance-pensions/life-income-fund-lif-and-locked-retirement-income-fund-lrif-maximum-annual-income-payment-amount-table), Appendix A, effective 1 January 2021, read 26 November 2026 (from the copy archived on 20 February 2026, as fsrao.ca refused automated access).
+- [Ontario Regulation 909, Schedule 1.1, section 6](https://www.ontario.ca/laws/regulation/900909), and Schedule 1, section 6, read 14 December 2026.
+- [FSRA: guidance PE0196INF, LIF and LRIF maximum annual income payment amount table](https://www.fsrao.ca/industry/pensions/regulatory-framework/guidance-pensions/life-income-fund-lif-and-locked-retirement-income-fund-lrif-maximum-annual-income-payment-amount-table), Appendix A, effective 1 January 2021, read 14 December 2026.
 - [FSRA: Form 5.2, application to withdraw or transfer up to 50% (PF-106E, 2026)](https://www.fsrao.ca/sites/default/files/2025-12/PF-106E_26.pdf), page 1 and Part 2, read 26 November 2026 (from the copy archived on 11 December 2025).
-- [OSFI: life income funds, restricted life income funds and variable benefits accounts](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/life-income-funds-restricted-life-income-funds-variable-benefits-accounts), Table 1 for 2026, read 26 November 2026.
+- [OSFI: life income funds, restricted life income funds and variable benefits accounts](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/life-income-funds-restricted-life-income-funds-variable-benefits-accounts), Table 2 for 2026 (Table 1 on that page was the 2027 table), read 14 December 2026.
+- [Pension Benefits Standards Regulations, 1985, section 20.1](https://laws-lois.justice.gc.ca/eng/regulations/SOR-87-19/section-20.1.html), as applied in the OSFI page above, read 14 December 2026.
+- [FCNB: New Brunswick LIF maximum, 2026](https://fcnb.ca/sites/default/files/2025-12/2026%20New%20Brunswick%20LIF%20Maximum.pdf), ages 55 to 90, read 14 December 2026.
+- [BCFSA: LIF maximum annual withdrawal](https://www.bcfsa.ca/public-resources/pensions/lif-maximum-annual-withdrawal), 2026 rate and the rounded percentage table, read 14 December 2026.
+- [Alberta Superintendent of Pensions: interest rate tables, January 2026](https://open.alberta.ca/dataset/f0c27086-6b12-4aa3-881a-b895498221fa/resource/613dd0f1-130b-41fb-a271-4b03b0750cf4/download/tbf-superintendent-of-pensions-interest-rate-tables-2026.pdf), LIF formula and the age-50 percentage, read 14 December 2026.
+- [Newfoundland and Labrador: 2026 maximum LIF withdrawal rates](https://www.gov.nl.ca/gs/files/pensions-pdf-max-lif-withdrawal-rates-2026.pdf), read 14 December 2026.
+- [Manitoba Office of the Superintendent, Pension Commission: LIF FAQ](https://www.gov.mb.ca/pension/faq/specific/lif.html) and [Policy Bulletin 2](https://manitoba.ca/asset_library/en/pension/pdf/bulletin2.pdf), updated 2 January 2026, read 14 December 2026.
+- [Nova Scotia: pensions forms and documents](https://www.novascotia.ca/pensions-forms-and-documents), 2026 LIF calculator, read 14 December 2026. No percentage table copied from it.
+- [Retraite Québec: rates relating to LIF calculations](https://www.retraitequebec.gouv.qc.ca/en/professionals-employers/professionals-involved-pension-plans/liras-lifs/rates-relating-lif-calculations), 2026 prescribed rate and interest rate, read 14 December 2026.
+- [Saskatchewan FCAA: Retirement options](https://fcaa.gov.sk.ca/public/CKeditorUpload/Pensions/2024/Guide_-_Retirement_Options_(August_31_2017).pdf), LIF and prescribed RRIF sections, read 14 December 2026.
 - [OSFI: unlocking from restricted life income funds](https://www.osfi-bsif.gc.ca/en/supervision/pensions/administering-pension-plans/guidance-topic/unlocking-restricted-life-income-funds), read 26 November 2026.
 - [OSFI: pension members' guide](https://www.osfi-bsif.gc.ca/en/supervision/pensions/understanding-your-pension-plan/pension-members-guide), "Vesting and locked-in benefits", read 26 November 2026.

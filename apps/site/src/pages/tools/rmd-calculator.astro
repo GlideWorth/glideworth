@@ -30,15 +30,30 @@ const groupText = (g: { from: number; to: number }, i: number) =>
   i === 0 ? `${g.to} or earlier` : i === startGroups.length - 1 ? `${g.from} or later` : g.from === g.to ? String(g.from) : `${g.from} to ${g.to}`;
 const latestStart = startGroups[startGroups.length - 1]!;
 
-// The Uniform Lifetime table as the engine holds it, from the first age anyone now starts RMDs.
+// The Uniform Lifetime table as the engine holds it, from the first whole age anyone now starts
+// RMDs (72) through 120, which Publication 590-B labels "120 and over".
 const firstTableAge = Math.ceil(startGroups[Math.min(1, startGroups.length - 1)]!.age);
 const tableAges = Object.keys(UNIFORM_LIFETIME)
   .map(Number)
-  .filter((a) => a >= firstTableAge && a <= 100)
+  .filter((a) => a >= firstTableAge && a <= 120)
   .sort((a, b) => a - b);
 
 const rmdNote = (TAX_SIMPLIFICATIONS['us-federal'] ?? []).find((s) => s.startsWith('Required minimum distributions'));
 const REG_URL = 'https://www.ecfr.gov/current/title-26/part-1/section-1.401(a)(9)-9';
+const PUB_590B = 'https://www.irs.gov/publications/p590b';
+const PUB_560 = 'https://www.irs.gov/publications/p560';
+const RMD_TOPICS =
+  'https://www.irs.gov/retirement-plans/plan-participant-employee/retirement-topics-required-minimum-distributions-rmds';
+const USC_401 =
+  'https://www.govinfo.gov/content/pkg/USCODE-2024-title26/html/USCODE-2024-title26-subtitleA-chap1-subchapD-partI-subpartA-sec401.htm';
+const TD_10001 = 'https://www.federalregister.gov/documents/2024/07/19/2024-14542/required-minimum-distributions';
+
+/** 100 ÷ the distribution period, shown to two decimal places. */
+const share = (age: number) => pct(1 / UNIFORM_LIFETIME[age]!, 2);
+const exampleAge = 75;
+const exampleDivisor = UNIFORM_LIFETIME[exampleAge]!;
+const startNow = usRmdStartAge(1955);
+const startLater = usRmdStartAge(1960);
 
 const faq = [
   {
@@ -50,8 +65,20 @@ const faq = [
     a: `<p>It depends on your birth year. In Glideworth’s US data: ${startGroups.map((g, i) => `born ${groupText(g, i)}, ${ageText(g.age)}`).join('; ')}. Your first RMD year is the year you reach that age.</p>`,
   },
   {
+    q: 'What percentage is my RMD at 75?',
+    a: `<p>At ${exampleAge} the Uniform Lifetime distribution period is ${exampleDivisor.toFixed(1)}, so the RMD is ${share(exampleAge)} of the balance on 31 December of the year before (100 ÷ ${exampleDivisor.toFixed(1)}). The <a href="#rmd-by-age">RMD by age</a> table lists the distribution period and that percentage at every age from ${tableAges[0]} through 120.</p>`,
+  },
+  {
+    q: 'Do Roth 401(k)s have RMDs?',
+    a: `<p>No, not while you are alive. For taxable years beginning after 2023, a designated Roth account in a 401(k) or 403(b) has no required minimum distribution during the owner’s life (<a href="${PUB_560}">Publication 560 (2025)</a>; <a href="${RMD_TOPICS}">IRS required minimum distribution rules</a>). Beneficiaries of the account do. The federal tax on a withdrawal from a traditional 401(k) is a separate question, worked out in the <a href="/tools/401k-withdrawal-calculator/">401(k) withdrawal calculator</a>.</p>`,
+  },
+  {
+    q: 'Is the RMD table different for 2026?',
+    a: `<p>No. <a href="${PUB_590B}">Publication 590-B (2025)</a> uses Appendix B, Table III (Uniform Lifetime) for a 2026 required minimum distribution, and that table has applied to distribution years beginning on or after 1 January 2022. At 73 the distribution period is ${UNIFORM_LIFETIME[73]!.toFixed(1)}; at 75 it is ${exampleDivisor.toFixed(1)}.</p>`,
+  },
+  {
     q: 'Why does the RMD rise as a share of the balance each year?',
-    a: `<p>The factor falls as you age, so you divide by a smaller number: ${pct(1 / UNIFORM_LIFETIME[tableAges[0]!]!)} of the balance at ${tableAges[0]}, ${pct(1 / UNIFORM_LIFETIME[90]!)} at 90 and ${pct(1 / UNIFORM_LIFETIME[100]!)} at 100.</p>`,
+    a: `<p>The factor falls as you age, so you divide by a smaller number: ${share(tableAges[0]!)} of the balance at ${tableAges[0]}, ${share(90)} at 90 and ${share(100)} at 100.</p>`,
   },
   {
     q: 'Are the projected RMDs in today’s money?',
@@ -71,11 +98,23 @@ const faq = [
   faq={faq}
   adds="The planner takes required minimum distributions from your traditional accounts every year, alongside your other income, spending and US tax estimates."
   related={[
+    { href: '/tools/inherited-ira-rmd-calculator/', label: 'Inherited IRA RMD calculator' },
+    { href: '/tools/401k-withdrawal-calculator/', label: '401(k) withdrawal calculator: tax on a withdrawal' },
     { href: '/tools/72t-calculator/', label: '72(t) calculator: the three IRS methods' },
     { href: '/planning/us/', label: 'Retirement planning in the United States' },
     { href: '/features/tax-estimates/', label: 'Tax estimates in the planner' },
   ]}
 >
+  <Fragment slot="answer">
+    <p>
+      A required minimum distribution is the account balance on 31 December of the year before, divided by the
+      distribution period for the age you reach this year on the IRS Uniform Lifetime Table. Required minimum
+      distributions start at {ageText(startNow)}, and at {ageText(startLater)} if you were born in 1960 or later. At
+      {' '}{exampleAge} the distribution period is {exampleDivisor.toFixed(1)}, so the RMD is {share(exampleAge)} of that
+      balance.
+    </p>
+  </Fragment>
+
   <h2>How the calculator works</h2>
   <ol>
     <li>
@@ -111,22 +150,40 @@ const faq = [
     </table>
   </div>
   <p>
-    Anyone born in {latestStart.from} or later starts at {ageText(latestStart.age)}.
+    Anyone born in {latestStart.from} or later starts at {ageText(latestStart.age)}. That is the applicable age in
+    {' '}<a href={USC_401} {...externalLinkProps(USC_401)}>26 USC 401(a)(9)(C)</a> for someone who reaches 74 after
+    31 December 2032, and in the <a href={TD_10001} {...externalLinkProps(TD_10001)}>2024 required minimum distribution regulations</a>
+    for an employee born on or after 1 January 1960.
   </p>
 
-  <h2>The Uniform Lifetime table</h2>
-  <div class="table-scroll" tabindex="0" role="region" aria-label="Uniform Lifetime table">
+  <h2 id="rmd-by-age">RMD by age</h2>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="RMD by age">
     <table>
-      <caption>Uniform Lifetime factors and the share of the balance they require</caption>
-      <thead><tr><th>Age</th><th>Factor</th><th>RMD as a share of the balance</th></tr></thead>
+      <caption>Distribution period and the percentage of the balance to withdraw, by age</caption>
+      <thead><tr><th>Age</th><th>Distribution period</th><th>Percentage of the balance</th></tr></thead>
       <tbody>
-        {tableAges.map((a) => <tr><td>{a}</td><td>{UNIFORM_LIFETIME[a]!.toFixed(1)}</td><td>{pct(1 / UNIFORM_LIFETIME[a]!)}</td></tr>)}
+        {tableAges.map((a) => (
+          <tr>
+            <td>{a === 120 ? '120 and over' : a}</td>
+            <td>{UNIFORM_LIFETIME[a]!.toFixed(1)}</td>
+            <td>{share(a)}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   </div>
   <p>
-    Source: the IRS Uniform Lifetime table in Treasury Regulation §1.401(a)(9)-9(c), as held in Glideworth’s US data
-    (<a href={REG_URL} {...externalLinkProps(REG_URL)}>26 CFR 1.401(a)(9)-9 on eCFR</a>). The table continues to 120.
+    The distribution periods are the IRS Uniform Lifetime Table (Table III) in
+    {' '}<a href={PUB_590B} {...externalLinkProps(PUB_590B)}>Publication 590-B (2025), Appendix B</a>, the same table as
+    Treasury Regulation §1.401(a)(9)-9(c)
+    (<a href={REG_URL} {...externalLinkProps(REG_URL)}>26 CFR 1.401(a)(9)-9</a>), read 14 December 2026. Publication 590-B
+    uses it for a 2026 required minimum distribution. Its example at 75 is {m(100_000)} ÷ {exampleDivisor.toFixed(1)} =
+    {' '}{m(100_000 / exampleDivisor)}. The percentage is 100 ÷ the distribution period, to two decimal places: at 75 that
+    is {share(exampleAge)}. Age 120 is the row Publication 590-B labels “120 and over”.
+  </p>
+  <p>
+    An inherited IRA does not use this table. The <a href="/tools/inherited-ira-rmd-calculator/">inherited IRA RMD calculator</a>
+    applies the 10-year rule or the Single Life table instead.
   </p>
   <p>
     A series of substantially equal periodic payments under section 72(t) is a different calculation from the required
@@ -135,10 +192,13 @@ const faq = [
 
   <h2>What this assumes and leaves out</h2>
   <ul>
-    <li>One traditional IRA and one owner. RMDs from several accounts, inherited accounts and Roth accounts are not worked out here.</li>
+    <li>One traditional IRA and one owner. RMDs from several accounts are not combined here. Inherited accounts and Roth IRAs are not worked out here.</li>
     <li>The Uniform Lifetime table only. {rmdNote ? `Glideworth’s own note on its model: “${rmdNote}”` : ''}</li>
     <li>A steady return after inflation for the projection, with nothing added to or taken from the account other than the RMD.</li>
-    <li>No tax. An RMD is the amount you must take out; the tax on it depends on the rest of your income.</li>
+    <li>
+      No tax. An RMD is the amount you must take out; the tax on it depends on the rest of your income. For the federal
+      tax on a 401(k) withdrawal, use the <a href="/tools/401k-withdrawal-calculator/">401(k) withdrawal calculator</a>.
+    </li>
     <li>Ages are whole years, counted as the age you reach in the calendar year.</li>
   </ul>
 </ToolPage>

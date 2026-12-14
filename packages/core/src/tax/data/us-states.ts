@@ -224,6 +224,7 @@ const ALL = Number.POSITIVE_INFINITY;
 const READ = "read 2026-11-16";
 const READ19 = "read 2026-11-19";
 const READ_DEC = "read 2026-12-08";
+const READ_DEC14 = "read 2026-12-14";
 const BLOCKED = (site: string): StateSource => ({
   url: site,
   note: `official site; could not be opened on 2026-11-16 (refuses automated clients or did not respond)`,
@@ -921,11 +922,15 @@ export const US_STATES_2026: StateRow[] = [
       },
       {
         url: "https://dam.ldr.la.gov/lawspolicies/RIB%2026-005-Updated%20Withholding%20Tables.pdf",
-        note: `RIB 26-005: provisional 2026 standard deduction $12,875 / $25,750 (may change with final CPI) (${READ19})`,
+        note: `RIB 26-005: provisional 2026 standard deduction $12,875 / $25,750 used in the withholding tables (superseded for returns by RIB 26-019) (${READ19})`,
       },
       {
         url: "https://dam.ldr.la.gov/lawspolicies/1501-OSR.pdf",
         note: `Louisiana Register, LAC 61:I.1501 withholding tables (2026): the Department used $12,875 / $25,750 from CPI-U data available on 1 December 2025; "the final standard deduction amounts allowed on 2026 income tax returns may differ slightly" (R.S. 47:294(B)) (${READ_DEC})`,
+      },
+      {
+        url: "https://dam.ldr.la.gov/lawspolicies/RIB%2026-019.pdf",
+        note: `RIB 26-019 (28 September 2026), "Inflation Adjustment to Standard Deduction and Retirement Income Exemption", table of adjusted amounts for tax year 2026: standard deduction $12,838 single or married filing separately, $25,676 joint, head of household or surviving spouse (2025 amounts x 2.7% CPI-U); retirement exemption $12,324 (${READ_DEC14})`,
       },
       {
         url: "https://dam.ldr.la.gov/lawspolicies/NOI-1311.pdf",
@@ -933,10 +938,9 @@ export const US_STATES_2026: StateRow[] = [
       },
     ],
     {
-      standardDeduction: { single: 12_875, mfj: 25_750 },
+      // Final 2026 amounts (RIB 26-019); the withholding tables used a provisional $12,875 / $25,750.
+      standardDeduction: { single: 12_838, mfj: 25_676 },
       retirementExclusion: [{ amount: 12_324, minAge: 65 }],
-      unconfirmed:
-        "the final 2026 standard deduction (the Department's provisional $12,875 / $25,750 is used; no final figure had been published by 2026-12-08, expected with the 2026 IT-540 instructions)",
     },
   ),
   {
@@ -1620,18 +1624,16 @@ export const US_STATES_2026: StateRow[] = [
     taxesSocialSecurity: true,
     // Social Security and up to $50,000 per person of pensions and workplace plans (not IRAs) are
     // exempt from full retirement age (taken here as 67) while federal AGI is below the limit (a
-    // cliff). 2025 limits; indexed.
-    socialSecurity: { agiLimit: { single: 107_000, mfj: 133_750 }, minAge: 67, indexed: true },
+    // cliff). 2026 limits (ADV 2026-24); indexed.
+    socialSecurity: { agiLimit: { single: 110_500, mfj: 138_100 }, minAge: 67, indexed: true },
     retirementExclusion: [{ amount: 50_000, minAge: 67 }],
     retirementExclusionAppliesTo: "employer",
     retirementExclusionIncomeTest: {
-      steps: { single: [[107_000, 0]], mfj: [[133_750, 0]] },
+      steps: { single: [[110_500, 0]], mfj: [[138_100, 0]] },
       indexed: true,
     },
     approx:
       "full retirement age is taken as 67 for everyone; the exemption and standard deduction phase-out above $261,000 of income is not modelled",
-    unconfirmed:
-      "the 2026 income limits of the Social Security and pension modifications: the Division sets them in its yearly inflation advisory, and none for 2026 was found (tax.ri.gov refuses automated and headless browsers; Internet Archive copies of its advisories run to ADV 2026-17, July 2026), so the 2025 limits are used. For 2025 the Division's advisory ADV 2025-22 gives $107,000 / $133,750 joint and its retirement guide PUB 2026-01 gives $133,500 joint; the advisory is the Division's statement of the indexed figure under R.I.G.L. 44-30-12, so $133,750 is kept",
     sources: [
       {
         url: "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-11/ADV_2025_22_Inflation_Adjustments.pdf",
@@ -1640,6 +1642,14 @@ export const US_STATES_2026: StateRow[] = [
       {
         url: "https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-02/PUB_2026-01_Retirement_Income_Guide.pdf",
         note: `PUB 2026-01: pension modification up to $50,000 per person (not IRAs), full retirement age and income test (archived copy, ${READ19})`,
+      },
+      {
+        url: "https://web.archive.org/web/20261210073010/https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-11/ADV_2026_24_Inflation_Adjustments.pdf",
+        note: `ADV 2026-24 (25 November 2026), p. 4, "Social Security Modification - Income Limits by Tax Year" and the pension table: 2026 limits $110,500 single, head of household or married separately, $138,100 joint or qualifying widow(er) ($107,000 / $133,750 in 2025); the age test ends from tax year 2027 (footnote 3). Internet Archive copy of 2026-12-10: tax.ri.gov answers automated clients and a real browser with a "verify you are human" check (${READ_DEC14})`,
+      },
+      {
+        url: "https://web.archive.org/web/20261204042057/https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-11/2026%201040R%20Instructions_112026_b.pdf",
+        note: `2026 RI-1040 resident instructions, modification worksheets: federal AGI "less than or equal to" $110,500 single / $138,100 married joint (Internet Archive copy of 2026-12-04, ${READ_DEC14})`,
       },
     ],
   },
@@ -1728,15 +1738,15 @@ export const US_STATES_2026: StateRow[] = [
     kind: "brackets",
     single: [
       [0, 0.0335],
-      [49_400, 0.066],
-      [119_700, 0.076],
-      [249_700, 0.0875],
+      [50_750, 0.066],
+      [122_850, 0.076],
+      [256_300, 0.0875],
     ],
     mfj: [
       [0, 0.0335],
-      [82_500, 0.066],
-      [199_450, 0.076],
-      [304_000, 0.0875],
+      [84_700, 0.066],
+      [204_750, 0.076],
+      [312_050, 0.0875],
     ],
     standardDeduction: { single: 7_850, mfj: 15_700 },
     aged: [{ single: 1_300, married: 1_300 }],
@@ -1748,7 +1758,7 @@ export const US_STATES_2026: StateRow[] = [
       phaseOut: { width: { single: 10_000, mfj: 10_000 } },
     },
     unconfirmed:
-      "the 2026 bracket thresholds: 32 V.S.A. 5822(b)(2) has the Commissioner index them yearly, and the Department's tax rates and charts page listed rate schedules up to 2025 only on 2026-12-08, so the 2025 schedules are used; the four rates are confirmed",
+      "the final 2026 bracket thresholds: the Department's \"2026 Preliminary Vermont Tax Rates\" (2026 Form IN-114 instructions) are used; 32 V.S.A. 5822(b)(2) has the Commissioner index the thresholds yearly, and the final 2026 rate schedules were not on the Department's tax rates and charts page on 2026-12-14 (it listed schedules up to 2025); the four rates are confirmed",
     sources: [
       {
         url: "https://tax.vermont.gov/sites/tax/files/documents/GB-1210-2026.pdf",
@@ -1760,7 +1770,11 @@ export const US_STATES_2026: StateRow[] = [
       },
       {
         url: "https://tax.vermont.gov/sites/tax/files/documents/IN-111-Instr-2025.pdf",
-        note: `2025 IN-111 instructions: 2025 rate schedules X and Y-1 (used for 2026) (${READ19})`,
+        note: `2025 IN-111 instructions: 2025 rate schedules X and Y-1 ($49,400 / $119,700 / $249,700 single; $82,500 / $199,450 / $304,000 joint) (${READ19})`,
+      },
+      {
+        url: "https://tax.vermont.gov/sites/tax/files/documents/IN-114-Instr-2026.pdf",
+        note: `2026 Form IN-114 instructions (Rev. 10/25), p. 2, "2026 Preliminary Vermont Tax Rates", Schedules X and Y-1: 6.60% from $50,750 single / $84,700 joint, 7.60% from $122,850 / $204,750, 8.75% from $256,300 / $312,050 (${READ_DEC14})`,
       },
       {
         url: "https://legislature.vermont.gov/statutes/section/32/151/05830e",

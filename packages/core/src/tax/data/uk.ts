@@ -38,22 +38,35 @@ export interface UkTaxYear {
     };
     dividends: { allowance: number; rates: { basic: number; higher: number; additional: number } };
     /**
-     * Separate property income rates from April 2027. They apply in England, Wales and Northern
-     * Ireland; in Scotland the Scottish non-savings rates stay on property income until the Scottish
-     * Parliament sets property rates (Finance Act 2026 s.8 lets it). Absent = non-savings rates.
+     * Separate property income rates from April 2027. `rates` apply in England, Wales and Northern
+     * Ireland. The Scottish Parliament sets its own property rates (Finance Act 2026 s.8):
+     * `scotlandRates` are those rates, one per Scottish band in the order of `scotland.bands`; without
+     * them a Scottish taxpayer's property income stays on the Scottish non-savings rates unless
+     * `appliesInScotland`. Absent = non-savings rates.
      */
     property?: {
       rates: { basic: number; higher: number; additional: number };
       appliesInScotland: boolean;
+      scotlandRates?: readonly number[];
     };
     marriageAllowance: number;
     /**
-     * Pension Tax Allowance (announced at Budget 2026, 2027/28 to 2029/30): a reduction in income tax
-     * for people over State Pension age whose total income is at or below the full new State Pension
-     * (`threshold`), worth up to the basic rate on (threshold - personal allowance) and withdrawn at
-     * £1 for every £3 of income above the threshold. Applies up to and including `lastYear`.
+     * Pension Tax Allowance (Budget 2026; Finance Bill 2026-27 cl. 24; 2027/28 to 2029/30): a
+     * reduction in income tax for people over State Pension age. `threshold` is the annual new State
+     * Pension value (the full weekly rate x 52). The reduction is `amount` in `firstYear` and, in
+     * later years, `laterRate` of the amount by which that year's annual new State Pension value
+     * exceeds `laterFloor`; it is reduced by `withdrawalPerPound` of total income above the
+     * threshold and rounded up to a whole pound. Applies up to and including `lastYear`.
      */
-    pensionTaxAllowance?: { threshold: number; withdrawalPerPound: number; lastYear: number };
+    pensionTaxAllowance?: {
+      threshold: number;
+      amount: number;
+      firstYear: number;
+      laterRate: number;
+      laterFloor: number;
+      withdrawalPerPound: number;
+      lastYear: number;
+    };
     /** Income tax thresholds (PA, bands, savings starting limit) frozen through this tax year. */
     frozenThrough: number;
     /** Scottish higher/advanced/top thresholds frozen through this tax year (lower bands indexed). */
@@ -304,10 +317,13 @@ const Y2025: UkTaxYear = {
 /**
  * 2027/28: legislated and announced changes only. Savings rates and the new property income rates
  * are 22% / 42% / 47% in Finance Act 2026 (ss.5, 7); Budget 2026 announced a further 2 points, to
- * 24% / 44% / 49%, to be legislated in Finance Bill 2026-27, and those are used here. Budget 2026
- * also kept the cash ISA limit at £20,000 (the £12,000 limit announced at Budget 2025 will not
- * happen) and announced the Pension Tax Allowance. State Pension and Child Benefit are the published
- * 2027/28 rates. Other figures carry forward from 2026/27 (Annex A 2027-28 shows them unchanged).
+ * 24% / 44% / 49%, which are clause 3 of the Finance Bill 2026-27 (Bill 173, not yet enacted) and
+ * are used here. Budget 2026 also kept the cash ISA limit at £20,000 (the £12,000 limit announced
+ * at Budget 2025 will not happen) and announced the Pension Tax Allowance (clause 24 of the Bill).
+ * The State Pension is the DWP's proposed 2027/28 rate. The Scottish bands and Scottish property
+ * rates are the Scottish Government's proposals of 3 December 2026 (draft Scottish Rate
+ * Resolution, not yet passed). Other figures carry forward from 2026/27 (Annex A 2027-28 shows
+ * them unchanged).
  */
 const Y2027: UkTaxYear = {
   ...Y2026,
@@ -338,21 +354,71 @@ const Y2027: UkTaxYear = {
       url: "https://www.gov.uk/government/publications/benefit-and-pension-rates-2027-to-2028/proposed-benefit-and-pension-rates-2027-to-2028",
       note: "Proposed 2027/28 rates (published 11 November 2026): full new State Pension £250.70 a week",
     },
+    {
+      url: "https://web.archive.org/web/20261104000000*/https://publications.parliament.uk/pa/bills/cbill/59-02/0173/260173.pdf",
+      note: "Finance Bill 2026-27 (Bill 173, published 4 November 2026; in Commons committee on 2026-12-14, not enacted). Cl. 3: savings and property rates 24% / 44% / 49% for 2027-28, repealing FA 2026 ss.5 and 7. Cl. 24: tax reduction of £94 for 2027-28 and, for 2028-29 and 2029-30, 20% of the annual new State Pension value above £12,570; reduced by one third of total income above that value (the weekly rate x 52); rounded up to a whole pound; for people who reach pensionable age in or before the tax year. Internet Archive copy of the official PDF: parliament.uk answers automated clients and a real browser with a verification check (read 2026-12-14)",
+    },
+    {
+      url: "https://www.gov.uk/government/publications/pension-tax-allowance-explainer/pension-tax-allowance-explainer",
+      note: "HMRC, Pension Tax Allowance Explainer (28 October 2026): the full new State Pension is £13,036.40 in 2027-28; the allowance is worth up to £94; none at £13,319 or more; worked examples (income £13,186.40: allowance £44); in Scotland it is calculated at the 20% basic rate (read 2026-12-14)",
+    },
+    {
+      url: "https://www.gov.scot/publications/scottish-rate-resolution-2027-2028-draft-motion-explanatory-note/",
+      note: "Scottish Rate Resolution 2027 to 2028: draft motion (3 December 2026, proposed; must be passed before the tax year): limits £4,106, £17,547, £31,092, £62,430 and £125,140 above the personal allowance; rates 19 / 20 / 21 / 42 / 45 / 48% on other income and 25 / 26 / 27 / 48 / 51 / 54% on property income (read 2026-12-14)",
+    },
+    {
+      url: "https://www.gov.scot/publications/scottish-income-tax-2027-to-2028-technical-factsheet/",
+      note: "Scottish Income Tax 2027 to 2028: technical factsheet (3 December 2026), Tables 1 and 2: bands £12,571 to £16,676, £16,677 to £30,117, £30,118 to £43,662, £43,663 to £75,000, £75,001 to £125,140; higher, advanced and top thresholds frozen to the end of 2028 to 2029 (footnote 3) (read 2026-12-14)",
+    },
+    {
+      url: "https://www.gov.uk/government/news/student-loans-repayment-threshold-announcement",
+      note: 'Department for Education, Student Loans Repayment Threshold Announcement (12 November 2026): "The repayment threshold for Plan 5 loans will rise to £26,025 from 6 April 2027 to 5 April 2028" (read 2026-12-14). The Plan 1 and Plan 4 thresholds for 2027/28 were not published on 2026-12-14',
+    },
   ],
   income: {
     ...Y2026.income,
     savings: { ...Y2026.income.savings, rates: { basic: 0.24, higher: 0.44, additional: 0.49 } },
-    property: { rates: { basic: 0.24, higher: 0.44, additional: 0.49 }, appliesInScotland: false },
-    pensionTaxAllowance: { threshold: 13_037, withdrawalPerPound: 1 / 3, lastYear: 2029 },
+    // Proposed Scottish limits above the personal allowance (draft Scottish Rate Resolution
+    // 2027-28): starter and basic bands up 3.5%, the rest unchanged.
+    scotland: {
+      ...Y2026.income.scotland,
+      bands: [
+        [0, 0.19],
+        [4_106, 0.2],
+        [17_547, 0.21],
+        [31_092, 0.42],
+        [62_430, 0.45],
+        [125_140, 0.48],
+      ],
+    },
+    property: {
+      rates: { basic: 0.24, higher: 0.44, additional: 0.49 },
+      appliesInScotland: false,
+      // Proposed Scottish property rates, 6 points above the Scottish rates on other income.
+      scotlandRates: [0.25, 0.26, 0.27, 0.48, 0.51, 0.54],
+    },
+    // £250.70 x 52 = £13,036.40 (Finance Bill cl. 24(7)(a)); £94 in 2027/28 (cl. 24(2)(a)).
+    pensionTaxAllowance: {
+      threshold: 13_036.4,
+      amount: 94,
+      firstYear: 2027,
+      laterRate: 0.2,
+      laterFloor: 12_570,
+      withdrawalPerPound: 1 / 3,
+      lastYear: 2029,
+    },
+    // Factsheet footnote 3: higher, advanced and top thresholds frozen to the end of 2028/29.
+    scotlandUpperFrozenThrough: 2028,
   },
+  studentLoans: { ...Y2026.studentLoans, plan5: { threshold: 26_025, rate: 0.09 } },
   statePension: { fullNewWeekly: 250.7 },
   childBenefit: { ...Y2026.childBenefit, eldestWeekly: 28, otherWeekly: 18.55 },
 };
 
 /**
  * From 6 April 2029: salary-sacrificed pension contributions above £2,000 a year pay Class 1 NI
- * (Budget 2025; National Insurance Contributions (Employer Pensions Contributions) Bill, with the
- * detail to follow in secondary legislation). Other figures carry forward from 2027/28.
+ * (Budget 2025; National Insurance Contributions (Employer Pensions Contributions) Act 2026, with
+ * the detail to follow in regulations). Other figures carry forward from 2027/28.
  */
 const Y2029: UkTaxYear = {
   ...Y2027,

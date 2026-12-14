@@ -68,6 +68,14 @@
  * Re-baselined 2026-12-08 for the Netherlands Box 3 recheck: sample-nl, NL-single and NL-couple changed
  * only in `meta.taxSources` (two new sources). With `meta.taxSources` removed, all three results are
  * identical to the previous engine's.
+ *
+ * Re-baselined 2026-12-14 for the UK 2027/28 check: the UK sample, GB-ENG and GB-SCT hashes changed.
+ * Every one carries the new cited sources in `meta.taxSources`. Numbers can move from 2027/28 on, for
+ * three reasons: the Pension Tax Allowance is £94 on a threshold of £13,036.40 and rounded up to a
+ * pound (Finance Bill 2026-27 cl. 24; it was 20% of £13,037 less the personal allowance, unrounded);
+ * the Plan 5 student loan threshold is £26,025; and in Scotland the starter and basic limits are
+ * £4,106 and £17,547 with separate property rates (draft Scottish Rate Resolution 2027-28). The
+ * outputs were not diffed line by line; the vectors for each change are in tax-uk.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import { simulate } from "../src/engine/simulate.js";
@@ -93,16 +101,16 @@ const BEFORE: Record<string, string> = {
   // "at age 54.3").
   "sample-us:plan-early": "16041d83ba1f18b8",
   // Re-recorded when the sample's State Pension moved from 67 to 68 (Sam is born 1978; Pensions Act 2007).
-  "sample-uk:uk-plan-main": "76989cf736df0be4",
+  "sample-uk:uk-plan-main": "557874701927927f",
   "sample-de:de-plan-main": "601a96a5196b9a75",
   "sample-nl:nl-plan-main": "6e22177ea3421a1b",
-  "GB-ENG-single": "79a3115283179c23",
+  "GB-ENG-single": "579914c459738f0e",
   // Re-recorded 2026-12-08: Class 1 NI stops in the month of State Pension age (SSCBA 1992 s.6(3)).
   // Partner b reaches 67 in September 2037; the first difference is b's 2037 Class 1 line (8 months
   // instead of 12), and everything that differs later follows from that year's cash.
-  "GB-ENG-couple": "6893073f04f31149",
-  "GB-SCT-single": "37e351df482d203c",
-  "GB-SCT-couple": "0d182085f7f85466",
+  "GB-ENG-couple": "4fb4184cb1f27ad2",
+  "GB-SCT-single": "6b945f26d9de4743",
+  "GB-SCT-couple": "399bdd70363cb5a0",
   "US-CA-single": "2462b8b50440c366",
   "US-CA-couple": "b51f926ed0af435d",
   "US-TX-single": "7f218500e4a47aef",

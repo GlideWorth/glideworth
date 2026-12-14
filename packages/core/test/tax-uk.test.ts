@@ -184,14 +184,92 @@ describe("UK savings and dividends (gov.uk/apply-tax-free-interest-on-savings, /
     expect(sumKind(o, "dividends")).toBeCloseTo(8_396.25, 6);
   });
 
-  it("2027/28 property income rates (24/44/49, Budget 2026) apply outside Scotland only", () => {
+  it("2027/28 property income rates: 24/44/49 outside Scotland, Scottish property rates in Scotland", () => {
     const rent = { character: "rental" as const, amount: 10_000 };
     const eng = salary(30_000, { year: 2027, income: [rent] });
     // all within basic band: 30,000-12,570 = 17,430 x 20% + 10,000 x 24%
     expect(incomeTax(eng)).toBeCloseTo(3_486 + 2_400, 6);
     const sct = salary(30_000, { year: 2027, region: "SCT", income: [rent] });
-    // Scottish rates on 27,430 taxable: 753.73 + 2,597.80 + 10,474x21%
-    expect(incomeTax(sct)).toBeCloseTo(753.73 + 2_597.8 + 10_474 * 0.21, 6);
+    // Draft Scottish Rate Resolution 2027-28. Salary: 4,106 x 19% (780.14) + 13,324 x 20%
+    // (2,664.80). Rent sits on top, from 17,430 to 27,430 of taxable income: 117 x 26% (30.42)
+    // up to the 17,547 limit, then 9,883 x 27% (2,668.41).
+    expect(incomeTax(sct)).toBeCloseTo(780.14 + 2_664.8 + 30.42 + 2_668.41, 6);
+  });
+});
+
+/**
+ * Scottish income tax 2027/28 as proposed on 3 December 2026 (gov.scot, "Scottish Rate Resolution
+ * 2027 to 2028: draft motion and explanatory note" and the technical factsheet, Tables 1 and 2):
+ * limits above the personal allowance of £4,106, £17,547, £31,092, £62,430; 19 / 20 / 21 / 42 /
+ * 45 / 48% on other income and 25 / 26 / 27 / 48 / 51 / 54% on property income. Worked by hand.
+ */
+describe("Scottish income tax 2027/28 (draft Scottish Rate Resolution 2027-28)", () => {
+  const sct = (amount: number) => incomeTax(salary(amount, { year: 2027, region: "SCT" }));
+  const rent = (amount: number) =>
+    incomeTax(uk({ year: 2027, region: "SCT", income: [{ character: "rental", amount }] }));
+
+  it("basic rate starts at £16,676 of income (limit £4,106)", () => {
+    expect(sct(16_576)).toBeCloseTo(4_006 * 0.19, 6); // 761.14
+    expect(sct(16_676)).toBeCloseTo(780.14, 6); // 4,106 x 19%
+    expect(sct(16_776)).toBeCloseTo(780.14 + 20, 6);
+  });
+
+  it("intermediate rate starts at £30,117 of income (limit £17,547)", () => {
+    expect(sct(30_017)).toBeCloseTo(780.14 + 13_341 * 0.2, 6); // 3,448.34
+    expect(sct(30_117)).toBeCloseTo(3_468.34, 6); // 780.14 + 13,441 x 20%
+    expect(sct(30_217)).toBeCloseTo(3_468.34 + 21, 6);
+  });
+
+  it("higher and advanced thresholds stay at £43,662 and £75,000", () => {
+    // 780.14 + 2,688.20 + 13,545 x 21% (2,844.45) = 6,312.79 at 43,662
+    expect(sct(43_662)).toBeCloseTo(6_312.79, 6);
+    expect(sct(43_762)).toBeCloseTo(6_312.79 + 42, 6);
+    // + 31,338 x 42% (13,161.96) = 19,474.75 at 75,000
+    expect(sct(75_000)).toBeCloseTo(19_474.75, 6);
+    expect(sct(75_100)).toBeCloseTo(19_474.75 + 45, 6);
+  });
+
+  it("property income: 25% to the £4,106 limit, 26% to £17,547, 27% to £31,092, then 48%", () => {
+    expect(rent(16_576)).toBeCloseTo(4_006 * 0.25, 6); // 1,001.50
+    expect(rent(16_676)).toBeCloseTo(1_026.5, 6); // 4,106 x 25%
+    expect(rent(16_776)).toBeCloseTo(1_026.5 + 26, 6);
+    expect(rent(30_117)).toBeCloseTo(1_026.5 + 3_494.66, 6); // + 13,441 x 26%
+    expect(rent(30_217)).toBeCloseTo(1_026.5 + 3_494.66 + 27, 6);
+    // + 13,545 x 27% (3,657.15) = 8,178.31 at 43,662
+    expect(rent(43_662)).toBeCloseTo(8_178.31, 6);
+    expect(rent(43_762)).toBeCloseTo(8_178.31 + 48, 6);
+  });
+
+  it("2026/27 is unchanged: property income on the Scottish non-savings rates, limit £3,967", () => {
+    const o = uk({ year: 2026, region: "SCT", income: [{ character: "rental", amount: 16_637 }] });
+    // 3,967 x 19% + 100 x 20%
+    expect(incomeTax(o)).toBeCloseTo(753.73 + 20, 6);
+  });
+});
+
+/**
+ * Plan 5 student loan threshold for 2027/28: Department for Education, "Student Loans Repayment
+ * Threshold Announcement" (12 November 2026): "will rise to £26,025 from 6 April 2027".
+ */
+describe("UK student loans 2027/28: Plan 5 threshold £26,025", () => {
+  const plan5 = (amount: number, year: number) =>
+    sumLabel(
+      salary(amount, {
+        year,
+        config: { uk: { studentLoans: [{ personId: "p1", plan: "plan5" }] } },
+      }),
+      /Student loan/i,
+    );
+
+  it("9% of earnings above £26,025 in 2027/28", () => {
+    expect(plan5(25_925, 2027)).toBe(0);
+    expect(plan5(26_025, 2027)).toBe(0);
+    expect(plan5(26_125, 2027)).toBeCloseTo(9, 6);
+    expect(plan5(40_000, 2027)).toBeCloseTo(13_975 * 0.09, 6); // 1,257.75
+  });
+
+  it("still £25,000 in 2026/27", () => {
+    expect(plan5(25_100, 2026)).toBeCloseTo(9, 6);
   });
 });
 
@@ -467,43 +545,77 @@ describe("gov.uk worked examples, 2026/27", () => {
 });
 
 /**
- * Pension Tax Allowance, 2027/28 (Budget 2026 OOTLAR para 1.4 and Annex A; announced, Finance Bill
- * 2026-27): over State Pension age, up to 20% x (£13,037 - £12,570) = £93.40 off income tax,
- * withdrawn at £1 for every £3 of total income above £13,037.
+ * Pension Tax Allowance, 2027/28 (Budget 2026; Finance Bill 2026-27 cl. 24, not yet enacted): over
+ * State Pension age, £94 off income tax, reduced by a third of total income above the annual new
+ * State Pension value (£250.70 x 52 = £13,036.40) and rounded up to a whole pound. The named
+ * examples are HMRC's, from the "Pension Tax Allowance Explainer" (28 October 2026),
+ * https://www.gov.uk/government/publications/pension-tax-allowance-explainer/pension-tax-allowance-explainer
  */
-describe("UK Pension Tax Allowance 2027/28 (announced)", () => {
-  const pensioner = (amount: number, year = 2027, age = 70) =>
+describe("UK Pension Tax Allowance 2027/28 (Finance Bill 2026-27 cl. 24)", () => {
+  const pensioner = (amount: number, year = 2027, age = 70, region?: string) =>
     uk({
       year,
+      ...(region ? { region } : {}),
       people: [{ age, birthYear: year - age }],
       income: [{ character: "pension", amount }],
     });
+  const pta = (o: ReturnType<typeof uk>) => sumLabel(o, /Pension Tax Allowance/);
 
-  it("only the full new State Pension (£250.70 x 52 = £13,036.40): no income tax", () => {
+  it("HMRC example, Steph: full new State Pension only (£13,036.40), £93.28 of tax removed", () => {
     const o = pensioner(250.7 * 52);
-    expect(sumLabel(o, /^Income tax/)).toBeCloseTo((13_036.4 - 12_570) * 0.2, 6);
-    expect(sumLabel(o, /Pension Tax Allowance/)).toBeCloseTo(-(13_036.4 - 12_570) * 0.2, 6);
+    expect(sumLabel(o, /^Income tax/)).toBeCloseTo(93.28, 6);
+    expect(pta(o)).toBeCloseTo(-93.28, 6);
     expect(total(o)).toBeCloseTo(0, 6);
   });
 
-  it("£13,237 (£200 above the threshold): allowance 93.40 - 200/3 = 26.73", () => {
-    const o = pensioner(13_237);
-    expect(sumLabel(o, /Pension Tax Allowance/)).toBeCloseTo(-(93.4 - 200 / 3), 6);
-    expect(total(o)).toBeCloseTo(667 * 0.2 - (93.4 - 200 / 3), 6);
+  it("HMRC example, Anne: £12,970 of income, £80 of tax removed", () => {
+    const o = pensioner(12_970);
+    expect(pta(o)).toBeCloseTo(-80, 6);
+    expect(total(o)).toBeCloseTo(0, 6);
   });
 
-  it("withdrawn in full by about £13,317 (Annex A rounds it to £13,319)", () => {
-    expect(sumLabel(pensioner(13_320), /Pension Tax Allowance/)).toBe(0);
+  it("HMRC example, Jonathan: £13,186.40 of income, allowance £44", () => {
+    // 94 - (13,186.40 - 13,036.40) / 3 = 44; tax 616.40 x 20% = 123.28, less 44
+    const o = pensioner(13_186.4);
+    expect(pta(o)).toBeCloseTo(-44, 6);
+    expect(total(o)).toBeCloseTo(123.28 - 44, 6);
+  });
+
+  it("HMRC example, Nadia: £13,400 of income, no allowance, £166 of tax", () => {
+    const o = pensioner(13_400);
+    expect(pta(o)).toBe(0);
+    expect(total(o)).toBeCloseTo(166, 6);
+  });
+
+  it("rounded up to a whole pound (cl. 24(5)): £13,237 gets 94 - 200.60/3 = 27.13, so £28", () => {
+    const o = pensioner(13_237);
+    expect(pta(o)).toBeCloseTo(-28, 6);
+    expect(total(o)).toBeCloseTo(667 * 0.2 - 28, 6);
+  });
+
+  it("full allowance up to £13,036.40; gone at £13,319 (HMRC: 'at or above £13,319')", () => {
+    // Just above the threshold: 94 - 1/3 rounds up to 94, more than the 93.48 of tax due.
+    expect(total(pensioner(13_037.4))).toBeCloseTo(0, 6);
+    // 13,318: 94 - 281.60/3 = 0.13, rounded up to 1. 13,318.40: exactly nil.
+    expect(pta(pensioner(13_318))).toBeCloseTo(-1, 6);
+    expect(pta(pensioner(13_318.4))).toBe(0);
+    expect(pta(pensioner(13_319))).toBe(0);
+  });
+
+  it("Scotland: the same £94, so a full new State Pension pays no tax (19% of 466.40 = 88.62)", () => {
+    const o = pensioner(250.7 * 52, 2027, 70, "SCT");
+    expect(sumLabel(o, /^Income tax/)).toBeCloseTo(88.616, 6);
+    expect(total(o)).toBeCloseTo(0, 6);
   });
 
   it("not below State Pension age, and not in 2026/27", () => {
-    expect(sumLabel(pensioner(13_000, 2027, 60), /Pension Tax Allowance/)).toBe(0);
-    expect(sumLabel(pensioner(13_000, 2026), /Pension Tax Allowance/)).toBe(0);
+    expect(pta(pensioner(13_000, 2027, 60))).toBe(0);
+    expect(pta(pensioner(13_000, 2026))).toBe(0);
   });
 
   it("ends after 2029/30", () => {
-    expect(sumLabel(pensioner(13_000, 2029), /Pension Tax Allowance/)).toBeLessThan(0);
-    expect(sumLabel(pensioner(13_000, 2030), /Pension Tax Allowance/)).toBe(0);
+    expect(pta(pensioner(13_000, 2029))).toBeLessThan(0);
+    expect(pta(pensioner(13_000, 2030))).toBe(0);
   });
 });
 

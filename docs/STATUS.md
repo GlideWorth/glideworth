@@ -137,7 +137,7 @@ that is wrong whenever the rules change. Someone must add new years each spring.
 
 | Country                      | Years in the tables                                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| UK                           | 2025/26, 2026/27; 2027/28 as announced at Budget 2025 and 2026; 2029/30                                                  |
+| UK                           | 2025/26, 2026/27; 2027/28 as announced (Budgets 2025 and 2026, Finance Bill 2026-27, Scottish Budget 2027-28); 2029/30   |
 | US federal, payroll          | 2026 and 2027 (OBBBA; Rev. Proc. 2025-32 and 2026-35); a TCJA-sunset what-if is an **estimate** (2017 law x 1.33)        |
 | US states, cities            | 2026                                                                                                                     |
 | Canada                       | 2026; base CPP 4.75% from 2027 (Bill C-30)                                                                               |
@@ -250,15 +250,26 @@ Figures that could not be confirmed or are provisional:
   2028 (irishstatutebook.ie), so 2028 uses 4.55% (the average by months) and 2029 on 4.7%; the Act sets no later rise. The State Pension (Contributory) is €299.30 a week in 2026 and €309.30 in
   2027 (Citizens Information); it is an income you enter. ARF imputed distribution rates and the standard fund
   threshold are not modelled. The exit-tax figures (38% in 2026, 35% announced for 2027) are cited but not modelled.
-- UK (checked 2026-11-19): the 2027/28 savings and property rates of 24%, 44% and 49% and the Pension Tax Allowance
-  are Budget 2026 announcements awaiting Finance Bill 2026-27 (Finance Act 2026 enacted 22%, 42% and 47%). The
-  Pension Tax Allowance is fully withdrawn at about £13,317 by its published formula, while Annex A says £13,319
-  (probably rounding; **not resolved**). The government will uprate it with the new State Pension, but the 2028/29
-  and 2029/30 amounts are not published, so the 2027/28 threshold is indexed with prices. The 2027/28 State Pension
-  (£250.70 a week) is the DWP's proposed rate. Scottish property income rates and Scottish thresholds for 2027/28 are
-  not set yet (Scottish rates are kept on property income; higher and advanced thresholds are assumed frozen through
-  2027/28). Student loan thresholds for 2027/28 are not published (Plan 2 is held, as announced; the others are
-  indexed with prices). The salary sacrifice NI cap from April 2029 awaits secondary legislation. State Pension age
+- UK (checked 2026-11-19; rechecked 2026-12-14): the 2027/28 savings and property rates of 24%, 44% and 49% are
+  clause 3 of the Finance Bill 2026-27 (Bill 173, published 4 November 2026, in Commons committee on 2026-12-14; **not
+  enacted**; Finance Act 2026 enacted 22%, 42% and 47%). The Bill was read from an Internet Archive copy of the
+  official PDF, because parliament.uk answers this network with a verification check. **Corrected 2026-12-14**: the
+  Pension Tax Allowance follows clause 24 of the Bill and HMRC's explainer of 28 October 2026: £94 in 2027/28, less a
+  third of total income above £13,036.40 (£250.70 x 52), rounded up to a whole pound, so it is gone at £13,319 (this
+  resolves the £13,317 / £13,319 question; Glideworth had used 20% of £13,037 less the personal allowance,
+  unrounded). For 2028/29 and 2029/30 it is 20% of the annual new State Pension above £12,570; those rates
+  are not published, so the 2027/28 threshold is indexed with prices. The 2027/28 State Pension
+  (£250.70 a week) is still the DWP's proposed rate (no uprating order on 2026-12-14). **Corrected 2026-12-14**:
+  Scotland's 2027/28 bands (limits £4,106 and £17,547 above the personal allowance; higher, advanced and top
+  thresholds unchanged and frozen to the end of 2028/29) and its first property income rates (25%, 26%, 27%, 48%,
+  51% and 54%) are the Scottish Government's proposals of 3 December 2026 (draft Scottish Rate Resolution 2027-28 and
+  technical factsheet, gov.scot); **proposed, not yet passed by the Scottish Parliament**. Wales proposes to keep its
+  rates at 10p (Draft Budget, 17 November 2026), so Welsh rates stay equal to the rest of the UK. **Corrected
+  2026-12-14**: the Plan 5 student loan threshold is £26,025 for 2027/28 (Department for Education, 12 November
+  2026; £25,000 had been carried forward); Plan 2 is fixed at £29,385 to April 2030 by SI 2026/1175; the Plan 1 and
+  Plan 4 thresholds for 2027/28 are **not published** (indexed with prices). The salary sacrifice NI cap from April
+  2029 is in the National Insurance Contributions (Employer Pensions Contributions) Act 2026; its regulations are not
+  made. State Pension age
   follows the legislated timetable; the government's third review has not reported. Class 1 NI stops in the month
   State Pension age is reached (earnings taken as spread evenly over the year, birth dates as months) and Class 4
   from the 6 April after it.
@@ -311,7 +322,7 @@ Tax sources, checked 2026-11-16 and 2026-11-19 (the status of each country's sou
 | Australia                         | ok on facts (legislation, 2026-11-19; super caps from the ATO, 2026-11-22)                                        |
 | Ireland                           | ok on facts for 2026 (Revenue); 2027 from Budget 2027 documents (2026-11-19); gaps above                          |
 | New Zealand                       | ok (IRD, 2026-11-19: rates from 1 April 2025, ACC levy 2026-27 and 2027-28)                                       |
-| UK                                | ok (gov.uk, legislation.gov.uk, Budget 2026; checked 2026-11-19); gaps above                                      |
+| UK                                | ok (gov.uk, legislation.gov.uk, Budget 2026, gov.scot; checked 2026-12-14); gaps above                            |
 | Germany                           | ok (statutes, Bundesregierung, BMG, DRV; BMF Lohnsteuer cross-check; 2026-11-19); gaps above                      |
 | Netherlands                       | ok (Belastingdienst, SVB, Rijksoverheid, Eerste Kamer; 2026-11-19); Box 3 provisional, gaps above                 |
 | France                            | ok (service-public.gouv.fr, BOFiP, Légifrance; 2026-11-19); gaps above                                            |

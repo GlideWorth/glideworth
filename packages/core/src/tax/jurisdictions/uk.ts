@@ -76,8 +76,8 @@ interface Factors {
   /** Benefits (Child Benefit) uprated with prices. */
   benefit: number;
   /**
-   * Pension Tax Allowance threshold: the 2027/28 figure, then indexed with prices as a stand-in for
-   * the full new State Pension it follows (2028/29 and 2029/30 figures not yet published).
+   * Pension Tax Allowance threshold (the annual new State Pension value): the 2027/28 figure, then
+   * indexed with prices as a stand-in for the 2028/29 and 2029/30 rates, which are not yet published.
    */
   pta: number;
   studentLoan: Record<string, number>;
@@ -305,7 +305,10 @@ function computePerson(
     });
   } else nsBands = ruk(I.rates);
   const nsFill: BracketFill["bands"] | undefined = opt.explain ? [] : undefined;
-  const propertySeparate = !!I.property && !(scot && !I.property.appliesInScotland);
+  // Scottish taxpayers: the Scottish property rates on the Scottish bands when they are set.
+  const scotProperty = scot ? I.property?.scotlandRates : undefined;
+  const propertySeparate =
+    !!I.property && (!scot || I.property.appliesInScotland || !!scotProperty);
   const ns = sliceTax(nsBands, 0, propertySeparate ? nsT : nsT + propT, nsFill);
   let taxNonSavings = ns.tax;
   let scotBand = 0;
@@ -315,7 +318,10 @@ function computePerson(
     fill.push({ jurisdictionId: ID, personId: pid, schedule: "non-savings", bands: nsFill });
   if (propertySeparate && I.property) {
     const pf: BracketFill["bands"] | undefined = opt.explain ? [] : undefined;
-    taxNonSavings += sliceTax(ruk(I.property.rates), nsT, propT, pf).tax;
+    const propBands = scotProperty
+      ? nsBands.map((b, i) => ({ ...b, rate: scotProperty[i] ?? b.rate }))
+      : ruk(I.property.rates);
+    taxNonSavings += sliceTax(propBands, nsT, propT, pf).tax;
     if (pf) fill.push({ jurisdictionId: ID, personId: pid, schedule: "property", bands: pf });
   }
 
@@ -397,14 +403,18 @@ function computePerson(
 
   const spa = ukStatePensionAge(birthYearOf(person, input.year), person.birthMonth);
 
-  // ---- Pension Tax Allowance (2027/28 to 2029/30): over State Pension age, total income near the
-  // full new State Pension. Worth up to the basic rate on (threshold - PA), withdrawn £1 per £3.
+  // ---- Pension Tax Allowance (2027/28 to 2029/30; Finance Bill 2026-27 cl. 24): over State
+  // Pension age, total income near the annual new State Pension value. £94 in 2027/28, then 20% of
+  // that value above £12,570; reduced by a third of the income above the value and rounded up to a
+  // whole pound. Worked on annual figures, then scaled to the period.
   let pta = 0;
   const PTA = I.pensionTaxAllowance;
-  if (PTA && input.year <= PTA.lastYear && person.age >= spa) {
-    const threshold = PTA.threshold * F.pta * scale;
-    const max = I.rates.basic * clamp0(threshold - I.personalAllowance * it);
-    pta = clamp0(max - clamp0(netIncome - threshold) * PTA.withdrawalPerPound);
+  if (PTA && input.year <= PTA.lastYear && person.age >= spa && scale > 0) {
+    const threshold = PTA.threshold * F.pta;
+    const full =
+      input.year <= PTA.firstYear ? PTA.amount : PTA.laterRate * clamp0(threshold - PTA.laterFloor);
+    const reduced = clamp0(full - clamp0(netIncome / scale - threshold) * PTA.withdrawalPerPound);
+    pta = Math.ceil(reduced - 1e-9) * scale;
   }
 
   // ---- National Insurance and State Pension age (sources read 2026-12-08)

@@ -136,6 +136,10 @@ export default defineConfig({
   // ("under the<a>licence</a>"), which many pages rely on.
   compressHTML: false,
   // Pages that were merged into another or removed: the old address forwards to the closest page.
+  // These are meta-refresh HTML pages, which is enough for a static host that is not glideworth.com.
+  // The two retired calculator URLs are not here: they are HTTP 301s in infra/compose/Caddyfile, and
+  // emitting stubs would put the old addresses back in dist. A static copy of this site without that
+  // Caddyfile answers 404 for those two paths.
   redirects: {
     "/docs/api-and-mcp/connect-an-ai-assistant/": "/docs/api-and-mcp/mcp-setup/",
     // Moving-country planning was removed from the product (2026-11); its pages forward to the nearest topic.
@@ -145,12 +149,6 @@ export default defineConfig({
     // Docs pages for moving country and bank-file import (both removed) forward to the nearest topic.
     "/docs/planning/moving-country/": "/docs/planning/tax-and-currency/",
     "/docs/importing/bank-files/": "/docs/importing/csv/",
-    // The guardrails calculator moved onto the withdrawal calculator's page (2026-12): one page for the query.
-    "/tools/guardrails-retirement-calculator/":
-      "/tools/retirement-withdrawal-calculator/#guardrails-calculator",
-    // The ISA vs pension calculator was dropped (2026-12: about 10 UK searches a month); the drawdown
-    // calculator covers taking a pension pot.
-    "/tools/isa-vs-pension-calculator/": "/tools/uk-pension-drawdown-calculator/",
   },
   // No telemetry from the dev toolbar either; the scripts also set ASTRO_TELEMETRY_DISABLED.
   devToolbar: { enabled: false },

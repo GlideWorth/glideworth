@@ -373,6 +373,23 @@ for (const p of indexable) if (!listed.has(p)) fail("sitemap", `indexable page n
 for (const p of noindex) if (listed.has(p)) fail("sitemap", `noindex page listed: ${p}`);
 for (const p of listed)
   if (!indexable.has(p)) fail("sitemap", `listed URL has no built page: ${p}`);
+// Retired calculator URLs are Caddy 301s (infra/compose/Caddyfile), not pages and not sitemap entries.
+// The pages they point at stay indexable.
+const retiredCalculators = [
+  "/tools/guardrails-retirement-calculator/",
+  "/tools/isa-vs-pension-calculator/",
+];
+const calculatorTargets = [
+  "/tools/retirement-withdrawal-calculator/",
+  "/tools/uk-pension-drawdown-calculator/",
+];
+for (const p of retiredCalculators) {
+  if (exists(p)) fail(p, "retired calculator URL is still a built page");
+  if (listed.has(p)) fail("sitemap", `retired calculator URL listed: ${p}`);
+}
+for (const p of calculatorTargets) {
+  if (!listed.has(p)) fail("sitemap", `calculator page not listed: ${p}`);
+}
 
 // lastmod is a calendar day from the page. The sitemap writer prints that day as midnight UTC
 // (2026-11-16T00:00:00.000Z), which is not the clock of the build.

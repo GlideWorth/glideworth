@@ -247,7 +247,7 @@ export const uk: LandingEntry = {
       },
       {
         q: "Is the UK pension calculator free?",
-        a: `<p>The <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>, <a href="/tools/uk-pension-age-calculator/">pension age calculator</a>, <a href="/tools/isa-vs-pension-calculator/">ISA vs pension calculator</a> and <a href="/tools/uk-fire-calculator/">UK FIRE calculator</a> are free, with no sign-up. The full planner has a ${trialTerms()}, then ${formatPrice(pricing.monthly)} a month or ${formatPrice(pricing.yearly)} a year. You can also <a href="/self-hosting/">self-host</a> it free under the AGPL-3.0 licence.</p>`,
+        a: `<p>The <a href="/tools/uk-pension-drawdown-calculator/">pension drawdown calculator</a>, <a href="/tools/uk-pension-age-calculator/">pension age calculator</a> and <a href="/tools/uk-fire-calculator/">UK FIRE calculator</a> are free, with no sign-up. The full planner has a ${trialTerms()}, then ${formatPrice(pricing.monthly)} a month or ${formatPrice(pricing.yearly)} a year. You can also <a href="/self-hosting/">self-host</a> it free under the AGPL-3.0 licence.</p>`,
       },
     ],
   },

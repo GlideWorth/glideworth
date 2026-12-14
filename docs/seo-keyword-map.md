@@ -223,8 +223,8 @@ The feature page also explains the 4% rule and Guyton-Klinger. The 4% rule stays
 Guyton-Klinger had its own page, `/tools/guardrails-retirement-calculator/`, until 2026-12. Its few searches
 (**guardrails retirement calculator**, about 70 a month) and the withdrawal calculator's rank for **guyton klinger
 calculator** put both on one page: the guardrails calculator is now the second calculator on
-`/tools/retirement-withdrawal-calculator/` (anchor `#guardrails-calculator`), and the old address forwards
-there.
+`/tools/retirement-withdrawal-calculator/` (anchor `#guardrails-calculator`), and the old address is an
+HTTP 301 to that anchor (`infra/compose/Caddyfile`).
 The feature page's other keyword is **drawdown order**: which account the money comes from.
 
 ### Monte Carlo

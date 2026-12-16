@@ -6,16 +6,20 @@
  * keep it closed longer than the window). The key map is an LRU bounded by `maxKeys`: the least recently used
  * key is evicted when full, and keys whose window has passed are pruned lazily.
  */
+interface Hit {
+  allowed: boolean;
+  remaining: number;
+  retryAfterMs: number;
+  /** Undo only this accepted hit, e.g. after an in-flight password check succeeds. */
+  release?: () => void;
+}
+
 export interface RateLimiter {
-  hit(
-    key: string,
-    limit: number,
-    windowMs: number,
-  ): { allowed: boolean; remaining: number; retryAfterMs: number };
+  hit(key: string, limit: number, windowMs: number): Hit;
 }
 
 interface Bucket {
-  hits: number[];
+  hits: { at: number }[];
   windowMs: number;
 }
 
@@ -36,7 +40,7 @@ export function memoryRateLimiter(o: { maxKeys?: number; now?: () => number } = 
     for (const [k, b] of buckets) {
       if (budget-- <= 0) break;
       const last = b.hits[b.hits.length - 1];
-      if (last === undefined || last <= now - b.windowMs) buckets.delete(k);
+      if (last === undefined || last.at <= now - b.windowMs) buckets.delete(k);
     }
   };
 
@@ -56,20 +60,33 @@ export function memoryRateLimiter(o: { maxKeys?: number; now?: () => number } = 
       else b = { hits: [], windowMs };
       b.windowMs = Math.max(b.windowMs, windowMs);
       const cutoff = now - windowMs;
-      while (b.hits.length && (b.hits[0] as number) <= cutoff) b.hits.shift();
+      while (b.hits.length && b.hits[0]!.at <= cutoff) b.hits.shift();
       // A smaller limit than before for the same key: keep only the newest `limit` hits.
       if (b.hits.length > limit) b.hits.splice(0, b.hits.length - limit);
-      let result: { allowed: boolean; remaining: number; retryAfterMs: number };
+      let result: Hit;
       if (b.hits.length >= limit) {
-        const oldest = b.hits[0] ?? now;
+        const oldest = b.hits[0]?.at ?? now;
         result = {
           allowed: false,
           remaining: 0,
           retryAfterMs: Math.max(1, oldest + windowMs - now),
         };
       } else {
-        b.hits.push(now);
-        result = { allowed: true, remaining: limit - b.hits.length, retryAfterMs: 0 };
+        // Identity matters when concurrent checks start in the same millisecond or finish out of order.
+        const hit = { at: now };
+        const hits = b.hits;
+        hits.push(hit);
+        result = {
+          allowed: true,
+          remaining: limit - hits.length,
+          retryAfterMs: 0,
+          release() {
+            const index = hits.indexOf(hit);
+            if (index < 0) return;
+            hits.splice(index, 1);
+            if (!hits.length && buckets.get(k)?.hits === hits) buckets.delete(k);
+          },
+        };
       }
       buckets.set(k, b);
       while (buckets.size > maxKeys) {

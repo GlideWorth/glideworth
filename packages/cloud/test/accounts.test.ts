@@ -672,6 +672,24 @@ describe("sign-in", () => {
     expect(ctx.reauthAt).not.toBeNull(); // a password sign-in counts as a fresh authentication
   });
 
+  it("repeated successful sign-ins do not consume the failed-password limits", async () => {
+    const { email, password } = await signUpVerified(env);
+    const meta = env.meta({ ip: "192.0.2.77" });
+    for (let i = 0; i <= ACCOUNT_LIMITS.signinIp[0]; i++)
+      expect((await env.accounts.signIn({ email, password }, meta)).kind).toBe("signed-in");
+  });
+
+  it("successful sign-ins leave earlier failures in the same window", async () => {
+    const { email, password } = await signUpVerified(env);
+    const meta = env.meta({ ip: "192.0.2.77" });
+    const wrong = () => code(env.accounts.signIn({ email, password: "wrong password!!" }, meta));
+    for (let i = 1; i < ACCOUNT_LIMITS.signinAddressIp[0]; i++)
+      expect(await wrong()).toBe("UNAUTHORIZED");
+    expect((await env.accounts.signIn({ email, password }, meta)).kind).toBe("signed-in");
+    expect(await wrong()).toBe("UNAUTHORIZED");
+    expect(await code(env.accounts.signIn({ email, password }, meta))).toBe("CAPTCHA_REQUIRED");
+  });
+
   it("throttling escalates to CAPTCHA, never to a lock-out", async () => {
     const { email, password } = await signUpVerified(env);
     const meta = env.meta({ ip: "192.0.2.77" });

@@ -27,6 +27,22 @@ describe("memoryRateLimiter", () => {
     expect(l.hit("other", 3, 1000).allowed).toBe(true);
   });
 
+  it("releases only the reserved hit, even at identical times or after eviction", () => {
+    const l = memoryRateLimiter({ maxKeys: 1, now: () => 0 });
+    const first = l.hit("k", 2, 1000);
+    const second = l.hit("k", 2, 1000);
+    expect(l.hit("k", 2, 1000).allowed).toBe(false);
+    second.release!();
+    second.release!();
+    expect(l.hit("k", 2, 1000).remaining).toBe(0);
+    first.release!();
+    const late = l.hit("k", 2, 1000);
+    l.hit("other", 1, 1000);
+    l.hit("k", 1, 1000);
+    late.release!();
+    expect(l.hit("k", 1, 1000).allowed).toBe(false);
+  });
+
   it("refused hits do not extend the block", () => {
     let t = 0;
     const l = memoryRateLimiter({ now: () => t });

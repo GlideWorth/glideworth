@@ -429,7 +429,7 @@ export class AccountsService {
           "enter the password you chose when you signed up",
         );
       // The same counters as sign-in, so this is no extra way to guess a password.
-      await this.throttleSignIn(before.emailNormalized, proof.captchaToken, m);
+      const release = await this.throttleSignIn(before.emailNormalized, proof.captchaToken, m);
       const ok = await verifyPassword(
         proof.password,
         hasPassword(before) ? before.passwordHash : DUMMY_HASH,
@@ -438,6 +438,7 @@ export class AccountsService {
         this.auditSigninFailed(before.id, m, "password");
         throw unauthorized();
       }
+      release();
     }
     const user = this.db.transaction((tx) => {
       // A sign-up that replaced the password since the check above also dropped this token: the claim fails.
@@ -542,7 +543,7 @@ export class AccountsService {
     m: RequestMeta,
   ): Promise<SignInResult> {
     const norm = normalizeEmail(i.email);
-    await this.throttleSignIn(
+    const release = await this.throttleSignIn(
       norm ?? `invalid:${typeof i.email === "string" ? i.email.slice(0, 300) : ""}`,
       i.captchaToken,
       m,
@@ -576,11 +577,9 @@ export class AccountsService {
         "confirm your email address first; check your inbox",
       );
     if (user.totpEnabledAt) return this.challenge(user.id, "password");
-    return {
-      kind: "signed-in",
-      session: this.finishSignIn(user, m, { mfa: false, reauth: true, method: "password" }),
-      userId: user.id,
-    };
+    const session = this.finishSignIn(user, m, { mfa: false, reauth: true, method: "password" });
+    release();
+    return { kind: "signed-in", session, userId: user.id };
   }
 
   /**
@@ -1659,21 +1658,24 @@ export class AccountsService {
 
   /**
    * One password attempt for an address (sign-in, or a verification link opened in another browser).
-   * Attempts are counted before the slow hash (a parallel burst cannot slip past) and escalate to a
-   * CAPTCHA, never to a lock-out, so nobody can lock a victim out by guessing.
+   * Reserve before the slow hash so a parallel burst cannot slip past. Release just this attempt
+   * on success. Failures and unfinished second-factor challenges still count toward CAPTCHA.
    */
   private async throttleSignIn(
     address: string,
     captchaToken: string | undefined,
     m: RequestMeta,
-  ): Promise<void> {
+  ): Promise<() => void> {
     const ek = this.emailKey(address);
-    const throttled = [
+    const hits = [
       this.d.limiter.hit(`signin:ai:${ek}:${m.ip}`, ...ACCOUNT_LIMITS.signinAddressIp),
       this.d.limiter.hit(`signin:i:${m.ip}`, ...ACCOUNT_LIMITS.signinIp),
       this.d.limiter.hit(`signin:a:${ek}`, ...ACCOUNT_LIMITS.signinAddress),
-    ].some((h) => !h.allowed);
-    if (throttled) await this.requireCaptcha(captchaToken, m.ip);
+    ];
+    if (hits.some((h) => !h.allowed)) await this.requireCaptcha(captchaToken, m.ip);
+    return () => {
+      for (const hit of hits) hit.release?.();
+    };
   }
 
   private async requireCaptcha(token: string | undefined, ip: string): Promise<void> {

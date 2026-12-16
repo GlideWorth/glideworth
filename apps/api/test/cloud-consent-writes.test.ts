@@ -15,6 +15,7 @@ import {
   type Cloud,
   oauthTokens,
   PUBLIC_URL,
+  PASSWORD,
   signUp,
   markedSample,
 } from "./cloud-harness.js";
@@ -72,6 +73,37 @@ const changesAllowed = async (b: Client): Promise<boolean> =>
   (await b.get("/api/v1/workspace/settings")).json.mcpWrites === true;
 
 describe("consent and the workspace's AI changes switch", () => {
+  it("a reviewer can sign in repeatedly from fresh browsers and open the sample through MCP", async () => {
+    const owner = await signUp(cloud);
+    await owner.browser.post("/api/v1/import", { data: markedSample("Review", 2222) });
+    const signIn = async () => {
+      const browser = new Client(cloud);
+      browser.ip = "192.0.2.77";
+      const result = await browser.post("/api/v1/auth/signin", {
+        email: owner.email,
+        password: PASSWORD,
+      });
+      expect(result.status).toBe(200);
+      return browser;
+    };
+    for (let i = 0; i < 5; i++) await signIn();
+    const browser = await signIn();
+    const { access } = await oauthTokens(cloud, browser, owner.accountId!);
+    expect(await mcpTools(access)).toContain("apply_change_set");
+    const summary = await new Client(cloud).withBearer(access).post(
+      "/mcp",
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "get_plan_summary", arguments: {} },
+      },
+      { headers: { accept: "application/json, text/event-stream" } },
+    );
+    expect(summary.status).toBe(200);
+    expect(JSON.parse(summary.json.result.content[0].text).plan.name).toContain("Review");
+  });
+
   it("an owner's write grant turns the switch on; without write it stays off", async () => {
     const o = await signUp(cloud, { name: "Solo Owner" });
     const accountId = o.accountId as string;

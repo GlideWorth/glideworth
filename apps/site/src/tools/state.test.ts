@@ -143,18 +143,22 @@ describe("planner hand-off link", () => {
     const spec = SPECS["barista-fire"];
     const url = new URL(plannerUrl(spec, defaults(spec)));
     expect(`${url.origin}${url.pathname}`).toBe(site.signupUrl);
-    expect(url.searchParams.get("from")).toBe("tool");
-    expect(url.searchParams.get("tool")).toBe("barista-fire");
-    expect(url.searchParams.get("v")).toBe("1");
-    for (const f of spec.fields) expect(url.searchParams.has(f.key), f.key).toBe(true);
-    expect(url.searchParams.get("pt")).toBe("15000");
-    expect(url.searchParams.get("ret")).toBe("3");
+    expect(url.search).toBe("");
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    expect(fragment.get("from")).toBe("tool");
+    expect(fragment.get("tool")).toBe("barista-fire");
+    expect(fragment.get("v")).toBe("1");
+    for (const f of spec.fields) expect(fragment.has(f.key), f.key).toBe(true);
+    expect(fragment.get("pt")).toBe("15000");
+    expect(fragment.get("ret")).toBe("3");
   });
   it("uses exactly the page query keys, so the app can parse one format", () => {
     for (const spec of specs) {
       const url = new URL(plannerUrl(spec, defaults(spec)));
+      expect(url.search).toBe("");
+      const fragment = new URLSearchParams(url.hash.slice(1));
       const page = new URLSearchParams(toQuery(spec, defaults(spec)));
-      for (const [k, v] of page) expect(url.searchParams.get(k)).toBe(v);
+      for (const [k, v] of page) expect(fragment.get(k)).toBe(v);
     }
   });
 });

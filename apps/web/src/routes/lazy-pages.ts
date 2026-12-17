@@ -20,6 +20,10 @@ export const SettingsPage = lazyRouteComponent(
   () => import("../features/settings/settings-page"),
   "SettingsPage",
 );
+export const EstimatePage = lazyRouteComponent(
+  () => import("../features/onboarding/estimate-page"),
+  "EstimatePage",
+);
 export const WelcomePage = lazyRouteComponent(
   () => import("../features/onboarding/welcome-page"),
   "WelcomePage",

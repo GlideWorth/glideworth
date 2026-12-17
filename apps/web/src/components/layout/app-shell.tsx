@@ -962,6 +962,7 @@ function Frame() {
 
 /** Pages anyone can open without signing in; rendered without the app chrome. */
 export const isPublicPath = (path: string, mode: "selfhost" | "cloud" = "selfhost") =>
+  path === "/try" ||
   path.startsWith("/share/") ||
   (mode === "cloud" ? CLOUD_PUBLIC_PATHS.includes(path) : path === "/accept");
 
@@ -975,7 +976,7 @@ export function AppShell() {
       <Outlet />
     </TooltipProvider>
   );
-  if (path.startsWith("/share/") || path === "/accept") return bare;
+  if (path === "/try" || path.startsWith("/share/") || path === "/accept") return bare;
   if (CLOUD_PUBLIC_PATHS.includes(path)) {
     // Which mode the server runs in decides whether these pages exist at all.
     if (session.isLoading) return <Splash />;

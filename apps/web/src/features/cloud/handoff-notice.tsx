@@ -11,56 +11,90 @@ import { useWorkspace } from "../../lib/workspace";
 import {
   applyHandoff,
   clearHandoff,
-  handoffHighlights,
+  captureHandoff,
+  handoffFromLocation,
   type Handoff,
   HANDOFF_TOOLS,
-  parseHandoff,
   readHandoff,
-  stashHandoff,
 } from "./handoff";
 
-/** Welcome screen: "Start from your calculator inputs". */
+/** Only calculator inputs that have no matching answer are in the reference list. */
+function InputSummary({ result }: { result: ReturnType<typeof applyHandoff> }) {
+  return (
+    <div className="mt-1 space-y-1 text-ink-2">
+      {result.highlights.length ? (
+        <p>
+          <span className="font-medium text-ink">Guided setup</span> ·{" "}
+          {result.highlights.join(", ")}
+        </p>
+      ) : (
+        <p>There are no matching fields to fill in.</p>
+      )}
+      {result.review.length ? (
+        <details>
+          <summary className="cursor-pointer text-accent underline underline-offset-2">
+            Review {result.review.length} {result.review.length === 1 ? "input" : "inputs"} that
+            won’t transfer
+          </summary>
+          <dl className="my-2 divide-y divide-border">
+            {result.review.map(({ key, label, value }) => (
+              <div key={key} className="flex flex-wrap justify-between gap-x-4 py-1">
+                <dt>{label}</dt>
+                <dd className="font-medium text-ink tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            These figures are for reference until you finish or dismiss setup. The planner uses its
+            own tax and market assumptions.
+          </p>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 export function HandoffOffer({ handoff, onDismiss }: { handoff: Handoff; onDismiss: () => void }) {
+  const result = applyHandoff(handoff);
   return (
     <section
       aria-label="Your calculator inputs"
-      className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-3.5"
+      className="mb-4 flex flex-col gap-3 rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-3.5 sm:flex-row sm:items-start"
     >
       <Calculator className="size-5 shrink-0 text-accent" aria-hidden />
-      <p className="min-w-0 flex-1 text-[13px] text-ink">
-        <span className="font-semibold">Start from your calculator inputs.</span> You used the{" "}
-        {HANDOFF_TOOLS[handoff.tool]} before signing up; we can fill in your first plan from it.
-      </p>
-      <Button variant="primary" size="sm" asChild>
-        <Link to="/welcome/setup">
-          Start from them <ArrowRight />
-        </Link>
-      </Button>
-      <Button variant="ghost" size="sm" onClick={onDismiss}>
-        No thanks
-      </Button>
+      <div className="min-w-0 flex-1 text-[13px] leading-relaxed text-ink">
+        <p className="font-semibold">Your {HANDOFF_TOOLS[handoff.tool]} inputs</p>
+        <InputSummary result={result} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {result.highlights.length ? (
+          <Button variant="primary" size="sm" asChild>
+            <Link to="/welcome/setup">
+              Start guided setup <ArrowRight />
+            </Link>
+          </Button>
+        ) : null}
+        <Button variant="ghost" size="sm" onClick={onDismiss}>
+          No thanks
+        </Button>
+      </div>
     </section>
   );
 }
 
-/** Guided setup, first step: what was filled in, what was not, and a way back to a blank start. */
+/** Guided setup, first step: the mapping, its assumptions and a way back to a blank start. */
 export function HandoffApplied({ handoff, onReset }: { handoff: Handoff; onReset: () => void }) {
-  const { used, skipped } = applyHandoff(handoff);
+  const result = applyHandoff(handoff);
   return (
     <div
       role="note"
       className="mb-4 rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-3 text-[12.5px] text-ink-2"
     >
-      <p>
-        <span className="font-semibold text-ink">
-          Filled in from your {HANDOFF_TOOLS[handoff.tool]} inputs
-        </span>
-        {used.length ? `: ${used.join(", ")}.` : "."} Check every step and change anything that is
-        not right.
-        {skipped.length
-          ? " Return, tax and saving inputs are not carried over; set those in the plan editor, where the planner has its own assumptions and country tax estimate."
-          : ""}
+      <p className="font-semibold text-ink">
+        Starting values from your {HANDOFF_TOOLS[handoff.tool]}
       </p>
+      <InputSummary result={result} />
+      <p className="mt-1.5">Check every step before saving. {result.notes.join(" ")}</p>
       <button
         type="button"
         onClick={onReset}
@@ -85,8 +119,8 @@ export function SignedInHandoffOffer({
   canWrite: boolean;
   onDismiss: () => void;
 }) {
-  const highlights = handoffHighlights(handoff);
-  const { skipped } = applyHandoff(handoff);
+  const result = applyHandoff(handoff);
+  const { highlights } = result;
   const tool = HANDOFF_TOOLS[handoff.tool];
   return (
     <section
@@ -103,17 +137,14 @@ export function SignedInHandoffOffer({
           </span>{" "}
           Your current plan is unchanged.
         </p>
+        <InputSummary result={result} />
         {highlights.length ? (
           <p className="mt-1 text-ink-2">
-            {highlights.join(", ")}.
             {canWrite
-              ? " Start a new plan from them in guided setup. Nothing is replaced until you finish and confirm."
-              : " They were not applied, and this workspace cannot be edited from here."}
-            {skipped.length ? " Return, tax and saving from the calculator are not copied." : ""}
+              ? "Guided setup replaces your household, plans and history. Nothing is replaced until you finish and confirm."
+              : "These inputs were not applied. This workspace cannot be edited from here."}
           </p>
-        ) : (
-          <p className="mt-1 text-ink-2">Nothing from that link was filled in.</p>
-        )}
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
         {canWrite && highlights.length ? (
@@ -139,16 +170,8 @@ export function CalculatorHandoffBanner() {
   const [handoff, setHandoff] = useState<Handoff | null>(() => (cloud ? readHandoff() : null));
   useEffect(() => {
     if (!cloud) return;
-    // The sign-up redirect drops the query. If it is still here (a link opened while signed in, or
-    // storage was blocked on the way), keep it now. Then drop it from the address bar, so declining
-    // the offer is not undone by the next visit to the dashboard.
-    const fromUrl = parseHandoff(window.location.search);
-    if (fromUrl) {
-      stashHandoff(fromUrl);
-      const url = new URL(window.location.href);
-      url.search = "";
-      window.history.replaceState(window.history.state, "", `${url.pathname}${url.hash}`);
-    }
+    const fromUrl = handoffFromLocation();
+    if (fromUrl) captureHandoff(fromUrl);
     setHandoff(readHandoff());
   }, [cloud]);
   if (session?.kind !== "authenticated" || !session.cloud || !handoff) return null;

@@ -153,32 +153,37 @@ only after they click the confirmation link in that email (double opt-in); its w
   id from the result event, never the query string or the figures (`trackCalculatorUse` in
   `src/lib/posthog-client.ts`). A self-hosted build, which has no PostHog config, does not listen at all.
 
-## Hand-off into the planner (for the app team)
+## Hand-off into the planner
 
-The planner box links to sign-up with the calculator's inputs, so the app can pre-fill a plan:
+The first calculator on a page can link to guided setup through sign-up. The link uses the
+calculator's own versioned fields in the URL fragment.
 
 ```
-https://app.glideworth.com/signup?from=tool&tool=<id>&v=1&<key>=<value>&...
+https://app.glideworth.com/signup#from=tool&tool=<id>&v=1&<key>=<value>&...
 ```
 
-- `from=tool` marks a calculator hand-off; `tool` is one of `coast-fire`, `fire`, `fat-fire`, `barista-fire`,
-  `how-long`, `withdrawal`, `monte-carlo`, `rmd`, `irmaa`, `uk-fire`, `uk-pension-age`, `uae-gratuity`, `retirement-tax`, `roth-conversion`, `aca-subsidy`, `guardrails`, `retirement-spending`, `historical-backtest`, `uk-drawdown`, `social-security` (`sepp-72t`, `rule-of-55`, `k401-withdrawal` and `inherited-rmd` have no hand-off box); `v` is the format version (1). Unknown keys must be ignored.
-  For `fat-fire`, `spend` is the fat spending level. `lean` and `reg` are comparison levels for the calculator
-  only; the planner does not apply them.
-- The keys are exactly the calculator page's own query keys (a shared result URL is the same format
-  without `from` and `tool`). Every key is always present.
-- Money: whole or decimal major units, **today's money, per year**, no grouping (`spend=40000`).
-  Percentages: percent numbers (`ret=5` is 5%, `tax=12.5` is 12.5%). Ages and years: whole numbers.
-- Only shown while `site.cloudLaunched` is true; until then the box points to self-hosting.
+- The browser keeps the fragment out of the sign-up request. The app also accepts existing
+  `?from=tool&…` links. It validates each field for that calculator and discards hidden controls,
+  unknown keys and invalid values. It removes the inputs from the address bar after reading them.
+- Confirm the email in the same browser. The app keeps the inputs there for up to seven days,
+  clearing them on dismissal or successful setup. A signed-in user can keep their current plan.
+  Setup asks for confirmation before replacing an existing household.
+- All IDs in `SPECS` have a parser. The `guardrails` calculator shares the withdrawal page, whose
+  planner button carries the first calculator's inputs. `sepp-72t`, `rule-of-55`, `k401-withdrawal`
+  and `inherited-rmd` have no planner button. The box links to self-hosting when `site.cloudLaunched`
+  is false.
+- Money uses major units with no grouping. The field determines whether a figure is a balance,
+  a one-off amount or a weekly, monthly or yearly flow. Percentages use display units
+  (`ret=5` means 5%). Ages and calendar years are whole numbers. UAE service can include part years.
 
 | Key                               | Meaning                                                                                                                                                  | Used by                                                         |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `cur`                             | Display currency, ISO 4217 (USD, GBP, EUR, CAD, AUD, NZD, CHF, AED, SGD); no conversion                                                                  | all but rmd, sepp-72t, irmaa                                    |
-| `timing`                          | Cash-flow timing: `start`, `mid` or `end` (→ `assumptions.cashFlowTiming`)                                                                               | all but sepp-72t, irmaa                                         |
+| `cur`                             | Display currency, ISO 4217 (USD, GBP, EUR, CAD, AUD, NZD, CHF, AED, SGD); no conversion                                                                  | general calculators, uk-fire (GBP only), uae-gratuity           |
+| `timing`                          | Cash-flow timing used by the calculator: `start`, `mid` or `end`                                                                                         | general calculators, rmd, uk-fire, uk-drawdown, uae-gratuity    |
 | `age`                             | Age now (Barista: age leaving full-time work; Monte Carlo/withdrawal have none)                                                                          | coast-fire, fire, fat-fire, barista-fire, how-long              |
 | `retire`                          | Retirement age                                                                                                                                           | coast-fire                                                      |
-| `balance`                         | Invested today / portfolio at the start (rmd: balance at the end of the year before)                                                                     | all but irmaa                                                   |
-| `spend`                           | Yearly spending (how-long: yearly withdrawal; fat-fire: the fat level), today's money, rising with inflation                                             | all but withdrawal                                              |
+| `balance`                         | Invested today / portfolio at the start (rmd: balance at the end of the year before)                                                                     | portfolio calculators, rmd, inherited-rmd, sepp-72t             |
+| `spend`                           | Yearly spending (how-long: yearly withdrawal; fat-fire: the fat level), today's money, rising with inflation                                             | FIRE, how-long, monte-carlo, guardrails, historical, Roth       |
 | `wr`                              | Withdrawal rate used for the FIRE number, %                                                                                                              | coast-fire, fire, fat-fire                                      |
 | `ret`                             | Steady return after inflation, % a year                                                                                                                  | coast-fire, fire, fat-fire, barista-fire, how-long, rmd         |
 | `save`                            | Yearly saving into the portfolio until coast / FI, after tax                                                                                             | coast-fire, fire, fat-fire                                      |
@@ -247,12 +252,31 @@ The new drawdown tools reuse existing keys: `guardrails` uses `balance`, `spend`
 `vol`, `trials`, `seed`, `tax`, `timing`, `cur`; `historical-backtest` uses `balance`, `spend`, `years`, `stocks`,
 `inc`, `incFrom`, `tax`, `timing`, `cur`.
 
-Suggested mapping in the app: one person aged `age`, one investment account with `balance`, a living
-expense of `spend` (real, yearly), an income of `save` routed to that account until retirement, a
-retirement milestone at `retire` (or `age` for Barista), part-time pay `pt` until `ptUntil`, plan end at
-`planTo`, `assumptions.cashFlowTiming = timing`, a bond allocation of 1 − `stocks`/100, Monte Carlo
-settings from `method`, `trials`, `seed`. Ask the visitor before replacing tax settings: the tools use a
-flat rate, the planner should offer its country estimate.
+### How guided setup uses the inputs
+
+The welcome screen, dashboard offer and first setup step show the matching fields and a separate
+list of calculator inputs kept for reference. Review the starting values before saving.
+
+- An age or birth year uses January as a placeholder. The UK pension age and Rule of 55 tools give
+  an exact birth month. US year-end ages use the selected tax year. Joint returns and Social
+  Security with a spouse can also supply a partner's birth year. A claiming age does not set retirement.
+- General tools use the selected currency without conversion and suggest the usual country where
+  possible. Check tax residence. Portfolio totals start in one taxable investment account. Yearly
+  spending starts as essential spending today. Check both when the calculator models retirement.
+  `retire` and Barista's `age` set retirement, and a compatible `planTo` sets the end age.
+- UK tools use GB and GBP. Scottish tax inputs select Scotland. The combined rest-of-UK option
+  starts at England and prompts residents of Wales and Northern Ireland to select their nation.
+  UK FIRE uses an ISA and SIPP, and drawdown uses a SIPP and annual spending equal to the net income
+  target. A full State Pension is included only when UK FIRE specifies 100%. Enter other pension
+  amounts in the plan editor.
+- UAE gratuity uses AE and the chosen currency. Salary starts at twelve times monthly basic pay.
+  Check allowances and add any gratuity separately.
+- US tools use US and USD. Roth conversion keeps traditional, taxable and Roth accounts separate.
+  RMD balances are for a prior year end. Enter a current balance in setup. IRMAA and ACA supply
+  only the location and currency. MAGI, monthly premiums and benefit estimates remain available
+  for review.
+- Setup uses the planner's own tax, savings and market assumptions. It does not copy calculator
+  results, enter part-time pay or annual savings as salary, or schedule withdrawals or conversions.
 
 ## Adding a calculator (the country wave: UK take-home pay, UAE gratuity; UK drawdown is built)
 
@@ -263,6 +287,8 @@ flat rate, the planner should offer its country estimate.
    instead of `model.ts`'s flat-tax household, and states what that country's model leaves out
    (`TAX_SIMPLIFICATIONS`).
 3. Add the page in `pages/tools/` with `ToolPage`, an entry in `config/pages.ts`, tests next to the others.
+4. Update the app's field allowlist and setup mapping in `apps/web/src/features/cloud/handoff.ts`.
+   Run `pnpm exec vitest run apps/web/test/handoff-calculators.test.ts` to check the actual links.
 
 ## Tests
 

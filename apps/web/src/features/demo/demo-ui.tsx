@@ -79,13 +79,19 @@ export function DemoBanner() {
       <p className="min-w-0 flex-1 leading-snug text-pretty">
         <span className="hidden sm:inline">This is a demo with a sample household. </span>
         <span className="sm:hidden">A demo with a sample household. </span>
+        <a
+          href="/try"
+          className="font-semibold text-accent underline underline-offset-2 hover:text-accent-hover"
+        >
+          Try with my numbers
+        </a>
+        {" · "}
         <DemoSignUpLink
           placement="banner"
           className="font-semibold text-accent underline underline-offset-2 hover:text-accent-hover"
         >
           Start your free 14-day trial (no card)
         </DemoSignUpLink>
-        <span className="hidden sm:inline"> to plan with your own numbers.</span>
       </p>
       <button
         type="button"

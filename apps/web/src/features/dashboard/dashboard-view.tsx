@@ -51,6 +51,7 @@ import { useFormat, useProjection } from "../../lib/workspace";
 import { successTone } from "../../stores/prefs";
 import { useUi } from "../../stores/ui";
 import { ChangesSinceCheckInCard } from "../checkins/checkins";
+import { EstimateOffer } from "../onboarding/estimate-offer";
 import { CalculatorHandoffBanner } from "../cloud/handoff-notice";
 import { AssumptionsCard } from "./assumptions-card";
 import { staleChanceLabel } from "../chance/mc-store";
@@ -481,6 +482,7 @@ export function DashboardView() {
       actions={simple ? undefined : <Customise on={on} set={setWidget} />}
     >
       <CalculatorHandoffBanner />
+      <EstimateOffer existing />
       {doc && plan ? <AssumptionsCard doc={doc} plan={plan} /> : null}
       {simple ? (
         <SimpleDashboard

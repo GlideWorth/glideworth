@@ -17,7 +17,8 @@ import { useSession } from "../../../lib/auth";
 import { cloudApi } from "../client";
 import { ContinueWithGoogle, OrDivider } from "../google-button";
 import { FALLBACK_TERMS_VERSION, LEGAL_URL } from "../legal";
-import { HANDOFF_TOOLS, parseHandoff, stashHandoff } from "../handoff";
+import { captureHandoff, HANDOFF_TOOLS, handoffFromLocation } from "../handoff";
+import { forgetEstimate, readEstimate } from "../../onboarding/estimate";
 import { heldInvitation } from "../held-invitation";
 import { PASSWORD_RULES, passwordProblem } from "../password-rules";
 import {
@@ -61,13 +62,28 @@ export function SignUpPage() {
   const [invitation] = useState(heldInvitation);
   const invitedTo = invitation?.offer?.workspaceName || null;
   // A calculator on glideworth.com links here with its inputs. Store them before leaving: someone
-  // who is already signed in is sent to the dashboard, and that redirect does not keep the query.
+  // who is already signed in is sent to the dashboard, and that redirect drops the calculator link.
   // The dashboard offers a new plan from what was stored and does not change the plan they have.
-  const [handoff] = useState(() => parseHandoff(window.location.search));
+  const [handoff, setHandoff] = useState(handoffFromLocation);
+  const [estimate, setEstimate] = useState(() => !handoff && !!readEstimate());
+  const [keptInputs, setKeptInputs] = useState(true);
   useEffect(() => {
-    if (handoff) stashHandoff(handoff);
+    // Pasting a second calculator URL into an open sign-up tab only changes the fragment.
+    const receive = () => {
+      const incoming = handoffFromLocation();
+      if (!incoming) return;
+      setEstimate(false);
+      setHandoff(incoming);
+    };
+    window.addEventListener("hashchange", receive);
+    return () => window.removeEventListener("hashchange", receive);
+  }, []);
+  useEffect(() => {
+    if (handoff) setKeptInputs(captureHandoff(handoff));
+  }, [handoff]);
+  useEffect(() => {
     if (session?.kind === "authenticated") void navigate({ to: "/", replace: true });
-  }, [handoff, session, navigate]);
+  }, [session, navigate]);
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -88,7 +104,7 @@ export function SignUpPage() {
     setFormError(null);
     if (Object.keys(e).length) return failed();
     setBusy(true);
-    const source = handoff?.tool ?? "direct";
+    const source = handoff?.tool ?? (estimate ? "estimate" : "direct");
     posthog?.capture("signup_started", { method: "email", source });
     try {
       await cloudApi.signUp({
@@ -138,10 +154,27 @@ export function SignUpPage() {
       }
     >
       <form ref={ref} onSubmit={submit} className={authCard} noValidate>
+        {estimate && (
+          <Notice tone="neutral">
+            Confirm your email in this browser to review your retirement estimate.{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                forgetEstimate();
+                setEstimate(false);
+              }}
+            >
+              Forget estimate
+            </button>
+          </Notice>
+        )}
         {handoff ? (
           <Notice tone="neutral">
-            You came from the {HANDOFF_TOOLS[handoff.tool]}. After you confirm your email we will
-            offer to start your first plan from those inputs.
+            You came from the {HANDOFF_TOOLS[handoff.tool]}.{" "}
+            {keptInputs
+              ? "Confirm your email in this browser to review your inputs. Guided setup can fill in the matching fields."
+              : "This browser could not keep your inputs. Keep the calculator open so you can refer to it during setup."}
           </Notice>
         ) : null}
         {google ? (

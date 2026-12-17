@@ -71,7 +71,11 @@ const accounts: FeatureItem[] = (local?.accounts.items ?? []).map((a) => ({
           <h1 id="hero-title">{titleBefore}<em>{titleEm}</em>{titleAfter}</h1>
           <p class="lede" set:html={withExternalRel(entry.hero.lede)} />
           <div class="hero-actions">
-            <Button href={trialCta.href} size="lg" arrow>{trialCta.label}</Button>
+            {site.cloudLaunched ? (
+              <Button href={`${site.appUrl}/try?country=${entry.code}`} size="lg" arrow>Try with my numbers</Button>
+            ) : (
+              <Button href={trialCta.href} size="lg" arrow>{trialCta.label}</Button>
+            )}
             {
               demoCta ? (
                 <Button href={demoCta.href} size="lg" variant="secondary">{demoCta.label}</Button>
@@ -81,6 +85,7 @@ const accounts: FeatureItem[] = (local?.accounts.items ?? []).map((a) => ({
             }
           </div>
           <p class="hero-note">
+            {site.cloudLaunched && <span>No account needed for an estimate. </span>}
             {priceSentence()}
             {entry.hero.priceNote && <span> {entry.hero.priceNote}</span>}
             {!site.cloudLaunched && <span> The hosted service opens soon.</span>}

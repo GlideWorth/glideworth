@@ -27,6 +27,7 @@ import {
   AcceptPage,
   CheckEmailPage,
   ConfirmEmailPage,
+  EstimatePage,
   FinancesPage,
   ForgotPasswordPage,
   GoogleExistsPage,
@@ -136,6 +137,13 @@ const routeSettingsSection = createRoute({
 });
 // The public demo (lib/demo.ts) has no account: these pages create or share real data, so it offers sign-up.
 const SETUP_IN_DEMO = "Setting up your own household is part of your account";
+const routeEstimate = createRoute({
+  getParentRoute: () => root,
+  path: "/try",
+  validateSearch: (s: Record<string, unknown>): { country?: string } =>
+    typeof s.country === "string" ? { country: s.country.toUpperCase() } : {},
+  component: notInDemo(EstimatePage, "Open the personal estimate outside the demo"),
+});
 const routeWelcome = createRoute({
   getParentRoute: () => root,
   path: "/welcome",
@@ -144,6 +152,8 @@ const routeWelcome = createRoute({
 const routeSetup = createRoute({
   getParentRoute: () => root,
   path: "/welcome/setup",
+  validateSearch: (s: Record<string, unknown>): { from?: "estimate" } =>
+    s.from === "estimate" ? { from: "estimate" } : {},
   component: notInDemo(SetupPage, SETUP_IN_DEMO),
 });
 const routeImport = createRoute({
@@ -292,6 +302,7 @@ const routeTree = root.addChildren([
   routeEstate,
   routeBuilder,
   routeSettingsSection,
+  routeEstimate,
   routeWelcome,
   routeSetup,
   routeImport,

@@ -6,7 +6,7 @@
 import { ACCOUNT_TYPE_INFO, type AccountType } from "@glideworth/core";
 import { usePostHog } from "@posthog/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Loader2, Plus, Trash2, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useMemo, useState } from "react";
 import { Wordmark } from "../../components/layout/logo";
@@ -42,6 +42,7 @@ import {
   suggestedAccounts,
   validateAnswers,
 } from "./build-document";
+import { estimateAnswers, forgetEstimate, readEstimate } from "./estimate";
 
 const STEPS = [
   { id: "place", title: "Where you live", hint: "Sets currency, tax year and account types." },
@@ -78,13 +79,17 @@ export function SetupPage() {
   const now = useMemo(() => new Date(), []);
   // Hosted mode: inputs carried over from a free calculator (features/cloud/handoff.ts).
   const cloud = useMode() === "cloud";
-  const [handoff, setHandoff] = useState(() => (cloud ? readHandoff() : null));
+  const { from } = useSearch({ strict: false });
+  const [estimate] = useState(() => (from === "estimate" ? readEstimate() : null));
+  const [handoff, setHandoff] = useState(() => (cloud && !estimate ? readHandoff() : null));
   const [a, setA] = useState<SetupAnswers>(() =>
-    handoff
-      ? applyHandoff(handoff, now).answers
-      : defaultAnswers(countryFromLocale(navigator.language), now),
+    estimate
+      ? estimateAnswers(estimate, now)
+      : handoff
+        ? applyHandoff(handoff, now).answers
+        : defaultAnswers(countryFromLocale(navigator.language), now),
   );
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(estimate ? STEPS.length - 1 : 0);
   const [touched, setTouched] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
@@ -119,6 +124,7 @@ export function SetupPage() {
   };
 
   const finish = async () => {
+    if (!ws || busy) return;
     const allBad = STEPS.map((_, i) => i).filter((i) => stepErrors(i).length);
     if (allBad.length) {
       setTouched(Object.fromEntries(STEPS.map((_, i) => [i, true])));
@@ -141,17 +147,20 @@ export function SetupPage() {
       const doc = buildSetupDocument(
         {
           ...a,
-          assumptions: {
-            inflation: pd.inflation,
-            stockReturn: pd.stockReturn,
-            bondReturn: pd.bondReturn,
-          },
+          assumptions: estimate
+            ? a.assumptions
+            : {
+                inflation: pd.inflation,
+                stockReturn: pd.stockReturn,
+                bondReturn: pd.bondReturn,
+              },
           monteCarloTrials: prefs.monteCarlo.trials,
         },
         { now },
       );
       const out = await persistWorkspace(qc, doc);
       clearHandoff();
+      forgetEstimate();
       // The dashboard then lists what setup assumed without asking ("Assumptions we made for you").
       updatePreferences.mutate({ assumptionsCard: "show" });
       posthog?.capture("onboarding_plan_created");
@@ -270,6 +279,15 @@ export function SetupPage() {
             <p className="mt-1 text-ink-2">{current.hint}</p>
           </div>
 
+          {from === "estimate" && !estimate && step === 0 && (
+            <p role="status" className="mb-4 text-sm text-ink-2">
+              No estimate is available in this browser. You can start here or{" "}
+              <Link to="/try" className="text-accent underline">
+                try a new estimate
+              </Link>
+              .
+            </p>
+          )}
           {handoff && step === 0 ? (
             <HandoffApplied
               handoff={handoff}
@@ -667,6 +685,29 @@ export function SetupPage() {
 
             {current.id === "goal" ? (
               <>
+                {estimate && (
+                  <div className="rounded-lg bg-accent-soft p-3 text-[13px] leading-relaxed text-ink">
+                    <h2 className="font-semibold">Review your estimate</h2>
+                    <p>
+                      {a.country}
+                      {a.region ? " · " + a.region : ""} · Age {age} · {money(netWorth)} invested
+                    </p>
+                    <p>
+                      {money(yearlyIncome)} gross pay per year · {money(yearlySpend / 12)} spending
+                      per month
+                    </p>
+                    <p className="mt-2">
+                      Your original estimate used this month as your birth month. This plan excludes
+                      state pensions. Use Back to edit any earlier answer.
+                    </p>
+                    {ws?.source === "api" && (
+                      <p className="mt-2 font-semibold">
+                        Creating this plan would replace your household, plans and history. You’ll
+                        be asked to confirm.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
                     label="Retire at age"
@@ -718,9 +759,10 @@ export function SetupPage() {
                   )}
                 </Field>
                 <p className="text-[12px] text-ink-3">
-                  Glideworth will add a savings waterfall into your accounts and today’s inflation
-                  and return assumptions (from Settings → Planning defaults). You can change all of
-                  it in the plan editor.
+                  {estimate
+                    ? "Your plan starts with the same inflation and return assumptions as your estimate."
+                    : "Glideworth will add a savings waterfall into your accounts and today’s inflation and return assumptions from Settings → Planning defaults."}{" "}
+                  You can change these in the plan editor.
                 </p>
               </>
             ) : null}
@@ -737,7 +779,13 @@ export function SetupPage() {
                 <ArrowLeft /> Back
               </Button>
             ) : null}
-            <Button type="submit" variant="primary" size="lg" className="ml-auto" disabled={busy}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="ml-auto"
+              disabled={busy || (!ws && step === STEPS.length - 1)}
+            >
               {busy ? <Loader2 className="animate-spin" /> : null}
               {step === STEPS.length - 1 ? "Create my plan" : "Continue"}
               {!busy && step < STEPS.length - 1 ? <ArrowRight /> : null}

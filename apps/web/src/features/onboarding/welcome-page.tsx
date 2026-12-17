@@ -23,6 +23,7 @@ import { useWorkspace } from "../../lib/workspace";
 import { usePrefs } from "../../stores/prefs";
 import { clearHandoff, readHandoff } from "../cloud/handoff";
 import { HandoffOffer } from "../cloud/handoff-notice";
+import { EstimateOffer } from "./estimate-offer";
 import { persistWorkspace } from "../import/persist";
 
 const SAMPLES = [
@@ -143,6 +144,7 @@ export function WelcomePage() {
 
         <ViewChoice value={view} onChange={setView} />
 
+        <EstimateOffer existing={hasData} onReview={commitView} />
         {handoff ? (
           <HandoffOffer
             handoff={handoff}

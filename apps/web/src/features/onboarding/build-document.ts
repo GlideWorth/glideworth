@@ -54,6 +54,8 @@ export interface SetupAnswers {
   planName: string;
   assumptions?: { inflation: number; stockReturn: number; bondReturn: number };
   monteCarloTrials?: number;
+  /** The public estimate cannot assume eligibility for a government pension. */
+  includeStatePension?: boolean;
 }
 
 export interface CountryOption {
@@ -239,11 +241,14 @@ export function buildSetupDocument(
 ): GlideworthDocument {
   const asOf = opts.now.toISOString().slice(0, 7);
   const couple = !!a.partner;
+  const genericName = a.you.name.trim() === "You";
   const household: Household = {
     id: opts.householdId ?? "hh-main",
     name: couple
       ? `${a.you.name.trim()} & ${a.partner!.name.trim()}`
-      : `${a.you.name.trim()}’s household`,
+      : genericName
+        ? "My household"
+        : `${a.you.name.trim()}’s household`,
     planningMode: couple ? "couple" : "individual",
     people: [
       {
@@ -313,9 +318,14 @@ export function buildSetupDocument(
   // Salaries: the template adds one per person; set the amounts (drop zero salaries).
   const salaryFor = (owner: string) => (owner === PARTNER ? a.salary.partner : a.salary.me);
   const income = plan.income
+    .filter((i) => a.includeStatePension !== false || i.type === "salary")
     .map((i) =>
       i.type === "salary"
-        ? { ...i, amount: { value: salaryFor(i.owner), basis: "real" as const } }
+        ? {
+            ...i,
+            ...(genericName && i.owner === ME ? { name: "Salary" } : {}),
+            amount: { value: salaryFor(i.owner), basis: "real" as const },
+          }
         : i,
     )
     .filter((i) => i.type !== "salary" || i.amount.value > 0);

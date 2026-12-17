@@ -6,6 +6,26 @@ does not do. It is a planning tool, not financial, tax or legal advice.
 
 ## 1. Concepts
 
+**Try with my numbers.** Open `/try` without signing in. Choose your country and region, enter your age,
+investments, annual pay before tax and monthly spending, then move the retirement age. The first shortfall
+is the first year the projection cannot pay every bill. If everything is covered, check the balance at the
+age you chose to plan until. These are today’s values under steady returns. Markets can turn out differently.
+
+The estimate assumes one person with a birthday this month, one taxable account, no built-in pension
+income and spending that keeps pace with inflation. It invests what is left after tax and spending.
+Choose **How this estimate works** to check the assumptions. You can add a partner, pensions, property
+and debts in the planner.
+
+The calculation runs in this tab. Continuing keeps your inputs in this browser for review for 24 hours.
+If you sign up, confirm your email in the same browser and choose **Review my estimate**. Use **Back** to
+edit the earlier answers. **Create my plan** saves the plan and clears the draft. An existing household
+requires a separate replacement confirmation. **Forget estimate** removes the draft without creating a plan.
+
+**Starting from a calculator.** Follow the planner link on a free calculator and confirm your email in the
+same browser. Review which inputs map to guided setup and which are only shown for reference. Check your
+tax residence, dates and account types before you finish. A calculator’s assumptions can differ from the
+planner’s, so the two results may differ.
+
 **Household.** The people you plan for (one, or two for a couple), their birth months, where they live and
 the currency. Dependents (children, people you support) are separate from the people.
 

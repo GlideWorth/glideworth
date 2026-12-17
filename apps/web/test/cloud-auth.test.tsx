@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { plannerUrl } from "../../site/src/tools/carry";
+import { SPECS } from "../../site/src/tools/specs";
+import { defaults } from "../../site/src/tools/state";
 import { clearHandoff, readHandoff } from "../src/features/cloud/handoff";
 import { CheckEmailPage, SignUpPage } from "../src/features/cloud/screens/signup";
 import { SignInPage, TwoFactorPage } from "../src/features/cloud/screens/signin";
@@ -197,6 +200,46 @@ describe("sign-up", () => {
     await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith({ to: "/", replace: true }));
     // The address bar loses the query; the inputs are what the dashboard offers.
     expect(readHandoff()?.tool).toBe("fire");
+  });
+
+  it("captures the site's calculator fragment, leaves other search parameters and sends no inputs to sign-up", async () => {
+    const api = mockFetch({ "POST /api/v1/auth/signup": { status: "check-email" } });
+    const spec = SPECS["uk-drawdown"];
+    const url = new URL(
+      plannerUrl(spec, { ...defaults(spec), pot: 128765, sp: 248.75, region: "sct" }),
+    );
+    window.history.replaceState(null, "", url.pathname + "?lang=en" + url.hash);
+    renderWithClient(<SignUpPage />, signedOut());
+    expect(screen.getByText(/UK pension drawdown calculator/)).toBeTruthy();
+    expect(readHandoff()?.values).toMatchObject({ pot: "128765", sp: "248.75", region: "sct" });
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?lang=en");
+    fill();
+    fireEvent.click(screen.getByRole("checkbox", { name: /18 or over/ }));
+    submit("Create account");
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith({ to: "/check-email" }));
+    expect(JSON.stringify(api.calls)).not.toMatch(/128765|248[.]75|sct/);
+  });
+
+  it("updates a calculator fragment in an already open sign-up tab", async () => {
+    window.history.replaceState(null, "", "/signup");
+    renderWithClient(<SignUpPage />, signedOut());
+    window.history.replaceState(null, "", "/signup#from=tool&tool=fire&v=1&balance=381452&cur=GBP");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    expect(await screen.findByText(/You came from the FIRE calculator/)).toBeTruthy();
+    expect(readHandoff()?.values.balance).toBe("381452");
+    expect(window.location.hash).toBe("");
+  });
+
+  it("explains when browser storage is blocked instead of promising an email round trip", () => {
+    window.history.replaceState(null, "", "/signup#from=tool&tool=uk-fire&v=1&isa=12345");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("Blocked");
+    });
+    renderWithClient(<SignUpPage />, signedOut());
+    expect(screen.getByText(/could not keep your inputs/)).toBeTruthy();
+    expect(window.location.hash).toBe("");
+    expect(readHandoff()).toBeNull();
   });
 
   it("keeps calculator inputs from the link for the first plan", async () => {

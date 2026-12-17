@@ -272,6 +272,15 @@ describe.skipIf(!built)("the built country versions", () => {
     }
   });
 
+  it("opens the personal estimate in the landing page’s country without carrying figures", () => {
+    for (const entry of LANDINGS) {
+      const page = html(entry);
+      expect(page).toContain(`href="${site.appUrl}/try?country=${entry.code}"`);
+      expect(page).toContain("Try with my numbers");
+      expect(page).toContain("No account needed for an estimate.");
+    }
+  });
+
   it("renders the UK hero link as an anchor and keeps FAQPage answers plain", () => {
     const uk = LANDINGS.find((e) => e.code === "GB");
     if (!uk?.faq) return;

@@ -126,6 +126,9 @@ describe("the /demo route", () => {
     const signUp = screen.getByRole("link", { name: "Start your free 14-day trial (no card)" });
     // Sign-up is outside the demo: a full page load to the hosted sign-up page.
     expect(signUp.getAttribute("href")).toBe("/signup");
+    expect(screen.getByRole("link", { name: "Try with my numbers" }).getAttribute("href")).toBe(
+      "/try",
+    );
     expect(screen.getByRole("button", { name: "Reset demo" })).toBeTruthy();
     // Not the offline fallback's badge: the banner says what this is.
     expect(screen.queryByText(/Sample data · offline/)).toBeNull();

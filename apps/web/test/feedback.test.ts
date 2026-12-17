@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import type { PostHog } from "posthog-js";
+import { scrubEvent } from "../src/lib/analytics-privacy";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   dismissFeedback,
@@ -87,5 +88,17 @@ describe("feedback", () => {
       ],
     });
     expect(props.$survey_submission_id).toMatch(/^[0-9a-f-]{36}$/);
+    const sent = scrubEvent({
+      uuid: "event-id",
+      event,
+      properties: {
+        ...props,
+        plan_name: "PrivatePlan",
+        $survey_questions: [{ response: "PrivatePlan" }],
+      },
+    });
+    expect(sent?.properties).toEqual(props);
+    const shown = scrubEvent({ uuid: "event-id", event: "survey shown", properties: props });
+    expect(JSON.stringify(shown)).not.toContain("Export to PDF");
   });
 });

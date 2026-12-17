@@ -1,7 +1,7 @@
 ---
 title: Cookie policy
 description: Exactly which cookies and browser storage the Glideworth website and app use, what each one is for, and how long it is kept.
-lastUpdated: 2026-11-27
+lastUpdated: 2026-12-17
 draft: false
 order: 3
 ---
@@ -60,7 +60,8 @@ The app stores these on your device. Apart from the PostHog identifier, none of 
 | `glideworth:drafts:v1:` followed by a household id | Unsaved edits to a plan, kept so you do not lose them if the page reloads or you go offline. This can contain figures you entered |
 | `glideworth:chart-views:v1:` followed by a plan id | Chart views you saved |
 | `glideworth:sample-doc:v1` | The sample household, if you used it |
-| `ph_` followed by the PostHog project key | Hosted app only: PostHog's random identifier for your browser and its analytics settings, sent to PostHog with each analytics event (section 3) |
+| `ph_` followed by the PostHog project key and `_masked_app` or `_masked_demo` | The hosted app and editable demo use separate PostHog browser identifiers and analytics settings (section 3). Older keys may remain in storage but the app no longer reads them |
+| `glideworth.estimate.v1` | Only if you choose to continue from the personal estimate at `/try`. Your browser keeps your answers for setup and discards an expired draft when next read after 24 hours |
 | `glideworth.handoff.v1` | Only if you came from one of the calculators on this website: the numbers you entered there, so the app can offer to start your plan with them. Removed once you use or decline them, and ignored after 7 days |
 
 Older versions used the same keys starting with `cairn` (`cairn-ui`, `cairn:drafts:v1:` and so on). When the app

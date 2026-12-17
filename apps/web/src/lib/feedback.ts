@@ -70,13 +70,25 @@ export function dismissFeedback(): void {
 export function submitFeedback(kind: FeedbackKind, message: string): void {
   useFeedbackDialog.setState({ open: false });
   if (!client || !surveyId) return;
-  const text = message.trim();
+  client.capture(
+    "survey sent",
+    feedbackSubmission(surveyId, crypto.randomUUID(), kind, message.trim()),
+  );
+}
+
+/** Also used by the analytics filter to rebuild just the fields the user chose to send. */
+export function feedbackSubmission(
+  id: string,
+  submissionId: string,
+  kind: FeedbackKind,
+  text: string,
+) {
   const k = FEEDBACK_KIND_QUESTION;
   const m = FEEDBACK_MESSAGE_QUESTION;
-  client.capture("survey sent", {
-    $survey_id: surveyId,
+  return {
+    $survey_id: id,
     $survey_name: SURVEY_NAME,
-    $survey_submission_id: crypto.randomUUID(),
+    $survey_submission_id: submissionId,
     $survey_completed: true,
     $survey_questions: [
       { id: k.id, question: k.question, response: kind },
@@ -87,7 +99,7 @@ export function submitFeedback(kind: FeedbackKind, message: string): void {
     // The older, index-keyed names, which some PostHog views still read.
     $survey_response: kind,
     $survey_response_1: text,
-  });
+  };
 }
 
 function subscribe(listener: () => void) {

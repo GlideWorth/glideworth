@@ -7,14 +7,16 @@ description = "Synthetic API keys used by the test suite and documented as publi
 regexTarget = "match"
 regexes = ['''(cairn|glideworth)_[a-z0-9]{8}_[0-9a-f]{32}''']
 
-# localStorage key name (a namespaced string, not a credential) in the cloud hand-off helper.
+# Versioned localStorage key names in the web app, such as "glideworth.handoff.v1" or
+# "glideworth.estimate.v1". They are namespaced strings, not credentials. The secret scan reads
+# every branch in a full checkout, so this covers keys on stacked branches too.
 [[allowlists]]
-description = "localStorage key name 'glideworth.handoff.v1' (not a secret)"
+description = "Web app localStorage key names 'glideworth.<name>.v<n>' (not secrets)"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''^apps/web/src/features/cloud/handoff\.ts$''']
+paths = ['''^apps/web/(src|test)/''']
 regexTarget = "match"
-regexes = ['''"glideworth\.handoff\.v[0-9]+"''']
+regexes = ['''"glideworth\.[a-z][a-z-]*\.v[0-9]+"''']
 
 # Documentation placeholder: "glideworth_<8 chars>_..." (the secret part is a literal ellipsis).
 [[allowlists]]

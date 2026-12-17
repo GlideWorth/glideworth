@@ -31,6 +31,7 @@ import type { EntityIndex } from "../results/model";
 import { SimpleProjectionCard, VerdictBanner } from "../results/simple-results";
 import { dashboardVerdict } from "../results/verdict";
 import { YearDetailSheet } from "../results/year-detail";
+import { RetirementDecision } from "./decision/retirement-decision";
 import { ChecksCard, MilestonesCard } from "./dashboard-cards";
 
 export interface SimpleDashboardProps {
@@ -90,6 +91,7 @@ export function SimpleDashboard(p: SimpleDashboardProps) {
     <>
       {verdict ? <VerdictBanner verdict={verdict} /> : null}
       <SimpleTiles {...p} startYear={startYear} />
+      {input && result ? <RetirementDecision input={input} result={result} /> : null}
 
       {result && doc && plan ? (
         <SimpleProjectionCard

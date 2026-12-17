@@ -58,6 +58,19 @@ plan that stores only its differences from a parent and follows the parent when 
 its history and hidden from the lists); to archive the main plan, make another plan main first. The web app, the
 API (`409 MAIN_PLAN`) and the assistant tools all refuse to archive the main plan.
 
+**What would one more year of work buy me?** On the dashboard, choose **Compare options** to test
+retiring a year earlier, as planned or a year later. Your pay must end at the retirement milestone.
+Anything else tied to the same milestone moves with it. Items set to fixed dates stay put.
+
+Each option faces the same market scenarios. Check how often every year is funded, how often essentials
+fall short in weak markets and the median savings left. The monthly spending estimate compares how much
+extra spending each retirement date could support while covering at least as many scenarios as the
+current plan. If you have optional expenses, you can also see how often a flexible budget would require
+cuts and how long those cuts could last.
+
+Choose **Preview** to check the change before saving it as a separate branch. The original plan stays
+unchanged. The extra monthly spending is an estimate and is never added to the branch automatically.
+
 **Milestones.** Named moments the plan hangs things on: "Retirement" (say, at age 60), "Mortgage paid off",
 "Life expectancy", "Financial independence" (say, when investments reach 25 times your spending). A milestone
 is a date, an age, or a condition ("net worth at least ..."), or several joined by AND/OR. Income, expenses and

@@ -79,7 +79,7 @@ function mount(v: "simple" | "detailed", d = doc, p?: Plan, r?: ProjectionResult
   analysis = {
     plan: pl,
     doc: d,
-    input: undefined,
+    input: buildSimulationInput(d, pl.id),
     result: r ?? run(d, pl),
     isLoading: false,
     error: null,
@@ -225,6 +225,7 @@ describe("the dashboard verdict", () => {
 describe("Dashboard in Simple view", () => {
   it("shows the verdict, three plain tiles, one line, two next steps and the kept cards", async () => {
     await mount("simple");
+    expect(screen.getByRole("button", { name: "Compare options" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "In short" }).textContent).toContain(
       "You can stop working in",
     );
@@ -309,6 +310,7 @@ describe("Dashboard in Simple view", () => {
 describe("Dashboard in Detailed view is unchanged", () => {
   it("keeps every tile, the bar chart, Coast FI line, every card and Customise", async () => {
     await mount("detailed");
+    expect(screen.getByRole("button", { name: "Compare options" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "In short" })).toBeNull();
     for (const label of [
       "Net worth today",

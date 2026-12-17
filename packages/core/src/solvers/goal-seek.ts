@@ -68,7 +68,7 @@ export async function goalSeek(
     direction: req.direction,
     integer,
     tolerance: req.tolerance,
-    metric,
+    metric: deps.bisectionOnly ? { ...metric, continuous: false } : metric,
     evalAt,
     isCached: (v: number) => cache.has(v),
     ...(deps.signal ? { signal: deps.signal } : {}),

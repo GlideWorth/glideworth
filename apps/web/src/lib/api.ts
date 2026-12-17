@@ -230,7 +230,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
       request("POST", `/api/v1/change-sets/${encodeURIComponent(id)}/discard`, ChangeSet),
     createBranch: (
       id: string,
-      body: { name: string; description?: string; pinParentVersion?: boolean },
+      body: { name: string; description?: string; pinParentVersion?: boolean; patch?: PatchOp[] },
     ) => request("POST", `/api/v1/plans/${encodeURIComponent(id)}/branches`, Plan, body),
     /** Merge a branch back into its parent (default) or promote it to a standalone plan. */
     mergeBranch: (

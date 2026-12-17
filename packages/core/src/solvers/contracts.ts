@@ -110,6 +110,8 @@ export interface SolverDeps {
   evaluate?: (input: SimulationInput) => Promise<MonteCarloResult>;
   /** Deterministic engine override (defaults to core `simulate`). */
   simulate?: (input: SimulationInput) => ProjectionResult;
+  /** Halve the bracket at every step, e.g. for a coarse success-rate curve and a small evaluation budget. */
+  bisectionOnly?: boolean;
   signal?: AbortSignal;
   onProgress?: (evaluations: number, progress?: SolverProgress) => void;
 }

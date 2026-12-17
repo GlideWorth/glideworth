@@ -68,10 +68,12 @@ import { useAnalysis } from "../results/use-analysis";
 import { ReturnsBasisNote } from "../chance/returns-basis-note";
 import { useViewMode } from "../../lib/view-mode";
 import { ChecksCard, MilestonesCard } from "./dashboard-cards";
+import { RetirementDecision } from "./decision/retirement-decision";
 import { SimpleDashboard } from "./simple-dashboard";
 
 const WIDGETS = [
   ["metrics", "Plan headline metrics"],
+  ["decision", "Retirement options"],
   ["projection", "Projected net worth"],
   ["checkin", "What changed since my last check-in"],
   ["milestones", "Upcoming milestones"],
@@ -639,6 +641,10 @@ export function DashboardView() {
               </div>
             ) : null}
           </div>
+
+          {on("decision") && input && result ? (
+            <RetirementDecision input={input} result={result} />
+          ) : null}
 
           {on("projection") ? (
             <Card>

@@ -53,6 +53,17 @@ describe("goalSeek: planted answers", () => {
     ]);
   });
 
+  it("can halve a flat success-rate bracket on each step of a limited search", async () => {
+    const input = cashOnly(100_000, 10_000, 5);
+    const result = await solveMaxSpending(
+      input,
+      { targetSuccessRate: 1, maxEvaluations: 10, sensitivityDeltas: [] },
+      { bisectionOnly: true, evaluate: fakeMonteCarlo({ trials: 2, mean: 0, sd: 0 }) },
+    );
+    // The two endpoints leave eight steps, reducing [0,4] to a width of 4 / 256.
+    expect(result.bracket).toEqual({ feasible: 2, infeasible: 2 + 4 / 256 });
+  });
+
   it("finds the spending level that leaves a target end net worth (smooth objective, interpolation)", async () => {
     const input = cashOnly(100_000, 1_000, 20);
     const r = await goalSeek(input, {

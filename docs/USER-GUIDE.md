@@ -664,7 +664,7 @@ A household that holds nothing abroad sees none of this except the country field
   - _Everywhere:_ gains are realised pro rata to cost basis and treated as long-term; losses are never
     realised, so there is no loss relief.
 - **Germany, the Netherlands, France, Spain, Israel, Ireland and New Zealand are estimated at a basic
-  level.** Tax years: Germany, Netherlands, Israel and Ireland 2026; New Zealand 2026-27; France uses the
+  level.** Tax years: Germany, Israel and Ireland 2026; the Netherlands 2026 and 2027; New Zealand 2026-27; France uses the
   2026 finance law (which taxes 2025 income, the latest enacted barème) with 2026 social rates; Spain uses
   the 2025 income-tax scales (the latest the tax agency has published) with 2026 social security. Each
   country's full list of simplifications is shown with its tax results; the main ones are:
@@ -672,7 +672,7 @@ A household that holds nothing abroad sees none of this except the country field
     no Kindergeld / child-allowance comparison; investments assumed to be equity funds (30% partial
     exemption, switchable) and no Vorabpauschale; Riester allowance not modelled; tax not rounded to
     whole euros; self-employed pay no social contributions.
-  - _Netherlands:_ box 3 uses the 2026 deemed returns (provisional savings and debt rates) without the
+  - _Netherlands:_ box 3 uses the 2026 and 2027 deemed returns (provisional savings and debt rates) without the
     actual-return counter-evidence route; savings, taxable investments (with investment property) and debts
     other than the main-home mortgage come from your accounts, pensions excluded; pension contributions are deducted without checking
     the jaarruimte; no mortgage-interest or own-home rules; box 2 only for income you tag as such.

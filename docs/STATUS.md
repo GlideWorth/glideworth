@@ -135,20 +135,21 @@ and inflation shocks, and how shares, bonds and inflation moved together; not th
 Later years carry the last known rates forward and index thresholds with inflation (or per the threshold policy);
 that is wrong whenever the rules change. Someone must add new years each spring.
 
-| Country                      | Years in the tables                                                                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| UK                           | 2025/26, 2026/27; 2027/28 as announced (Budgets 2025 and 2026, Finance Bill 2026-27, Scottish Budget 2027-28); 2029/30   |
-| US federal, payroll          | 2026 and 2027 (OBBBA; Rev. Proc. 2025-32 and 2026-35); a TCJA-sunset what-if is an **estimate** (2017 law x 1.33)        |
-| US states, cities            | 2026                                                                                                                     |
-| Canada                       | 2026; base CPP 4.75% from 2027 (Bill C-30)                                                                               |
-| Australia                    | 2025-26, 2026-27, legislated 2027-28                                                                                     |
-| Germany, Netherlands, Israel | 2026                                                                                                                     |
-| Ireland                      | 2026; 2027 as announced in Budget 2027 (Finance (No. 2) Bill 2026)                                                       |
-| New Zealand                  | 2026-27; ACC earners' levy 2027-28                                                                                       |
-| France                       | 2026 finance law (taxes 2025 income), 2026 social rates                                                                  |
-| Spain                        | State IRPF scales 2025 and 2026 (law in force); regional scales 2025 and 2026 (Valencia also 2027); 2026 social security |
-| United Arab Emirates         | 2026 (no personal tax; gratuity, DEWS, savings scheme, GPSSA Law 57 of 2023)                                             |
-| Cross-border tables          | UK non-resident rules 2026-27 (gov.uk); US FEIE 2025-2027; treaty texts and non-resident pages read 2026-11-19           |
+| Country              | Years in the tables                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| UK                   | 2025/26, 2026/27; 2027/28 as announced (Budgets 2025 and 2026, Finance Bill 2026-27, Scottish Budget 2027-28); 2029/30   |
+| US federal, payroll  | 2026 and 2027 (OBBBA; Rev. Proc. 2025-32 and 2026-35); a TCJA-sunset what-if is an **estimate** (2017 law x 1.33)        |
+| US states, cities    | 2026                                                                                                                     |
+| Canada               | 2026; base CPP 4.75% from 2027 (Bill C-30)                                                                               |
+| Australia            | 2025-26, 2026-27, legislated 2027-28                                                                                     |
+| Germany, Israel      | 2026                                                                                                                     |
+| Netherlands          | 2026, 2027 (the Belastingdienst's figures for the voorlopige aanslag 2027)                                               |
+| Ireland              | 2026; 2027 as announced in Budget 2027 (Finance (No. 2) Bill 2026)                                                       |
+| New Zealand          | 2026-27; ACC earners' levy 2027-28                                                                                       |
+| France               | 2026 finance law (taxes 2025 income), 2026 social rates                                                                  |
+| Spain                | State IRPF scales 2025 and 2026 (law in force); regional scales 2025 and 2026 (Valencia also 2027); 2026 social security |
+| United Arab Emirates | 2026 (no personal tax; gratuity, DEWS, savings scheme, GPSSA Law 57 of 2023)                                             |
+| Cross-border tables  | UK non-resident rules 2026-27 (gov.uk); US FEIE 2025-2027; treaty texts and non-resident pages read 2026-11-19           |
 
 Figures that could not be confirmed or are provisional:
 
@@ -198,15 +199,17 @@ Figures that could not be confirmed or are provisional:
   equilibrium rate moves, and no 2026 bulletin changes it, so the 2026 rate is kept (not confirmed). Federal, other provincial, CPP, EI, OAS,
   RRSP/TFSA and RRIF figures were confirmed from CRA. RRIF minimums use the owner's age on 1 January; the election
   to use a younger spouse's age and the pre-1993 qualifying-RRIF factors are not modelled.
-- Netherlands (checked 2026-11-19 against the Belastingdienst; rechecked 2026-12-08): the 2026 Box 3 deemed returns
-  for savings (1.28%) and debts (2.70%) are provisional and still the Belastingdienst's figures on 2026-12-08; the
-  definitive ones are set after the year ends, so they cannot be confirmed before 2027; the counter-evidence route (Wet tegenbewijsregeling box 3) is not applied, so Box 3
-  is always the deemed return. The Wet werkelijk rendement box 3 (actual return from 2028) passed the Tweede Kamer on
-  12 February 2026 and was still before the Eerste Kamer, with novelle 37.053, on 2026-12-08 (vote postponed): **not law, not
-  applied**; the model assumes the deemed-return system continues. No 2027 figures are used (2026 indexed). AOW age
-  is set to 2032 (67y3m); later cohorts are assumed to stay at 67y3m. The SVB page on AOW deductions confirms the Zvw
-  contribution is withheld from the AOW; the Belastingdienst Zvw page names pensions and benefits but not the AOW by
-  name.
+- Netherlands (checked 2026-11-19 against the Belastingdienst; rechecked 2026-12-21): the 2027 table is the
+  Belastingdienst's figures for the voorlopige aanslag 2027 (box 1, credits, box 2 at 23.5% / 29%, box 3 allowance
+  €60,280, bijdrage Zvw 5.02% up to €82,543), read 2026-12-21. The Box 3 deemed returns for savings and debts are
+  provisional in both years (2026: 1.28% and 2.70%; 2027: 1.27% and 2.85%); the definitive ones are set after the
+  year ends, the 2027 ones "begin 2028". The 2027 return on other assets, 6.38%, is final. The counter-evidence
+  route (Wet tegenbewijsregeling box 3) is not applied, so Box 3 is always the deemed return. The Wet werkelijk
+  rendement box 3 (tax on the actual return) passed the Eerste Kamer on 15 December 2026 (eerstekamer.nl, which lists
+  no Staatsblad yet); the Belastingdienst's 2027 pages expect it to start "waarschijnlijk per 1 januari 2029". It is
+  **not applied**: the model assumes the deemed-return system continues. AOW age is set to 2032 (67y3m); later
+  cohorts are assumed to stay at 67y3m. The SVB page on AOW deductions confirms the Zvw contribution is withheld
+  from the AOW; the Belastingdienst Zvw page names pensions and benefits but not the AOW by name.
 - Germany (checked 2026-11-19 against gesetze-im-internet.de, the Bundesregierung, BMG and DRV, and the BMF
   Lohnsteuer interface): the Einkommensteuerreformgesetz 2027 (Grundfreibetrag €12,564 in 2027 and €12,900 in 2028,
   Arbeitnehmer-Pauschbetrag €1,430) is a cabinet draft of 2 September 2026, **not enacted and not applied** (2026
@@ -324,7 +327,7 @@ Tax sources, checked 2026-11-16 and 2026-11-19 (the status of each country's sou
 | New Zealand                       | ok (IRD, 2026-11-19: rates from 1 April 2025, ACC levy 2026-27 and 2027-28)                                       |
 | UK                                | ok (gov.uk, legislation.gov.uk, Budget 2026, gov.scot; checked 2026-12-14); gaps above                            |
 | Germany                           | ok (statutes, Bundesregierung, BMG, DRV; BMF Lohnsteuer cross-check; 2026-11-19); gaps above                      |
-| Netherlands                       | ok (Belastingdienst, SVB, Rijksoverheid, Eerste Kamer; 2026-11-19); Box 3 provisional, gaps above                 |
+| Netherlands                       | ok (Belastingdienst, SVB, Rijksoverheid, Eerste Kamer; 2026-11-19; 2027 on 12-21); Box 3 provisional, gaps above  |
 | France                            | ok (service-public.gouv.fr, BOFiP, Légifrance; 2026-11-19); gaps above                                            |
 | Spain                             | ok (BOE, AEAT, Seguridad Social; 2026-11-19); 2026 regional scales from the BOE (2026-12-08)                      |
 | Assets abroad (`tax/crossborder`) | ok for the treaty pairs and the US, UK, Irish, Spanish, French and German rules checked on 2026-11-19; gaps above |

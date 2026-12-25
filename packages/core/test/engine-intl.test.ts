@@ -262,9 +262,11 @@ describe("NL box 3 sees savings, taxable investments and debts (not pensions or 
         plan: { tax: { mode: "estimate" } },
       }),
     );
-    // grondslag = 100,000 + 200,000 - (10,000 - schuldendrempel 3,800) - heffingsvrij 59,357
+    // grondslag = 100,000 + 200,000 - (10,000 - schuldendrempel 3,900) - heffingsvrij 60,280: the
+    // 2027 amounts (Belastingdienst, fisin2027 belastingberekening and voorlopige aanslag 2027,
+    // read 2026-12-21); this test had the 2026 amounts (3,800 and 59,357) for the 2027 period.
     const f = period(r, 2027).taxes.facts;
-    expect(f["nl.box3.grondslag"]).toBeCloseTo(100_000 + 200_000 - (10_000 - 3_800) - 59_357, 6);
+    expect(f["nl.box3.grondslag"]).toBeCloseTo(100_000 + 200_000 - (10_000 - 3_900) - 60_280, 6);
   });
 });
 

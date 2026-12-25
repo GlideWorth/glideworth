@@ -1,7 +1,7 @@
 /**
  * Netherlands: box 1 (brackets below / at AOW age, incl. premies volksverzekeringen), algemene
  * heffingskorting and arbeidskorting with their phase-outs, ouderenkorting and alleenstaande-
- * ouderenkorting, box 2 (substantial interest), box 3 (2026 deemed-return regime with the
+ * ouderenkorting, box 2 (substantial interest), box 3 (deemed-return regime with the
  * heffingsvrij vermogen) and the income-related Zvw contribution on non-wage income. Pension
  * contributions are deducted from box 1.
  * Data: ../data/nl.ts. Known simplifications: NL_SIMPLIFICATIONS.
@@ -25,6 +25,8 @@ import type { BracketFill, TaxYearInput } from "../types.js";
 import { type CountryResult, nationalJurisdiction } from "./intl.js";
 
 const ID = "nl";
+/** Published tables are used as they are up to this year; later years index the last one. */
+const LAST_TABLE_YEAR = Math.max(...NL_YEARS.map((y) => y.startYear));
 
 /** Algemene heffingskorting for verzamelinkomen `vi`. */
 export function nlAhk(d: NlYear, vi: number, aow: boolean, f = 1): number {
@@ -67,7 +69,7 @@ export function nlBox3(
 
 function compute(input: TaxYearInput, explain: boolean): CountryResult {
   const d = pickYear(NL_YEARS, input.year);
-  const idx = indexFactor(input, ID, undefined);
+  const idx = indexFactor(input, ID, LAST_TABLE_YEAR);
   const scale = periodScale(input);
   const fs = idx.factor * scale;
   const people = alivePeople(input);

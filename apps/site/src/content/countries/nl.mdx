@@ -1,11 +1,12 @@
 ---
 title: Retirement planning in the Netherlands
-description: "How Glideworth estimates Dutch tax at a basic level for 2026: boxes 1, 2 and 3, tax credits, the Zvw contribution, AOW, and the provisional figures and gaps to know about."
+description: "How Glideworth estimates Dutch tax at a basic level for 2026 and 2027: boxes 1, 2 and 3, tax credits, the Zvw contribution, AOW, and the provisional figures and gaps to know about."
 ogTitle: Retirement planning in the Netherlands
 countryCode: NL
 countryName: Netherlands
 taxYears:
   - "2026"
+  - "2027"
 modelled:
   - Box 1 income tax and national insurance premiums, below and at AOW age, with the general tax credit, the employment tax credit and the older-person credits
   - Box 2 tax on substantial-interest income you tag as such
@@ -15,7 +16,7 @@ modelled:
   - AOW (state pension) age by birth year
 notModelled:
   - The counter-evidence route for box 3 (taxing the actual return when lower)
-  - The actual-return box 3 system planned for 2028, which is not yet law
+  - The actual-return box 3 system, which passed the Senate in December 2026 and has no start date in force yet
   - Mortgage interest deduction and the own-home rules
   - Self-employed deductions
   - Limits on pension deductions (jaarruimte and reserveringsruimte), and the limit on deductions at the top rate
@@ -27,8 +28,9 @@ import { facts } from '../../lib/facts';
 
 The Netherlands is estimated at a **basic level**: the main rules are in, with {facts.simplificationCount('nl')} written
 simplifications, and it has had less checking than the United Kingdom or the United States. The tables are for 2026 and
-were checked against the Belastingdienst's published figures on 19 November 2026. Some figures are provisional (see
-below), and later years index the 2026 tables with the plan's threshold policy.
+2027: the 2026 figures were checked against the Belastingdienst's published figures on 19 November 2026, and the
+2027 figures are the ones it uses for the 2027 provisional assessment, read on 21 December 2026. Some figures are
+provisional (see below), and later years index the 2027 tables with the plan's threshold policy.
 
 ## What is modelled
 
@@ -45,6 +47,13 @@ below), and later years index the 2026 tables with the plan's threshold policy.
   debts (above a €3,800 threshold), and the rate is 36%. The savings and debt percentages are provisional.
 - **Zvw contribution**: 4.85% of pensions, AOW, pension and annuity withdrawals and self-employment profit, up to
   €79,409 of income a year. On wages the employer pays instead, and wages count towards the €79,409 first.
+- **2027**: box 1 is 35.84% up to €39,337, 38.02% up to €80,819 and 49.50% above (17.94% on the first band from
+  AOW age, to €41,763 for people born before 1946). The general tax credit is at most €3,164 (€1,585 from AOW age),
+  reducing above €30,910; the employment tax credit is at most €5,791 (€2,900 from AOW age) and nil from €136,740;
+  the older-person credit is €2,100, reducing by 15% above €46,718, and the single-person older-person credit is
+  €549. Box 2 is 23.5% up to €68,843 and 29% above. The box 3 allowance is €60,280 per person, with deemed returns
+  of 1.27% on savings, 6.38% on other assets and 2.85% on debts (above a €3,900 threshold), taxed at 36%. The Zvw
+  contribution is 5.02% up to €82,543 of income.
 - **AOW age** is 67 in 2026 and 2027 and 67 years and 3 months from 2028 to 2032, which is set by law up to people
   born on 30 September 1965. The model assumes later cohorts stay at 67 years and 3 months, though the age follows
   life expectancy. You enter the pension amount yourself.
@@ -55,10 +64,10 @@ After the Supreme Court's ruling of December 2021, box 3 is taxed on a deemed re
 rules). Since 2025 you may show that your actual return was lower and be taxed on that instead. **Glideworth always
 uses the deemed return**, so in years of low returns it can overstate box 3.
 
-A law to tax the actual return from 2028 (Wet werkelijk rendement box 3) passed the Tweede Kamer on 12 February 2026.
-On 8 December 2026 it was still before the Eerste Kamer, which has postponed its vote until it debates the amending
-bill submitted on 3 November 2026. It is not
-law, so the model assumes the deemed-return system continues in every year.
+A law to tax the actual return instead (Wet werkelijk rendement box 3) passed the Tweede Kamer on 12 February 2026
+and the Eerste Kamer on 15 December 2026. On 21 December 2026 the Eerste Kamer's page listed no publication in the
+Staatsblad, and the Belastingdienst's 2027 pages say the deemed return is used until the new law starts, probably
+on 1 January 2029. The model does not apply it and assumes the deemed-return system continues in every year.
 
 ## Worked example
 
@@ -83,9 +92,9 @@ No Dutch or euro-area market history is bundled. Dutch households are tested aga
 
 ## What to treat with care
 
-- The 2026 box 3 deemed returns for savings and debts are the provisional figures used for the provisional
-  assessment; final figures are set after the year ends, so they cannot be confirmed before 2027 (rechecked 8 December
-  2026). The counter-evidence route is not applied.
+- The 2026 and 2027 box 3 deemed returns for savings and debts are the provisional figures used for the provisional
+  assessment; final figures are set after each year ends (read 21 December 2026). The 2027 return on other assets,
+  6.38%, is final. The counter-evidence route is not applied.
 - Box 3 assets come from period-start wealth: savings, taxable investments (including investment property) and debts
   other than the main-home mortgage. Pensions are excluded. If the engine cannot split them, the whole portfolio is
   treated as other assets.
@@ -98,8 +107,9 @@ No Dutch or euro-area market history is bundled. Dutch households are tested aga
 ## Official sources
 
 - [Belastingdienst: tax calculation (Fiscale informatie 2026)](https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/belastingberekening)
+- [Belastingdienst: tax calculation (Fiscale informatie 2027)](https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2027/belastingberekening)
 - [Belastingdienst: tax credits 2026](https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/heffingskortingen)
-- [Belastingdienst: provisional assessment rates and credits](https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen)
+- [Belastingdienst: provisional assessment 2027, rates and credits](https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen)
 - [Belastingdienst: income-related Zvw contribution 2026](https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/inkomensafhankelijke_bijdrage_zorgverzekeringswet)
   and [SVB: deductions from the AOW](https://www.svb.nl/nl/aow/bedragen-aow/wat-gaat-er-van-uw-aow-af)
 - [Eerste Kamer: Wet werkelijk rendement box 3 (36.748)](https://www.eerstekamer.nl/wetsvoorstel/36748_wet_werkelijk_rendement_box)

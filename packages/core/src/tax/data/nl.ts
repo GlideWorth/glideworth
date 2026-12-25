@@ -1,19 +1,22 @@
 /**
  * Netherlands (residents). Calendar tax year. Nominal EUR. Calculation: ../jurisdictions/nl.ts.
  *
- * Every figure was checked against the Belastingdienst pages in `sources` on 2026-11-19.
+ * The 2026 figures were checked against the Belastingdienst pages in `sources` on 2026-11-19, the
+ * 2027 figures on 2026-12-21.
  *
  * Box 3 regime implemented: after the Hoge Raad's Kerstarrest (24 December 2021) box 3 is taxed under
  * the "overbruggingswet box 3" deemed-return system (forfaitair rendement per asset category:
  * banktegoeden, overige bezittingen, schulden) with the heffingsvrij vermogen. Since the Wet
  * tegenbewijsregeling box 3 (2025) the taxpayer may instead be taxed on the actual return when it is
- * lower; that counter-evidence route is NOT applied (the deemed return is always used). The 2026
- * savings and debt percentages are the provisional figures used for the voorlopige aanslag; the
- * definitive figures are set after the year ends (rechecked 2026-12-08: the Belastingdienst still
- * lists 1.28% / 2.70% as the 2026 percentages for the voorlopige aanslag). The Wet werkelijk rendement
- * box 3 (36748: actual return taxed from 2028) passed the Tweede Kamer on 12 February 2026 but was
- * still before the Eerste Kamer on 2026-12-08, with a novelle (37053, 3 November 2026); it is not law
- * and NOT applied. The model assumes the deemed-return system continues in every later year.
+ * lower; that counter-evidence route is NOT applied (the deemed return is always used). The savings
+ * and debt percentages of 2026 and 2027 are the provisional figures used for the voorlopige aanslag;
+ * the definitive figures are set after the year ends (the 2027 ones "begin 2028").
+ *
+ * The Wet werkelijk rendement box 3 (36748: tax on the actual return) passed the Tweede Kamer on
+ * 12 February 2026 and the Eerste Kamer on 15 December 2026 (eerstekamer.nl, read 2026-12-21, which
+ * lists no Staatsblad yet). The Belastingdienst's 2027 pages say the deemed return is used until the
+ * new law starts, "waarschijnlijk per 1 januari 2029". It is NOT applied: the model assumes the
+ * deemed-return system continues in every later year.
  */
 
 export interface NlYear {
@@ -147,7 +150,97 @@ const Y2026: NlYear = {
   ],
 };
 
-export const NL_YEARS: readonly NlYear[] = [Y2026];
+/** 2027: Belastingdienst pages for the voorlopige aanslag 2027 and "fisin2027", read 2026-12-21. */
+const Y2027: NlYear = {
+  startYear: 2027,
+  label: "2027",
+  box1: {
+    belowAow: [
+      [0, 0.3584],
+      [39_337, 0.3802],
+      [80_819, 0.495],
+    ],
+    aow: [
+      [0, 0.1794],
+      [39_337, 0.3802],
+      [80_819, 0.495],
+    ],
+    aowBefore1946: [
+      [0, 0.1794],
+      [41_763, 0.3802],
+      [80_819, 0.495],
+    ],
+  },
+  ahk: { belowAow: [3_164, 30_910, 0.0634], aow: [1_585, 30_910, 0.03174] },
+  arbeidskorting: {
+    belowAow: [
+      [0, 0, 0.08273],
+      [12_438, 1_029, 0.30297],
+      [26_865, 5_400, 0.01869],
+      [47_784, 5_791, -0.0651],
+    ],
+    aow: [
+      [0, 0, 0.04142],
+      [12_438, 516, 0.15165],
+      [26_865, 2_705, 0.00935],
+      [47_784, 2_900, -0.03259],
+    ],
+    zeroFrom: 136_740,
+  },
+  ouderenkorting: { max: 2_100, threshold: 46_718, rate: 0.15 },
+  alleenstaandeOuderenkorting: 549,
+  box2: {
+    rows: [
+      [0, 0.235],
+      [68_843, 0.29],
+    ],
+  },
+  zvw: { rate: 0.0502, maxIncome: 82_543 },
+  box3: {
+    heffingsvrijVermogen: 60_280,
+    schuldendrempel: 3_900,
+    returnSavings: 0.0127,
+    returnOther: 0.0638,
+    returnDebts: 0.0285,
+    rate: 0.36,
+  },
+  sources: [
+    {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/nl/voorlopige-aanslag/content/voorlopige-aanslag-tarieven-en-heffingskortingen",
+      note: "Voorlopige aanslag 2027: gebruikte tarieven en heffingskortingen. Box 1 below AOW age 35.84% to 39,337, 38.02% to 80,819, 49.50% above; AOW age 17.94% (to 41,763 if born before 1946); box 3 heffingsvrij vermogen 60,280 (120,560 with partner), percentages 1.27% / 6.38% / 2.85% (voorlopig), 36%; algemene heffingskorting 3,164 less 6.340% above 30,910; arbeidskorting rows (zero from 136,740); ouderenkorting 2,100 less 15% above 46,718 (nil from 60,718); alleenstaande-ouderenkorting 549. Read 2026-12-21",
+    },
+    {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/heffingskortingen/algemene_heffingskorting/tabel-algemene-heffingskorting-2027",
+      note: "Tabel algemene heffingskorting 2027: below AOW age 3,164 less 6.340% above 30,910; the whole year at AOW age 1,585 less 3.174% above 30,910; nil from 80,820. Read 2026-12-21",
+    },
+    {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/heffingskortingen/arbeidskorting/tabel-arbeidskorting-2027",
+      note: "Tabel arbeidskorting 2027: below AOW age 8.273% to 12,438; 1,029 + 30.297% to 26,865; 5,400 + 1.869% to 47,784; 5,791 less 6.510% to 136,740. The whole year at AOW age: 4.142%; 516 + 15.165%; 2,705 + 0.935%; 2,900 less 3.259%. Read 2026-12-21",
+    },
+    {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2027/belastingberekening",
+      note: 'fisin2027, belastingberekening: box 1 tables; box 2 23.50% to 68,843 and 29.0% above; box 3 percentages 1.27 / 6.38 / 2.85 with the Rekenvoorbeeld 2027 (350,000 savings, 250,000 second home, 90,000 debt, schuldendrempel 3,900, heffingsvrij vermogen 60,280: rendement 17,941, voordeel 15,836; the page\'s step 3 prints the 2026 grondslag 454,443, but its 88.27% and 15,836 follow from 453,620); deemed return until the new box 3 law, "waarschijnlijk per 1 januari 2029". Read 2026-12-21',
+    },
+    {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/boxen_en_tarieven/box_2/box_2",
+      note: "Box 2 tarieven: 2027 23.50% to 68,843, 29.00% above (2026: 24.5% / 31%), with the example 70,000 of dividend in 2027 = 16,178 + 336 = 16,514. Read 2026-12-21",
+    },
+    {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/nl/box-3/content/berekening-box-3-inkomen-2027",
+      note: 'Hoe is het box 3-inkomen op mijn voorlopige aanslag 2027 berekend?: banktegoeden 1.27% and schulden 2.85% are provisional (set "begin 2028"); beleggingen en andere bezittingen 6.38% is final. Read 2026-12-21',
+    },
+    {
+      url: "https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2027/inkomensafhankelijke_bijdrage_zorgverzekeringswet",
+      note: "Bijdrage Zvw 2027: 5.02% on pension, lijfrente and other benefits and on profit; werkgeversheffing 6.27% on wages; maximum bijdrage-inkomen 82,543. Read 2026-12-21",
+    },
+    {
+      url: "https://www.eerstekamer.nl/wetsvoorstel/36748_wet_werkelijk_rendement_box",
+      note: "Eerste Kamer, 36748 Wet werkelijk rendement box 3: adopted by the Eerste Kamer on 15 December 2026 (stemming bij zitten en opstaan); no Staatsblad listed. Read 2026-12-21",
+    },
+  ],
+};
+
+export const NL_YEARS: readonly NlYear[] = [Y2026, Y2027];
 
 /**
  * AOW age by birth date (Rijksoverheid / SVB, read 2026-11-19). 67 to 2027; 67 years 3 months for
@@ -159,14 +252,14 @@ export function nlAowAge(birthYear: number): number {
 }
 
 export const NL_SIMPLIFICATIONS: readonly string[] = [
-  "Tax year 2026; later years index the 2026 tables with the plan threshold policy (2027 figures are not used).",
-  "Box 3 uses the 2026 bridging-act deemed returns (provisional savings and debt rates) with the tax-free allowance, for every year. The counter-evidence route (Wet tegenbewijsregeling box 3: tax on the actual return when lower) is not applied, so box 3 can be overstated in years of low returns. The actual-return law (Wet werkelijk rendement box 3, planned for 2028) was not enacted on 2026-12-08 (Eerste Kamer vote postponed) and is not applied. The 2026 savings and debt percentages are the provisional ones; the definitive ones are set after the year ends.",
+  "Tax years 2026 and 2027 (the Belastingdienst's figures for the voorlopige aanslag 2027); later years index the 2027 tables with the plan threshold policy.",
+  'Box 3 uses the bridging-act deemed returns of 2026 and 2027 with the tax-free allowance, and the 2027 ones for every later year. The savings and debt percentages of both years are provisional (the definitive ones are set after the year ends). The counter-evidence route (Wet tegenbewijsregeling box 3: tax on the actual return when lower) is not applied, so box 3 can be overstated in years of low returns. The actual-return law (Wet werkelijk rendement box 3) passed the Eerste Kamer on 15 December 2026; the Belastingdienst expects it to start "waarschijnlijk per 1 januari 2029". It is not applied: the deemed return is used in every year.',
   'Box 3 assets come from period-start wealth: savings, taxable investments and debts when the engine supplies them, otherwise the whole portfolio is treated as "other assets" (pensions and real estate are not separated). Partners share the allowance and split box 3 evenly.',
   "Box 3 replaces tax on actual interest, dividends and gains, which are therefore not taxed again; rental income from a second home is assumed to be covered by box 3. Dividend withholding tax credits are ignored.",
   'Box 2 applies only to income items tagged incomeType "nl-box2" (substantial-interest dividends).',
   "The year someone reaches AOW age is taxed at the AOW rate for the whole year if they reach it by 1 January, otherwise at the under-AOW rate (no monthly blend).",
   "Pension and lijfrente contributions are deducted in full; the jaarruimte / reserveringsruimte limits are not computed. Pension income is taxed in box 1.",
-  "The income-related Zvw contribution (4.85% in 2026, up to 79,409 EUR of income) is charged on pensions, AOW, pension and lijfrente withdrawals and self-employment profit, less any wages (on which the employer pays). The flat health insurance premium (nominale premie) is not a tax and is not included.",
+  "The income-related Zvw contribution (4.85% up to 79,409 EUR of income in 2026; 5.02% up to 82,543 EUR in 2027) is charged on pensions, AOW, pension and lijfrente withdrawals and self-employment profit, less any wages (on which the employer pays). The flat health insurance premium (nominale premie) is not a tax and is not included.",
   "AOW age: 67 to 2027 and 67 years 3 months from 2028, fixed by law up to 2032; later cohorts are assumed to stay at 67 years 3 months although the age follows life expectancy.",
   "Not modelled: mortgage interest deduction and eigenwoningforfait, inkomensafhankelijke combinatiekorting, self-employed deductions (zelfstandigenaftrek, MKB-winstvrijstelling), fiscal-partner allocation of common items, the limit on deductions at the top rate, and the non-refundability split between tax and premium parts of the credits.",
 ];

@@ -226,6 +226,10 @@ describe("analysis tools backed by core", () => {
     const sm = await call("strategy_matrix", { successRate: false });
     expect(sm.isError).toBe(false);
     expect(sm.json.rows.length).toBeGreaterThan(1);
+    // Compact either way: the row deltas are left out of a polled result too.
+    const polled = await call("get_job", { jobId: sm.json.jobId });
+    for (const rows of [sm.json.rows, polled.json.rows])
+      expect(rows.some((r: any) => "deltas" in r)).toBe(false);
     await c.close();
   }, 90_000);
 });

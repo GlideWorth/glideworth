@@ -19,6 +19,10 @@ listing every commit. Product news for people using the hosted service is on
   as liquid follows the projection's own access rules. **A holding in a currency with no exchange rate is left out
   of every total and named**; the API and MCP used to count it one for one (`missingFxRates` still lists it).
 
+- **MCP: a polled result matches a waited-for one.** `get_job` takes `detail`, so a calculation asked for in full
+  can still be read in full when it outlasts `wait`, and it returns a strategy matrix without the row deltas, as
+  `strategy_matrix` does.
+
 - **Breaking (MCP): 79 tools become 61.** Tools that answered the same question are merged; the old names are gone.
   `list_accounts` and `list_fx_rates` → `get_household` (`includeArchived`); `unset_fx_rate` → `set_fx_rate` with
   `rate: null`; `list_change_sets` → `get_change_set` without an id; `explain_years` → `explain_year` without

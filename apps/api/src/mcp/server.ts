@@ -22,6 +22,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { allows, type Principal, type Scope } from "../auth.js";
 import { ApiError, describeError } from "../errors.js";
+import { summarise, widgetOf } from "../jobs/kinds.js";
 import { findUnsafeInput } from "../security.js";
 import {
   BalanceHistoryImportBody,
@@ -34,14 +35,10 @@ import type { JobView } from "../services/jobs.js";
 import type { Services } from "../services.js";
 import {
   compactAttribution,
-  compactMonteCarlo,
-  compactOptimise,
   compactPlan,
   compactProjection,
-  compactSolver,
-  compactRothPlan,
-  compactStrategies,
   compactYearNarrative,
+  type Detail,
   outcomeOf,
   planViewContext,
   roundMoney,
@@ -77,24 +74,6 @@ export interface McpContext {
    */
   webUrl?: string | null | undefined;
 }
-
-/** Solver jobs that have an answer widget (solve; its goal-seek kind has none). */
-const WIDGET_SOLVER_KINDS = new Set([
-  "max-spending",
-  "earliest-retirement",
-  "required-savings",
-  "required-portfolio",
-  "safe-withdrawal-rate",
-]);
-
-const SOLVER_KINDS = new Set([
-  "max-spending",
-  "earliest-retirement",
-  "required-savings",
-  "required-portfolio",
-  "safe-withdrawal-rate",
-  "goal-seek",
-]);
 
 export const SERVER_INSTRUCTIONS = [
   "START: get_plan_summary. MAJOR currency units, event currency overrides household. Rates are fractions. Real = today's money.",
@@ -514,9 +493,12 @@ export function createMcpServer(ctx: McpContext): McpServer {
     }
   }
 
-  const jobOut = (job: JobView, finished: (result: unknown) => unknown) => {
+  const jobOut = (job: JobView, detail: Detail = "summary") => {
     if (job.status === "succeeded") {
-      const body = finished(services.jobs.result(job.id)) as Record<string, unknown>;
+      const body = summarise(job.kind, services.jobs.result(job.id), detail) as Record<
+        string,
+        unknown
+      >;
       // A solver result has its own `status` (converged / max-evaluations...): keep it, as `solverStatus`.
       const { status: solverStatus, ...rest } = body;
       return {
@@ -533,7 +515,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       jobId: job.id,
       status: job.status,
       progress: Math.round(job.progress * 100) / 100,
-      hint: "Not finished yet: call get_job with this jobId (or cancel_job).",
+      hint: `Not finished yet: call get_job with this jobId${detail === "full" ? ' and detail "full"' : ""} (or cancel_job).`,
     };
   };
 
@@ -542,8 +524,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
    * runs. Other jobs, and failed ones, have none. `text` is jobOut's result for the job.
    */
   const jobWidget = (job: JobView, text: unknown) => {
-    const of =
-      job.kind === "monte-carlo" ? "outcome" : WIDGET_SOLVER_KINDS.has(job.kind) ? "answer" : null;
+    const of = widgetOf(job.kind);
     if (!of) return text;
     if (job.status === "queued" || job.status === "running")
       return withWidget(text, () => widgetBuilders.pending(widgetEnv, job.planId, job.id, of));
@@ -1121,7 +1102,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           actor,
         );
         const done = await awaitJob(job, wait, extra);
-        const text = jobOut(done, (r) => compactMonteCarlo(r as never, { detail }));
+        const text = jobOut(done, detail);
         return jobWidget(done, text);
       },
     );
@@ -1137,9 +1118,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       },
       async ({ planId, detail, wait }, extra) => {
         const job = services.sim.startHistorical(planId, {}, actor);
-        return jobOut(await awaitJob(job, wait, extra), (r) =>
-          compactMonteCarlo(r as never, { detail }),
-        );
+        return jobOut(await awaitJob(job, wait, extra), detail);
       },
     );
 
@@ -1180,9 +1159,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
               { metric: "successRate" },
               actor,
             );
-            return jobOut(await awaitJob(job, wait, extra), (r) => ({
-              attribution: compactAttribution(r as never, detail),
-            }));
+            return jobOut(await awaitJob(job, wait, extra), detail);
           }
           const out = await services.sim.explainDifference(baseId, otherId, {
             attribute: true,
@@ -1286,7 +1263,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       async ({ planId, metric, wait }, extra) => {
         if (metric !== "successRate") return services.sim.sensitivity(planId, { metric });
         const job = services.sim.startSensitivity(planId, { metric }, actor);
-        return jobOut(await awaitJob(job, wait, extra), (r) => r);
+        return jobOut(await awaitJob(job, wait, extra));
       },
     );
 
@@ -1394,8 +1371,8 @@ export function createMcpServer(ctx: McpContext): McpServer {
         }
         const job = services.sim.startSolver(kind, planId, body as never, actor);
         const done = await awaitJob(job, wait, extra);
-        const text = jobOut(done, (r) => compactSolver(r as never, detail));
-        return kind === "goal-seek" ? text : jobWidget(done, text);
+        const text = jobOut(done, detail);
+        return jobWidget(done, text);
       },
     );
 
@@ -1437,7 +1414,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
                 wait,
                 extra,
               ),
-              (r) => r,
             ),
     );
 
@@ -1732,9 +1708,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           },
           actor,
         );
-        return jobOut(await awaitJob(job, wait, extra), (r) =>
-          compactStrategies(r as never, detail),
-        );
+        return jobOut(await awaitJob(job, wait, extra), detail);
       },
     );
 
@@ -1786,7 +1760,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       },
       async ({ planId, detail, wait, ...request }, extra) => {
         const job = services.sim.startRothConversionPlan(planId, request, actor);
-        return jobOut(await awaitJob(job, wait, extra), (r) => compactRothPlan(r as never, detail));
+        return jobOut(await awaitJob(job, wait, extra), detail);
       },
     );
 
@@ -1860,7 +1834,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       },
       async ({ planId, detail, wait, ...request }, extra) => {
         const job = services.sim.startOptimisePlan(planId, request, actor);
-        return jobOut(await awaitJob(job, wait, extra), (r) => compactOptimise(r as never, detail));
+        return jobOut(await awaitJob(job, wait, extra), detail);
       },
     );
 
@@ -1875,18 +1849,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       },
       async ({ planId, successRate, wait }, extra) => {
         const job = services.sim.startStrategyMatrix(planId, { successRate }, actor);
-        return jobOut(await awaitJob(job, wait, extra), (r) => {
-          const m = r as {
-            columns: { id: string; label: string; better: string }[];
-            rows: Record<string, unknown>[];
-            best: (string | null)[];
-          };
-          return {
-            columns: m.columns,
-            best: m.best,
-            rows: m.rows.map((x) => ({ ...x, deltas: undefined })),
-          };
-        });
+        return jobOut(await awaitJob(job, wait, extra));
       },
     );
 
@@ -1936,27 +1899,14 @@ export function createMcpServer(ctx: McpContext): McpServer {
           "Status and progress of a calculation started by another tool (Monte Carlo, solver...). Includes the (compact) result once finished. Read-only.",
         input: {
           jobId: z.string(),
+          detail,
           wait: z.number().min(0).max(110).default(0).describe("Seconds to wait for completion."),
         },
         hint: { readOnly: true },
       },
-      async ({ jobId, wait }, extra) => {
+      async ({ jobId, detail, wait }, extra) => {
         const job = await awaitJob(services.jobs.get(jobId), wait, extra);
-        const text = jobOut(job, (r) =>
-          job.kind === "monte-carlo" || job.kind === "historical"
-            ? compactMonteCarlo(r as never, {})
-            : job.kind === "tax-strategy"
-              ? compactStrategies(r as never)
-              : job.kind === "roth-conversion-plan"
-                ? compactRothPlan(r as never)
-                : job.kind === "optimise-plan"
-                  ? compactOptimise(r as never)
-                  : job.kind === "attribution"
-                    ? { attribution: compactAttribution(r as never) }
-                    : SOLVER_KINDS.has(job.kind)
-                      ? compactSolver(r as never)
-                      : r,
-        );
+        const text = jobOut(job, detail);
         // No template of its own, but a finished Monte Carlo or solver job completes a pending widget.
         return jobWidget(job, text);
       },

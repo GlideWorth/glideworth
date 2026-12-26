@@ -28,7 +28,7 @@ import {
   type YearNarrative,
 } from "@glideworth/core";
 import { ApiError } from "../errors.js";
-import type { JobKind } from "../jobs/run.js";
+import { SUBMITTABLE, type SubmittableKind } from "../jobs/kinds.js";
 import { inBasis } from "../money.js";
 import type { MonteCarloRequest, ProjectionView } from "../schemas.js";
 import { hashOf } from "../util.js";
@@ -117,40 +117,57 @@ export class SimulationService {
     return merged;
   }
 
+  /**
+   * Start a job. Everything that shapes the result is in `params` or in `monteCarlo` (settings the calculation
+   * reads from the plan instead of taking as a parameter), and the cache identity is made from exactly those,
+   * so a parameter cannot be passed on and forgotten in the hash.
+   */
   private submit(
-    kind: JobKind,
+    kind: SubmittableKind,
     planId: string,
     params: unknown,
-    cacheKind: "monte-carlo" | "historical" | "solver",
-    cacheable: boolean,
     actor: Actor,
+    o: { monteCarlo?: MonteCarloSettings | undefined; cacheable?: boolean } = {},
   ): JobView {
     const { input, plan, householdVersion } = this.inputFor(planId, { trace: "off" });
-    const cache = cacheable
-      ? { kind: cacheKind, hash: hashOf({ kind, params, hv: householdVersion }) }
-      : null;
+    const { monteCarlo, cacheable = true } = o;
     return this.jobs.submit({
       kind,
       planId,
       planVersion: plan.version,
-      input,
+      input: monteCarlo ? { ...input, plan: { ...input.plan, monteCarlo } } : input,
       params,
-      cache,
+      cache: cacheable
+        ? {
+            kind: SUBMITTABLE[kind].cache,
+            hash: this.identity(kind, params, householdVersion, monteCarlo),
+          }
+        : null,
       actor,
+    });
+  }
+
+  /** What makes two requests on one plan version the same calculation. */
+  private identity(
+    kind: SubmittableKind,
+    params: unknown,
+    householdVersion: number,
+    monteCarlo?: MonteCarloSettings,
+  ): string {
+    return hashOf({
+      kind,
+      params,
+      hv: householdVersion,
+      ...(monteCarlo ? { mc: monteCarlo } : {}),
     });
   }
 
   startMonteCarlo(planId: string, req: MonteCarloRequest, actor: Actor): JobView {
     const plan = this.plans.get(planId);
     const settings = this.mcSettings(plan, req.settings, req.randomSeed);
-    return this.submit(
-      "monte-carlo",
-      planId,
-      { settings, keepTrials: req.keepTrials },
-      "monte-carlo",
-      !req.randomSeed,
-      actor,
-    );
+    return this.submit("monte-carlo", planId, { settings, keepTrials: req.keepTrials }, actor, {
+      cacheable: !req.randomSeed,
+    });
   }
 
   /**
@@ -163,7 +180,7 @@ export class SimulationService {
     const settings = this.mcSettings(plan, undefined, false);
     const { householdVersion } = this.inputFor(planId, { trace: "off" });
     const params = { settings, keepTrials: false };
-    const hash = hashOf({ kind: "monte-carlo", params, hv: householdVersion });
+    const hash = this.identity("monte-carlo", params, householdVersion);
     return (this.cache.get(planId, plan.version, "monte-carlo", hash) as MonteCarloResult) ?? null;
   }
 
@@ -176,8 +193,6 @@ export class SimulationService {
       "historical",
       planId,
       { startYears: req.startYears, keepTrials: req.keepTrials ?? false },
-      "historical",
-      true,
       actor,
     );
   }
@@ -204,7 +219,7 @@ export class SimulationService {
             maxEvaluations: rest.maxEvaluations,
           }
         : { ...rest, monteCarlo: mc };
-    return this.submit(kind, planId, params, "solver", true, actor);
+    return this.submit(kind, planId, params, actor);
   }
 
   startGuardrails(
@@ -221,7 +236,7 @@ export class SimulationService {
         "the plan has no riskGuardrails; pass `guardrails` in the request or set them on the plan",
       );
     const monteCarlo = this.mcSettings(plan, req.monteCarlo, false);
-    return this.submit("guardrails", planId, { guardrails, monteCarlo }, "solver", true, actor);
+    return this.submit("guardrails", planId, { guardrails, monteCarlo }, actor);
   }
 
   // ----------------------------------------------------------------------------- insights
@@ -354,31 +369,17 @@ export class SimulationService {
   ): JobView {
     const plan = this.plans.get(basePlanId);
     const other = this.plans.get(otherPlanId);
-    const mc = this.mcSettings(plan, req.monteCarlo, false);
-    const { input, plan: stored, householdVersion } = this.inputFor(basePlanId, { trace: "off" });
-    const inputWithMc = { ...input, plan: { ...input.plan, monteCarlo: mc } };
-    return this.jobs.submit({
-      kind: "attribution",
-      planId: basePlanId,
-      planVersion: stored.version,
-      input: inputWithMc,
-      params: {
+    return this.submit(
+      "attribution",
+      basePlanId,
+      {
         otherPlan: { ...other, lineage: undefined },
         metric: req.metric,
         otherVersion: other.version,
       },
-      cache: {
-        kind: "solver",
-        hash: hashOf({
-          kind: "attribution",
-          other: other.id,
-          ov: other.version,
-          mc,
-          hv: householdVersion,
-        }),
-      },
       actor,
-    });
+      { monteCarlo: this.mcSettings(plan, req.monteCarlo, false) },
+    );
   }
 
   /** Candidate tax strategies (UK-first), ranked. Always a job: every candidate is a full projection. */
@@ -392,27 +393,16 @@ export class SimulationService {
   ): JobView {
     const plan = this.plans.get(planId);
     const objective = req.objective ?? "endNetWorthReal";
-    const { input, plan: stored, householdVersion } = this.inputFor(planId, { trace: "off" });
-    const mc = this.mcSettings(plan, undefined, false);
-    return this.jobs.submit({
-      kind: "tax-strategy",
+    return this.submit(
+      "tax-strategy",
       planId,
-      planVersion: stored.version,
-      input:
-        objective === "successRate" ? { ...input, plan: { ...input.plan, monteCarlo: mc } } : input,
-      params: { objective, ...(req.candidates ? { candidates: req.candidates } : {}) },
-      cache: {
-        kind: "solver",
-        hash: hashOf({
-          kind: "tax-strategy",
-          objective,
-          c: req.candidates,
-          hv: householdVersion,
-          mc,
-        }),
-      },
+      { objective, ...(req.candidates ? { candidates: req.candidates } : {}) },
       actor,
-    });
+      {
+        monteCarlo:
+          objective === "successRate" ? this.mcSettings(plan, undefined, false) : undefined,
+      },
+    );
   }
 
   /**
@@ -427,20 +417,13 @@ export class SimulationService {
   ): JobView {
     const plan = this.plans.get(planId);
     const request = RothConversionPlanRequest.parse(raw ?? {});
-    const { input, plan: stored, householdVersion } = this.inputFor(planId, { trace: "off" });
-    const mc = request.successRate ? this.mcSettings(plan, undefined, false) : null;
-    return this.jobs.submit({
-      kind: "roth-conversion-plan",
+    return this.submit(
+      "roth-conversion-plan",
       planId,
-      planVersion: stored.version,
-      input: mc ? { ...input, plan: { ...input.plan, monteCarlo: mc } } : input,
-      params: { request, maxEvaluations: request.maxEvaluations },
-      cache: {
-        kind: "solver",
-        hash: hashOf({ kind: "roth-conversion-plan", request, hv: householdVersion, mc }),
-      },
+      { request, maxEvaluations: request.maxEvaluations },
       actor,
-    });
+      { monteCarlo: request.successRate ? this.mcSettings(plan, undefined, false) : undefined },
+    );
   }
 
   /**
@@ -449,21 +432,14 @@ export class SimulationService {
    */
   startOptimisePlan(planId: string, raw: OptimisePlanRequestInput, actor: Actor): JobView {
     const request = OptimisePlanRequest.parse(raw);
-    const { input, plan: stored, householdVersion } = this.inputFor(planId, { trace: "off" });
     // Bad levers fail here, before a job is stored.
-    checkOptimisePlanRequest(input, request);
-    return this.jobs.submit({
-      kind: "optimise-plan",
+    checkOptimisePlanRequest(this.inputFor(planId, { trace: "off" }).input, request);
+    return this.submit(
+      "optimise-plan",
       planId,
-      planVersion: stored.version,
-      input,
-      params: { request, maxEvaluations: request.maxEvaluations },
-      cache: {
-        kind: "solver",
-        hash: hashOf({ kind: "optimise-plan", request, hv: householdVersion }),
-      },
+      { request, maxEvaluations: request.maxEvaluations },
       actor,
-    });
+    );
   }
 
   /** Strategies x metrics matrix (tax, legacy, chance of success, end net worth). A job: every row is a projection. */
@@ -473,30 +449,16 @@ export class SimulationService {
     actor: Actor,
   ): JobView {
     const plan = this.plans.get(planId);
-    const { input, plan: stored, householdVersion } = this.inputFor(planId, { trace: "off" });
-    const mc = this.mcSettings(plan, undefined, false);
-    return this.jobs.submit({
-      kind: "strategy-matrix",
+    return this.submit(
+      "strategy-matrix",
       planId,
-      planVersion: stored.version,
-      input,
-      params: {
+      {
         successRate: req.successRate !== false,
-        monteCarlo: mc,
+        monteCarlo: this.mcSettings(plan, undefined, false),
         ...(req.candidates ? { candidates: req.candidates } : {}),
       },
-      cache: {
-        kind: "solver",
-        hash: hashOf({
-          kind: "strategy-matrix",
-          c: req.candidates,
-          s: req.successRate,
-          hv: householdVersion,
-          mc,
-        }),
-      },
       actor,
-    });
+    );
   }
 
   /** How much income falls in each tax-rate band per year (needs a full-trace projection; computed here). */
@@ -586,8 +548,6 @@ export class SimulationService {
       "sensitivity",
       planId,
       { ...rest, monteCarlo: this.mcSettings(plan, monteCarlo, false) },
-      "solver",
-      true,
       actor,
     );
   }

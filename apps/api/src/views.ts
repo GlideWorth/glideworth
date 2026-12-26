@@ -18,6 +18,7 @@ import {
   type RothConversionPlan,
   type SimWarning,
   type StrategyComparison,
+  type StrategyMetricsMatrix,
   type ValueBasis,
   warningText,
   type YearNarrative,
@@ -578,7 +579,7 @@ export function compactPlan(plan: Plan, ctx: PlanViewContext = {}) {
 
 // ------------------------------------------------------------------------------------- insights
 
-type Detail = "summary" | "full";
+export type Detail = "summary" | "full";
 const line = (l: { label: string; amount: number; kind: string }) => ({
   label: l.label,
   amount: roundMoney(l.amount),
@@ -657,6 +658,16 @@ export function compactStrategies(c: StrategyComparison, detail: Detail = "summa
     ranked: c.ranked.slice(0, 6).map(row),
     ...(c.ranked.length > 6 ? { rankedTruncated: c.ranked.length } : {}),
     best: c.best ? { ...row(c.best), description: c.best.description, patch: c.best.patch } : null,
+  };
+}
+
+/** Strategies x metrics. `summary` leaves out each row's deltas: the scores and `best` already rank the rows. */
+export function compactStrategyMatrix(m: StrategyMetricsMatrix, detail: Detail = "summary") {
+  if (detail === "full") return m;
+  return {
+    columns: m.columns,
+    best: m.best,
+    rows: m.rows.map(({ deltas: _deltas, ...row }) => row),
   };
 }
 

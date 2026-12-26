@@ -121,7 +121,8 @@ The deterministic projection itself is `simulate_plan`. Monte Carlo uses a fixed
 runs agree and are cached.
 
 **Long jobs.** Monte Carlo, the solvers, `optimise_plan`, guardrails, tax strategy and sensitivity wait up to `wait` seconds
-(default 30). If the result is not ready they return a `jobId`; call `get_job` with that id and `wait: 60`.
+(default 30). If the result is not ready they return a `jobId`; call `get_job` with that id and `wait: 60`
+(and `detail: "full"` if you want everything).
 Fewer `trials` make a run faster and noisier.
 
 **Output size.** Tools return compact JSON. Pass `detail: "full"` only when you need everything.

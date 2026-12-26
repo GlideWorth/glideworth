@@ -263,6 +263,40 @@ describe("specific solvers (deterministic known answers)", () => {
     expect(r.details!.annualContribution as number).toBeCloseTo(20_000, -2);
   });
 
+  it("solveRequiredSavings: an unreachable target names the contribution, not the flow id", async () => {
+    const input = makeInput({
+      accounts: [{ id: "inv", name: "Investments", type: "taxable", owner: "me", balance: 0 }],
+      plan: {
+        leftover: { kind: "spend" },
+        expenses: [expense("liv", 40_000)],
+        flows: [
+          {
+            kind: "contribution",
+            id: "fl-401k",
+            name: "Workplace retirement",
+            owner: "me",
+            accountId: "inv",
+            range: { start: { kind: "planStart" }, end: { kind: "planEnd" } },
+            method: { kind: "amount", amount: { value: 1_000 }, frequency: "yearly" },
+          },
+        ],
+      },
+      years: 5,
+    });
+    const r = await solveRequiredSavings(
+      input,
+      { flowId: "fl-401k", targetSuccessRate: 0.9 },
+      { evaluate: async () => ({ successRate: 0 }) as never },
+    );
+    expect(r.status).toBe("infeasible");
+    expect(r.evaluations).toHaveLength(1);
+    expect(r.explanation).toBe(
+      "No multiple of the Workplace retirement contribution between 0× and 10× reaches a 90% chance of success.",
+    );
+    expect(r.explanation).not.toContain("fl-401k");
+    expect(r.explanation).not.toMatch(/\bflow\b/);
+  });
+
   it("solveRequiredPortfolio: 10k/yr for 20 years needs 200k invested", async () => {
     const input = makeInput({
       accounts: [{ id: "inv", name: "ISA", type: "uk-isa", owner: "me", balance: 100_000 }],

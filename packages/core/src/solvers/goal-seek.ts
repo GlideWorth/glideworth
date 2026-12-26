@@ -102,18 +102,25 @@ export async function goalSeek(
 
   const patch = main.value === null ? null : applyVariable(input, req.variable, main.value).patch;
   const verb = req.direction === "maximize" ? "Largest" : "Smallest";
-  const what = describeVariable(req.variable);
+  const what = describeVariable(req.variable, input);
   const goal = fmtTarget(req.objective, metric.target, input.household.currency);
+  const reached = req.objective.kind === "successRate" ? `a ${goal}` : goal;
   let explanation: string;
   switch (main.status) {
     case "infeasible":
-      explanation = `No ${what} between ${req.bounds.min} and ${req.bounds.max} achieves ${goal}.`;
+      explanation =
+        req.variable.kind === "flowScale"
+          ? `No ${what} between ${scaleBound(req.bounds.min)} and ${scaleBound(req.bounds.max)} reaches ${reached}.`
+          : `No ${what} between ${req.bounds.min} and ${req.bounds.max} achieves ${goal}.`;
       break;
     case "at-bound":
       explanation = `${goal} holds across the whole range; the ${req.direction === "maximize" ? "upper" : "lower"} bound ${main.value} is the answer (the true limit may lie beyond it).`;
       break;
-    default:
-      explanation = `${verb} ${what} that achieves ${goal}: ${round(main.value!)} (${evaluations.length} evaluations${main.status === "max-evaluations" ? ", stopped at the evaluation limit" : ""}).`;
+    default: {
+      const n = evaluations.length;
+      explanation = `${verb} ${what} that achieves ${goal}: ${round(main.value!)} (${n} ${n === 1 ? "evaluation" : "evaluations"}${main.status === "max-evaluations" ? ", stopped at the evaluation limit" : ""}).`;
+      break;
+    }
   }
   return {
     converged:
@@ -134,14 +141,21 @@ function round(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toPrecision(6);
 }
 
-function describeVariable(v: SolverVariable): string {
+/** A contribution scale, written the way the required-savings message quotes it ("10×"). */
+function scaleBound(v: number): string {
+  return `${round(v)}×`;
+}
+
+function describeVariable(v: SolverVariable, input: SimulationInput): string {
   switch (v.kind) {
     case "spendingScale":
       return "spending multiplier";
     case "milestoneMonth":
       return `month offset for milestone ${v.milestoneId}`;
-    case "flowScale":
-      return `contribution multiplier for flow ${v.flowId}`;
+    case "flowScale": {
+      const name = input.plan.flows.find((f) => f.id === v.flowId)?.name?.trim();
+      return name ? `multiple of the ${name} contribution` : "contribution multiplier";
+    }
     case "balanceScale":
       return "starting portfolio multiplier";
     case "path":

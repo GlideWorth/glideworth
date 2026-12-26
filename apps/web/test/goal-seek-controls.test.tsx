@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   commitGoalSeekTrials,
+  evaluationCountLabel,
   GoalSeekSearchStatus,
   type GoalSeekTrialsHandle,
   GoalSeekTrialsField,
@@ -135,6 +136,14 @@ describe("goal seek trials field", () => {
     const input = screen.getByLabelText("Trials per evaluation") as HTMLInputElement;
     typeDigits(input, "2000");
     expect(screen.getByText(/This many trials can take a few minutes/)).toBeTruthy();
+  });
+});
+
+describe("goal seek evaluation count", () => {
+  it("uses the singular only for one evaluation", () => {
+    expect(evaluationCountLabel(0)).toBe("0 evaluations");
+    expect(evaluationCountLabel(1)).toBe("1 evaluation");
+    expect(evaluationCountLabel(2)).toBe("2 evaluations");
   });
 });
 

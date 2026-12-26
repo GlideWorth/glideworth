@@ -18,10 +18,12 @@ import { CAP_YEARS, gratuityBreakdown, schemeValue } from "./engine/uae-gratuity
 import {
   FULL_STATE_PENSION,
   retirementRun,
+  runUkFire,
   UK_YEAR,
   ukFire,
   WEEKS_PER_YEAR,
 } from "./engine/uk-fire";
+import { money } from "./format";
 import { ukAges } from "./engine/uk-pension-age";
 import { renderResults } from "./render";
 import { SPECS } from "./specs";
@@ -220,6 +222,33 @@ describe("UK FIRE", () => {
     const sct = ukFire(fire({ region: "SCT" }));
     const i = eng.plan.ages.indexOf(eng.accessAge);
     expect(sct.plan.tax[i]).not.toBeCloseTo(eng.plan.tax[i]!, 0);
+  });
+
+  it("says the pension grows to the projected balance, not the amount the spending needs", async () => {
+    // Issue #293: at £0 spending the needed pension is £0, and the cards used to say it "grows to £0".
+    for (const spend of [0, 1, 30_000, 40_000]) {
+      const v = fire({ spend });
+      const f = ukFire(v);
+      const vm = await runUkFire(v);
+      const row = vm.charts[0]!.table!.rows.find((r) => r[0] === String(f.pensionFrom));
+      const projected = row![2]!;
+      const needed = vm.figures.find((fig) => fig.label.startsWith("Pension needed"))!;
+      const coast = vm.figures.find((fig) => fig.label === "Pension today for Coast FIRE")!;
+      expect(needed.detail).toContain(`it grows to ${projected} by ${f.pensionFrom}`);
+      expect(coast.detail).toContain(`grows to ${projected} by ${f.pensionFrom}`);
+      expect(needed.detail).not.toMatch(/grows to £0\b/);
+      expect(coast.detail).not.toMatch(/grows to £0\b/);
+      const neededAtStart = money(f.pensionNeededAtStart, "GBP");
+      if (neededAtStart !== projected) {
+        expect(needed.detail).not.toContain(`grows to ${neededAtStart}`);
+        expect(coast.detail).not.toContain(`grows to ${neededAtStart}`);
+      }
+    }
+    const none = await runUkFire(fire({ spend: 0 }));
+    expect(none.figures.find((fig) => fig.label.startsWith("Pension needed"))!.value).toBe("£0");
+    expect(none.figures.find((fig) => fig.label === "Pension today for Coast FIRE")!.value).toBe(
+      "£0",
+    );
   });
 
   it("no bridge when stopping at or after the pension age", async () => {

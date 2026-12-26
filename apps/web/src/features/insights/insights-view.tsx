@@ -68,6 +68,7 @@ import {
   GoalSeekSearchStatus,
   type GoalSeekTrialsHandle,
   GoalSeekTrialsField,
+  evaluationCountLabel,
 } from "./goal-seek-controls";
 import {
   DRIVERS,
@@ -523,7 +524,7 @@ function GoalSeekPanel({
               {r.achieved !== null ? (
                 <Badge tone="accent">{f.percent(r.achieved)} achieved</Badge>
               ) : null}
-              <Badge>{r.evaluations.length} evaluations</Badge>
+              <Badge>{evaluationCountLabel(r.evaluations.length)}</Badge>
             </div>
             <p className="text-[13px] text-ink-2">
               <PrivateText>{r.explanation}</PrivateText>

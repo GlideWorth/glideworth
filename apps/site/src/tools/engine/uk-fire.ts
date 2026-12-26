@@ -373,6 +373,17 @@ export function ukFire(v: Values): UkFireResult {
   };
 }
 
+/**
+ * Pension the year-by-year chart shows at `atAge`: the saving path until you stop work, then the
+ * plan's closing balance. This is the projected pot, not the pension the spending needs.
+ */
+function projectedPensionAt(f: UkFireResult, atAge: number): number {
+  const i = atAge - f.age;
+  const saving = f.retire - f.age;
+  if (i <= saving) return f.pensionPath[Math.max(0, i)] ?? 0;
+  return f.plan.pension[i - saving - 1] ?? 0;
+}
+
 /** Yearly averages of one phase of a retirement run (ages from `from` up to `to`, exclusive). */
 function phaseRow(
   p: RetirementRun,
@@ -415,9 +426,7 @@ export async function runUkFire(v: Values): Promise<ViewModel> {
   const isaLine = x.map((_, i) =>
     i <= saving ? (f.isaPath[i] ?? 0) : (f.plan.isa[i - saving - 1] ?? 0),
   );
-  const penLine = x.map((_, i) =>
-    i <= saving ? (f.pensionPath[i] ?? 0) : (f.plan.pension[i - saving - 1] ?? 0),
-  );
+  const penLine = x.map((a) => projectedPensionAt(f, a));
   const markers = [
     ...(retire > age ? [{ x: retire, label: `Stop work at ${retire}` }] : []),
     ...(accessAge > retire && accessAge < planTo
@@ -539,14 +548,14 @@ export async function runUkFire(v: Values): Promise<ViewModel> {
       {
         label: `Pension needed at ${retire}`,
         value: m(f.pensionNeededAtRetire),
-        detail: `You would have ${m(f.pensionAtRetire)}${f.pensionFrom > retire ? `; it grows to ${m(f.pensionNeededAtStart)} by ${f.pensionFrom}` : ""}`,
+        detail: `You would have ${m(f.pensionAtRetire)}${f.pensionFrom > retire ? `; it grows to ${m(projectedPensionAt(f, f.pensionFrom))} by ${f.pensionFrom}` : ""}`,
       },
       ...(f.pensionFrom > age
         ? [
             {
               label: "Pension today for Coast FIRE",
               value: m(f.pensionCoastToday),
-              detail: `Grows to ${m(f.pensionNeededAtStart)} by ${f.pensionFrom} with no more contributions`,
+              detail: `Your pension grows to ${m(projectedPensionAt(f, f.pensionFrom))} by ${f.pensionFrom}`,
             },
           ]
         : []),

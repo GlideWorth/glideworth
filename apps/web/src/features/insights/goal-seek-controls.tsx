@@ -60,6 +60,11 @@ export function trialsHint(
     : `${range} Every candidate uses the same random seed.`;
 }
 
+/** "1 evaluation", "2 evaluations". Zero and every count other than one are plural. */
+export function evaluationCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "evaluation" : "evaluations"}`;
+}
+
 /**
  * What the search is doing right now. `evals` is how many candidates have finished; trial progress
  * belongs to the one in flight, so the label counts that one ahead of `evals`.

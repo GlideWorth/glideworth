@@ -1,9 +1,9 @@
 /* oxlint-disable typescript/no-explicit-any -- tests probe arbitrary JSON responses */
 /** FX rates (multi-currency), strategy matrix and income by tax rate. */
+import { fxRateTo } from "@glideworth/core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { baseConverter, fxRateTo } from "../src/fx.js";
 import { createMcpServer } from "../src/mcp/server.js";
 import { type Harness, READ_KEY, setup } from "./helpers.js";
 
@@ -145,9 +145,6 @@ describe("FX rates", () => {
       fxRateTo([{ from: "USD", to: "GBP", rate: 0.8, annualDrift: 0 }], "GBP", "USD"),
     ).toBeCloseTo(1.25);
     expect(fxRateTo([], "GBP", "USD")).toBeNull();
-    const c = baseConverter({ fxRates: [] }, "USD");
-    expect(c.convert(100, "GBP")).toBe(100);
-    expect([...c.missing]).toEqual(["GBP"]);
 
     h = setup();
     const before = (
@@ -163,6 +160,15 @@ describe("FX rates", () => {
       await h.call("/api/v1/households/hh-sample/snapshots/record", { method: "POST", body: {} })
     ).json.netWorth as number;
     expect(after).toBeCloseTo(before + acct.balance, 0); // the account counts double
+
+    // Without the rate the account is left out, not counted as if a pound were a dollar.
+    await h.call(`${FX}/GBP-USD`, { method: "DELETE" });
+    const without = (
+      await h.call("/api/v1/households/hh-sample/snapshots/record", { method: "POST", body: {} })
+    ).json;
+    expect(without.netWorth).toBeCloseTo(before - acct.balance, 0);
+    // The snapshot still keeps the balance itself, in its own currency.
+    expect(without.accounts).toContainEqual({ accountId: acct.id, balance: acct.balance });
   });
 });
 

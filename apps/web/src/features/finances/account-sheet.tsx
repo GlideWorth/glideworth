@@ -1,4 +1,10 @@
-import { ACCOUNT_TYPE_INFO, Account, AccountBehaviour, type AccountType } from "@glideworth/core";
+import {
+  ACCOUNT_TYPE_INFO,
+  Account,
+  AccountBehaviour,
+  type AccountType,
+  fxRateTo,
+} from "@glideworth/core";
 import { Link } from "@tanstack/react-router";
 import { Archive, Copy, Plus, Trash2 } from "lucide-react";
 import { AppearancePicker } from "../../components/ui/appearance-picker";
@@ -12,7 +18,6 @@ import { FieldGrid, FormSection, Sheet, SheetClose, SheetContent } from "../../c
 import { Textarea } from "../../components/ui/textarea";
 import { toast } from "../../components/ui/toaster";
 import { formatMonth } from "../../lib/format";
-import { fxRateToBase } from "../../lib/fx-math";
 import { useViewMode } from "../../lib/view-mode";
 import { useFormat } from "../../lib/workspace";
 import { CurrencyPrompt, ItemCountryField } from "../crossborder/fields";
@@ -274,7 +279,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
             description={`As of ${formatMonth(doc.finances.asOf, f.locale)}${
               account.currency
                 ? (() => {
-                    const r = fxRateToBase(account.currency, doc.household.currency, rates);
+                    const r = fxRateTo(rates, account.currency, doc.household.currency);
                     return r === null
                       ? ` · no exchange rate to ${doc.household.currency} yet: add one under Exchange rates`
                       : ` · ${f.money(account.balance * r)} in ${doc.household.currency}`;
@@ -637,7 +642,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
             description={`As of ${formatMonth(doc.finances.asOf, f.locale)}${
               account.currency
                 ? (() => {
-                    const r = fxRateToBase(account.currency, doc.household.currency, rates);
+                    const r = fxRateTo(rates, account.currency, doc.household.currency);
                     return r === null
                       ? ` · no exchange rate to ${doc.household.currency} yet: add one under Exchange rates`
                       : ` · ${f.money(account.balance * r)} in ${doc.household.currency}`;

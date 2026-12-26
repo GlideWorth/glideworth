@@ -524,6 +524,10 @@ The insights contracts:
 - `applyPlanPatch` and `materializePlan` handle branching. The patch engine refuses the path
   segments `__proto__`, `constructor` and `prototype` (`ValidationError`), never reads or writes
   through inherited members (own properties only) and refuses patch values that contain those keys.
+- `financesPosition(finances, household, planRates?)` (`insights/position.ts`) is the only place that adds
+  up Current Finances: net worth, assets, liabilities, liquid, and totals by category and owner, in the
+  household currency. Archived items do not count, a currency with no rate is left out and listed in
+  `unpriced`, and liquidity is the engine's `isLiquid`. `snapshotOfFinances` is the progress snapshot of it.
 - `projectedTaxYears(input)` (`insights/tax-years.ts`) answers tax questions about a projection's years
   (band fill, marginal rate per income type, marginal progression) from the `TaxYearInput` the engine
   settled on. A result does not carry that input and it cannot be rebuilt from one, so nothing else

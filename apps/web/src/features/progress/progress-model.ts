@@ -1,9 +1,10 @@
 /** Progress snapshots: build from current finances, CSV in/out, ranges, deflators. */
 import {
-  ACCOUNT_TYPE_INFO,
+  type CurrentFinances,
   type GlideworthDocument,
   type ProgressSnapshot,
   type ProjectionResult,
+  snapshotOfFinances,
 } from "@glideworth/core";
 import { toCsv } from "../results/model";
 
@@ -11,34 +12,31 @@ export type SnapshotDraft = Omit<ProgressSnapshot, "id" | "householdId"> & { id?
 
 /** A snapshot of today's Current Finances (net worth, categories, per-entity balances). */
 export function snapshotFromFinances(doc: GlideworthDocument, date: string): SnapshotDraft {
-  const f = doc.finances;
-  const byCategory: Record<string, number> = {};
-  for (const a of f.accounts) {
-    const c = ACCOUNT_TYPE_INFO[a.type].drawdown;
-    byCategory[c] = (byCategory[c] ?? 0) + a.balance;
-  }
-  const realValue = f.realAssets.reduce((s, r) => s + r.currentValue, 0);
-  if (realValue) byCategory["real-assets"] = realValue;
-  const loans = f.realAssets.reduce((s, r) => s + (r.loan?.balance ?? 0), 0);
-  const debt = f.debts.reduce((s, d) => s + d.balance, 0);
-  if (loans) byCategory.loans = loans;
-  if (debt) byCategory.debt = debt;
-  const assets = f.accounts.reduce((s, a) => s + a.balance, 0) + realValue;
-  const liabilities = loans + debt;
+  return { date, source: "manual", ...snapshotOfFinances(doc.finances, doc.household) };
+}
+
+export interface BalanceUpdate {
+  accounts: { accountId: string; balance: number }[];
+  realAssets: { assetId: string; currentValue: number }[];
+  debts: { debtId: string; balance: number }[];
+  asOf?: string;
+  note?: string;
+}
+
+/** Current finances with an update's balances (and its as-of month) in place. */
+export function withBalances(finances: CurrentFinances, u: BalanceUpdate): CurrentFinances {
+  const acc = new Map(u.accounts.map((a) => [a.accountId, a.balance]));
+  const ast = new Map(u.realAssets.map((a) => [a.assetId, a.currentValue]));
+  const dbt = new Map(u.debts.map((d) => [d.debtId, d.balance]));
   return {
-    date,
-    source: "manual",
-    netWorth: assets - liabilities,
-    assets,
-    liabilities,
-    byCategory,
-    accounts: f.accounts.map((a) => ({ accountId: a.id, balance: a.balance })),
-    realAssets: f.realAssets.map((r) => ({
-      assetId: r.id,
-      value: r.currentValue,
-      loanBalance: r.loan?.balance ?? 0,
+    ...finances,
+    ...(u.asOf ? { asOf: u.asOf } : {}),
+    accounts: finances.accounts.map((a) => ({ ...a, balance: acc.get(a.id) ?? a.balance })),
+    realAssets: finances.realAssets.map((r) => ({
+      ...r,
+      currentValue: ast.get(r.id) ?? r.currentValue,
     })),
-    debts: f.debts.map((d) => ({ debtId: d.id, balance: d.balance })),
+    debts: finances.debts.map((d) => ({ ...d, balance: dbt.get(d.id) ?? d.balance })),
   };
 }
 

@@ -11,6 +11,8 @@ import {
   type AccountType,
   DEBT_TYPES,
   type Debt,
+  financesPosition,
+  fxRateTo,
   REAL_ASSET_TYPES,
   type RealAssetType,
 } from "@glideworth/core";
@@ -52,13 +54,7 @@ import { Tooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { countryLabel, quickAccountTypes } from "../../lib/countries";
 import { formatMonth } from "../../lib/format";
-import {
-  financesInBase,
-  fxRateToBase,
-  toBase,
-  unconvertedHoldings,
-  unconvertedSentence,
-} from "../../lib/fx-math";
+import { toBase, unconvertedSentence } from "../../lib/fx-math";
 import { useViewMode } from "../../lib/view-mode";
 import { useFormat, useWorkspace } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
@@ -73,7 +69,7 @@ import { ScopeProvider } from "../plan-editor/components/form";
 import { openPalette } from "../plan-editor/components/palette-store";
 import { newAccount, newDebt, newId, newRealAsset } from "../plan-editor/state/defaults";
 import { undo, useEditorStore } from "../plan-editor/state/doc-store";
-import { addMonths, monthsToPayoff, netWorth, ownerLabel } from "../plan-editor/state/finance-math";
+import { addMonths, monthsToPayoff, ownerLabel } from "../plan-editor/state/finance-math";
 import { type Intent, useConsumeIntent } from "../plan-editor/state/intent";
 import {
   ACCOUNT_CATEGORY_LABEL,
@@ -290,15 +286,12 @@ function NetWorthCard() {
   const readOnly = useUi((s) => s.readOnly);
   const f = useFormat();
   const rates = useNowFxRates();
-  const finances = useMemo(() => ({ ...doc.finances, fxRates: rates }), [doc.finances, rates]);
   const nw = useMemo(
-    () => netWorth(financesInBase(finances, doc.household.currency), doc.household),
-    [finances, doc.household],
+    () => financesPosition({ ...doc.finances, fxRates: rates }, doc.household),
+    [doc.finances, doc.household, rates],
   );
-  const leftOut = unconvertedSentence(
-    unconvertedHoldings(finances, doc.household.currency),
-    doc.household.currency,
-    (amount, currency) => f.moneyIn(amount, currency),
+  const leftOut = unconvertedSentence(nw.unpriced, doc.household.currency, (amount, currency) =>
+    f.moneyIn(amount, currency),
   );
   const parts = CATEGORY_ORDER.map((c, i) => ({
     c,
@@ -641,7 +634,7 @@ function AccountRow({
           {info.label} · {ownerLabel(doc.household, a.owner)}
           {a.institution ? ` · ${a.institution}` : ""}
           {a.currency ? ` · ${a.currency}` : ""}
-          {a.currency && fxRateToBase(a.currency, doc.household.currency, rates) === null
+          {a.currency && fxRateTo(rates, a.currency, doc.household.currency) === null
             ? " · not in the total"
             : ""}
           {(a.jurisdiction ?? info.country ?? doc.household.location.country) !==
@@ -869,7 +862,7 @@ function AssetsCard({
                     ? ` · loan ${f.moneyIn(a.loan.balance, a.currency ?? f.currency, true)}`
                     : ""}
                   {a.currency ? ` · ${a.currency}` : ""}
-                  {a.currency && fxRateToBase(a.currency, doc.household.currency, rates) === null
+                  {a.currency && fxRateTo(rates, a.currency, doc.household.currency) === null
                     ? " · not in the total"
                     : ""}
                   {a.country && a.country !== doc.household.location.country
@@ -1072,7 +1065,7 @@ function DebtsCard({
                     {f.percent(d.interest.apr, 2)} ·{" "}
                     {f.moneyIn(d.monthlyPayment.value, d.currency ?? f.currency)}/mo ·{" "}
                     {payoff(d.balance, d.interest.apr, d.monthlyPayment.value)}
-                    {d.currency && fxRateToBase(d.currency, doc.household.currency, rates) === null
+                    {d.currency && fxRateTo(rates, d.currency, doc.household.currency) === null
                       ? " · not in the total"
                       : ""}
                     {d.country && d.country !== doc.household.location.country

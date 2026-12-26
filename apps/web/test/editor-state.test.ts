@@ -13,7 +13,7 @@ import {
   RealAsset,
   simulate,
 } from "@glideworth/core";
-import { createSampleDocument, createUkSampleDocument } from "@glideworth/core/samples";
+import { createSampleDocument } from "@glideworth/core/samples";
 import { beforeEach, describe, expect, it } from "vitest";
 import { scoreCommand } from "../src/features/plan-editor/components/command-palette";
 import {
@@ -46,9 +46,7 @@ import {
 import {
   addMonths,
   monthsToPayoff,
-  netWorth,
   paymentFor,
-  ukPensionLocked,
 } from "../src/features/plan-editor/state/finance-math";
 import { EXPENSE_TYPES, INCOME_TYPES } from "../src/features/plan-editor/state/labels";
 import { deepEqual, merge3 } from "../src/features/plan-editor/state/merge";
@@ -286,28 +284,6 @@ describe("finance maths", () => {
     expect(monthsToPayoff(200_000, 0.045, pay)).toBe(300);
     expect(monthsToPayoff(10_000, 0.12, 50)).toBeNull(); // payment below interest
     expect(monthsToPayoff(1200, 0, 100)).toBe(12);
-  });
-  it("net worth splits by category and subtracts loans and debts", () => {
-    const nw = netWorth(doc.finances);
-    expect(nw.netWorth).toBeCloseTo(nw.assets - nw.liabilities);
-    expect(nw.byCategory["real-assets"]).toBe(585_000);
-    expect(nw.liabilities).toBe(342_000 + 12_600);
-  });
-  it("keeps UK pensions out of liquid net worth before the minimum pension age (as the engine does)", () => {
-    const uk = createUkSampleDocument();
-    const pensions = uk.finances.accounts
-      .filter((a) => ["uk-sipp", "uk-workplace-pension", "uk-pension"].includes(a.type))
-      .reduce((s, a) => s + a.balance, 0);
-    expect(pensions).toBeGreaterThan(0);
-    const withRules = netWorth(uk.finances, uk.household);
-    const naive = netWorth(uk.finances);
-    expect(naive.liquid - withRules.liquid).toBeCloseTo(pensions);
-    // Old enough: the pensions count again.
-    const older = { people: uk.household.people.map((p) => ({ ...p, birthMonth: "1960-01" })) };
-    expect(netWorth(uk.finances, older).liquid).toBeCloseTo(naive.liquid);
-    expect(ukPensionLocked("1972-06", "2027-05")).toBe(true); // 54
-    expect(ukPensionLocked("1972-06", "2027-06")).toBe(false); // 55, before April 2028
-    expect(ukPensionLocked("1974-06", "2029-06")).toBe(true); // 55 after April 2028: needs 57
   });
   it("adds months across years", () => {
     expect(addMonths("2026-11", 3)).toBe("2027-02");

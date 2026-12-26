@@ -4,6 +4,7 @@
  * otherwise, so the renderer formats with Intl.
  */
 import {
+  financesPosition,
   type GlideworthDocument,
   type MoneyMeasure,
   type Plan,
@@ -66,10 +67,11 @@ export interface ReportData {
   series: ReportSeries[];
   /** Year-by-year table (every `tableEvery` years plus the final year). */
   table: Table;
+  /** Rows are in their own currency (`currency` when it is not the household's), totals in the household's. */
   currentFinances: {
-    accounts: { name: string; type: string; owner: string; balance: number }[];
-    realAssets: { name: string; type: string; value: number; loan: number }[];
-    debts: { name: string; balance: number }[];
+    accounts: { name: string; type: string; owner: string; balance: number; currency?: string }[];
+    realAssets: { name: string; type: string; value: number; loan: number; currency?: string }[];
+    debts: { name: string; balance: number; currency?: string }[];
     totals: {
       accounts: number;
       realAssets: number;
@@ -199,10 +201,11 @@ export function buildReportData(
   const fullTable = yearByYearTable(result, { basis, labels });
   const rows = fullTable.rows.filter((_, i) => i % every === 0 || i === periods.length - 1);
 
-  const loanTotal = doc.finances.realAssets.reduce((s, a) => s + (a.loan?.balance ?? 0), 0);
-  const accountsTotal = doc.finances.accounts.reduce((s, a) => s + a.balance, 0);
-  const assetsTotal = doc.finances.realAssets.reduce((s, a) => s + a.currentValue, 0);
-  const debtsTotal = doc.finances.debts.reduce((s, d) => s + d.balance, 0);
+  const position = financesPosition(doc.finances, doc.household, plan.assumptions.fxRates);
+  const live = <T extends { archived?: boolean | undefined }>(items: readonly T[]) =>
+    items.filter((x) => !x.archived);
+  const foreign = (currency: string | undefined) =>
+    currency && currency !== doc.household.currency ? { currency } : {};
   const personName = (id: string): string => (id === "joint" ? "Joint" : (labels[id] ?? id));
 
   const assumptions: ReportAssumption[] = [
@@ -251,25 +254,31 @@ export function buildReportData(
     series,
     table: { ...fullTable, rows },
     currentFinances: {
-      accounts: doc.finances.accounts.map((a) => ({
+      accounts: live(doc.finances.accounts).map((a) => ({
         name: a.name,
         type: a.type,
         owner: personName(a.owner),
         balance: a.balance,
+        ...foreign(a.currency),
       })),
-      realAssets: doc.finances.realAssets.map((a) => ({
+      realAssets: live(doc.finances.realAssets).map((a) => ({
         name: a.name,
         type: a.type,
         value: a.currentValue,
         loan: a.loan?.balance ?? 0,
+        ...foreign(a.currency),
       })),
-      debts: doc.finances.debts.map((d) => ({ name: d.name, balance: d.balance })),
+      debts: live(doc.finances.debts).map((d) => ({
+        name: d.name,
+        balance: d.balance,
+        ...foreign(d.currency),
+      })),
       totals: {
-        accounts: accountsTotal,
-        realAssets: assetsTotal,
-        loans: loanTotal,
-        debts: debtsTotal,
-        netWorth: accountsTotal + assetsTotal - loanTotal - debtsTotal,
+        accounts: position.accounts,
+        realAssets: position.realAssets,
+        loans: position.loans,
+        debts: position.debts,
+        netWorth: position.netWorth,
       },
     },
     income: plan.income.map((e) => ({
@@ -288,6 +297,10 @@ export function buildReportData(
     })),
     assumptions,
     caveats: [
+      ...position.unpriced.map(
+        (u) =>
+          `Today's totals leave out holdings in ${u.currency}: it has no exchange rate to ${doc.household.currency}.`,
+      ),
       ...STANDING_CAVEATS,
       ...(result.meta.strict
         ? []

@@ -860,8 +860,9 @@ needs an FX pair (either direction) in `CurrentFinances.fxRates`; plans can over
 | `DELETE /households/{id}/fx-rates/{FROM-TO}`                        | remove one pair (`GBP-USD`)                                                                                                                        |
 
 All honour `If-Match` (the household version) and bump it. Progress snapshots, check-in net worth and the MCP
-`get_household` totals convert foreign items with these rates (a missing pair counts at 1 and is reported;
-the engine itself refuses such a plan).
+`get_household` totals convert foreign items with these rates; check-ins put the plan's own rates first. Items in
+a currency with no rate are left out of the totals, and the MCP totals name the currency in `missingFxRates`; the
+engine itself refuses such a plan.
 
 ## More analysis
 

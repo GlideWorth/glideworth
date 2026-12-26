@@ -21,7 +21,8 @@ currency, makes the exchange rate an explicit assumption, and lets you test what
   that moves it each year. A plan can override a pair or add drift in its own assumptions.
 - **The engine reports in the base currency** and keeps the original amount alongside, so you can see both.
 - **Progress snapshots, check-in net worth and the totals** the API reports convert foreign items with these
-  rates. A missing pair counts at 1 and is reported; the engine itself refuses to run a plan with a missing pair.
+  rates. Items in a currency with no pair are left out of the total and named; the engine itself
+  refuses to run a plan with a missing pair.
 - **Tax is worked out in the tax country's currency,** using your rates, so a plan with items in other currencies
   needs a rate for every currency involved. The audit lists any that are missing.
 

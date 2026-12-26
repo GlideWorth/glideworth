@@ -1,4 +1,4 @@
-import type { GlideworthDocument, ProgressSnapshot } from "@glideworth/core";
+import { financesPosition, type GlideworthDocument, type ProgressSnapshot } from "@glideworth/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { applyHistoryPlan } from "@glideworth/importers";
 import { Camera, Download, Pencil, Plus, Trash2, Upload, Wallet } from "lucide-react";
@@ -43,6 +43,7 @@ import {
   type HistoryImportRequest,
 } from "./history-import-dialog";
 import {
+  type BalanceUpdate,
   deflatorFor,
   projectionPoints,
   RANGES,
@@ -51,8 +52,9 @@ import {
   type SnapshotDraft,
   snapshotFromFinances,
   todayIso,
+  withBalances,
 } from "./progress-model";
-import { type BalanceUpdate, UpdateBalancesSheet } from "./update-balances-sheet";
+import { UpdateBalancesSheet } from "./update-balances-sheet";
 
 function useSnapshotActions() {
   const qc = useQueryClient();
@@ -110,22 +112,7 @@ function useSnapshotActions() {
         return;
       }
       // Offline sample: apply to this session's workspace and record the snapshot locally.
-      const acc = new Map(u.accounts.map((a) => [a.accountId, a.balance]));
-      const ast = new Map(u.realAssets.map((a) => [a.assetId, a.currentValue]));
-      const dbt = new Map(u.debts.map((d) => [d.debtId, d.balance]));
-      const finances = {
-        ...doc.finances,
-        ...(u.asOf ? { asOf: u.asOf } : {}),
-        accounts: doc.finances.accounts.map((a) =>
-          acc.has(a.id) ? { ...a, balance: acc.get(a.id)! } : a,
-        ),
-        realAssets: doc.finances.realAssets.map((a) =>
-          ast.has(a.id) ? { ...a, currentValue: ast.get(a.id)! } : a,
-        ),
-        debts: doc.finances.debts.map((d) =>
-          dbt.has(d.id) ? { ...d, balance: dbt.get(d.id)! } : d,
-        ),
-      };
+      const finances = withBalances(doc.finances, u);
       const snap = {
         ...snapshotFromFinances({ ...doc, finances }, todayIso()),
         ...(u.note ? { note: u.note } : {}),
@@ -368,13 +355,13 @@ export function ProgressView() {
         if (proj) {
           const lo = from ?? first?.date ?? "0000";
           const hi = latest ? latest.date : "9999";
-          const startFin = doc?.plans.find((x) => x.id === overlayId)?.startingConditions;
+          const overlayPlan = doc?.plans.find((x) => x.id === overlayId);
+          const startFin = overlayPlan?.startingConditions;
           const fin = startFin?.kind === "snapshot" ? startFin.finances : doc?.finances;
-          const startNw = fin
-            ? fin.accounts.reduce((a, x) => a + x.balance, 0) +
-              fin.realAssets.reduce((a, r) => a + r.currentValue - (r.loan?.balance ?? 0), 0) -
-              fin.debts.reduce((a, d) => a + d.balance, 0)
-            : null;
+          const startNw =
+            doc && fin
+              ? financesPosition(fin, doc.household, overlayPlan?.assumptions.fxRates).netWorth
+              : null;
           const pp = [
             ...(startNw !== null
               ? [{ date: `${proj.meta.startMonth}-01`, nominal: startNw, priceIndex: 1 }]

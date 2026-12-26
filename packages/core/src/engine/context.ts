@@ -391,7 +391,10 @@ export function accountInfo(def: Account): AccountTypeInfo {
 }
 
 /** The person an owner refers to (joint -> primary while alive, else the survivor). */
-export function ownerPerson(ctx: EngineContext, owner: string): PersonState {
+export function ownerPerson(
+  ctx: Pick<EngineContext, "people" | "deceased">,
+  owner: string,
+): PersonState {
   const direct = ctx.people.find((x) => x.id === owner);
   if (direct) return direct;
   const primary = ctx.people.find((x) => x.role === "primary")!;

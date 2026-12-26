@@ -2,7 +2,7 @@ import { ACCOUNT_TYPE_INFO, type Household } from "@glideworth/core";
 import { createUkSampleDocument } from "@glideworth/core/samples";
 import { describe, expect, it } from "vitest";
 import { measureOfRef } from "../src/features/builder/builder-model";
-import { foreignCurrencies, hasPair, missingFxCurrencies } from "../src/features/currency/fx";
+import { hasPair, missingFxCurrencies } from "../src/features/currency/fx";
 import { describeRejection } from "../src/features/plan-editor/state/sync";
 import { buildPlanFromTemplate } from "../src/features/plans/templates";
 import { describeAction } from "../src/features/settings/people-section";
@@ -14,13 +14,7 @@ import {
   planSettingsFor,
   simplificationsFor,
 } from "../src/lib/countries";
-import {
-  financesInBase,
-  fxRateToBase,
-  toBase,
-  unconvertedHoldings,
-  unconvertedSentence,
-} from "../src/lib/fx-math";
+import { toBase, unconvertedSentence } from "../src/lib/fx-math";
 
 const household = (country: string, region?: string): Household =>
   ({
@@ -116,47 +110,20 @@ describe("countries come from core", () => {
 describe("multi-currency helpers", () => {
   const rates = [{ from: "USD", to: "GBP", rate: 0.8, annualDrift: 0 }];
   it("converts through a direct or an inverse pair", () => {
-    expect(fxRateToBase("USD", "GBP", rates)).toBe(0.8);
-    expect(fxRateToBase("GBP", "USD", rates)).toBeCloseTo(1.25, 10);
-    expect(fxRateToBase(undefined, "GBP", rates)).toBe(1);
-    expect(fxRateToBase("EUR", "GBP", rates)).toBeNull();
+    expect(toBase(1, "GBP", "USD", rates)).toBeCloseTo(1.25, 10);
+    expect(toBase(1, undefined, "GBP", rates)).toBe(1);
+    expect(toBase(1, "EUR", "GBP", rates)).toBeNull();
     expect(toBase(100, "USD", "GBP", rates)).toBe(80);
     expect(hasPair(rates, "USD", "GBP")).toBe(true);
   });
-  it("totals current finances in the base currency", () => {
-    const doc = createUkSampleDocument();
-    const fin = {
-      ...doc.finances,
-      fxRates: rates,
-      accounts: [{ ...doc.finances.accounts[0]!, balance: 1000, currency: "USD" }],
-    };
-    expect(financesInBase(fin, "GBP").accounts[0]!.balance).toBe(800);
-    expect(foreignCurrencies({ household: doc.household, finances: fin })).toEqual(["USD"]);
-  });
-  it("leaves a foreign balance out of the total when no rate converts it", () => {
-    const doc = createUkSampleDocument();
-    const gbp = doc.finances.accounts.reduce((s, a) => s + a.balance, 0);
-    const fin = {
-      ...doc.finances,
-      accounts: [
-        ...doc.finances.accounts,
-        {
-          ...doc.finances.accounts[0]!,
-          id: "usd-cash",
-          name: "Current account",
-          balance: 12_000,
-          currency: "USD",
-        },
-      ],
-    };
+  it("names the holdings a total left out", () => {
     expect(toBase(12_000, "USD", "GBP", [])).toBeNull();
-    const converted = financesInBase(fin, "GBP");
-    expect(converted.accounts.find((a) => a.id === "usd-cash")!.balance).toBe(0);
-    expect(converted.accounts.reduce((s, a) => s + a.balance, 0)).toBe(gbp);
-    expect(unconvertedHoldings(fin, "GBP")).toEqual([{ currency: "USD", amount: 12_000 }]);
-    expect(unconvertedSentence(unconvertedHoldings(fin, "GBP"), "GBP", (n, c) => `${c} ${n}`)).toBe(
-      "USD 12000 is not included: USD has no exchange rate to GBP.",
+    const said = unconvertedSentence(
+      [{ currency: "USD", amount: 12_000 }],
+      "GBP",
+      (n, c) => `${c} ${n}`,
     );
+    expect(said).toBe("USD 12000 is not included: USD has no exchange rate to GBP.");
   });
   it("does not treat a currency as missing when the plan already supplies its rate", () => {
     const plan = [{ from: "USD", to: "GBP", rate: 0.78, annualDrift: 0 }];

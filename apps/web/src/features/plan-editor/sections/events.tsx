@@ -114,8 +114,8 @@ import { type Issues, useIssues, validate } from "../state/validation";
 import { InflationCategorySelect } from "./assumption-extras";
 import { changedHidden, hiddenHasError, MoreOptions } from "../components/more-options";
 import { useViewMode } from "../../../lib/view-mode";
-import { type FxRate, mergeFxRates } from "@glideworth/core";
-import { toBase, type UnconvertedHolding, unconvertedSentence } from "../../../lib/fx-math";
+import { type FxRate, mergeFxRates, type UnpricedHolding } from "@glideworth/core";
+import { toBase, unconvertedSentence } from "../../../lib/fx-math";
 
 type Kind = "income" | "expense";
 type AnyEvent = IncomeEvent | ExpenseEvent;
@@ -321,7 +321,7 @@ export function eventsTotalNow(
   items: readonly AnyEvent[],
   income: readonly IncomeEvent[],
   opts: { tctx: TimeContext; base: string; rates: readonly FxRate[] },
-): { total: number; unconverted: UnconvertedHolding[] } {
+): { total: number; unconverted: UnpricedHolding[] } {
   const { tctx, base, rates } = opts;
   let total = 0;
   const missing = new Map<string, number>();

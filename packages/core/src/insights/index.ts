@@ -50,5 +50,6 @@ export {
 export * from "./result-change.js";
 export * from "./scenarios.js";
 export * from "./partner-summary.js";
+export * from "./position.js";
 export * from "./financial-independence.js";
 export * from "./tax-years.js";

@@ -193,19 +193,19 @@ describe("current-finance totals in the household currency", () => {
     expect(firstYear / summary.finances.netWorth).toBeLessThan(1.1);
   });
 
-  it("reports a missing rate in both tools and counts that currency at 1, as get_household always has", async () => {
+  it("reports a missing rate in both tools and leaves that currency out of the totals", async () => {
     const householdId = load(multiCurrencyDocument(false));
     const c = await client();
     const summary = await call(c, "get_plan_summary", { planId: UK_SAMPLE_PLAN_ID });
     const household = await call(c, "get_household", { householdId });
 
-    // USD now has no rate: 50,000 and 10,000 count as 50,000 and 10,000.
+    // USD now has no rate: the 50,000 savings and the 10,000 loan count on neither side.
     expect(summary.finances).toMatchObject({
       currency: "GBP",
-      accounts: 251_000 + 20_000 + 50_000,
+      accounts: 251_000 + 20_000,
       realAssets: 400_000,
-      liabilities: 100_000 + 10_000,
-      netWorth: 321_000 + 400_000 - 110_000,
+      liabilities: 100_000,
+      netWorth: 271_000 + 400_000 - 100_000,
       missingFxRates: ["USD"],
     });
     expect(household.missingFxRates).toEqual(["USD"]);

@@ -10,7 +10,10 @@
  */
 import {
   type Actor,
+  financesPosition,
+  type FinancesPosition,
   financialIndependence,
+  fxRateTo,
   GoalSeekRequest,
   type MonteCarloResult,
   PatchOp,
@@ -19,7 +22,6 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { allows, type Principal, type Scope } from "../auth.js";
 import { ApiError, describeError } from "../errors.js";
-import { fxRateTo, householdTotals } from "../fx.js";
 import { findUnsafeInput } from "../security.js";
 import {
   BalanceHistoryImportBody,
@@ -113,6 +115,9 @@ const DISPLAY_SOURCES = [
 const asText = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value) }],
 });
+/** Currencies the totals leave out because no rate converts them (omitted when there are none). */
+const missingRates = (p: FinancesPosition) =>
+  p.unpriced.length ? { missingFxRates: p.unpriced.map((u) => u.currency) } : {};
 /** What an agent should do next, by error code: errors that say how to recover get recovered from. */
 const HINTS: Record<string, string> = {
   NOT_FOUND:
@@ -618,7 +623,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
               if (v) out[`${k}InBase`] = roundMoney(v * r);
           return out;
         };
-        const totals = householdTotals(f, base);
+        const totals = financesPosition(f, rec.household);
         const keep = (i: { archived?: boolean }) => includeArchived || !i.archived;
         const archived = (i: { archived?: boolean }) => (i.archived ? { archived: true } : {});
         const accounts = f.accounts.filter(keep);
@@ -684,7 +689,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
                 })),
               }
             : {}),
-          ...(totals.missingFxRates.length ? { missingFxRates: totals.missingFxRates } : {}),
+          ...missingRates(totals),
         };
       },
     );
@@ -997,7 +1002,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           outcome = { error: forAssistant(describeError(err)) };
         }
         const f = hh.finances;
-        const totals = householdTotals(f, hh.household.currency);
+        const totals = financesPosition(f, hh.household);
         return {
           plan: compactPlan(plan, planViewContext(hh)),
           finances: {
@@ -1008,7 +1013,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
             realAssets: roundMoney(totals.realAssets),
             liabilities: roundMoney(totals.liabilities),
             netWorth: roundMoney(totals.netWorth),
-            ...(totals.missingFxRates.length ? { missingFxRates: totals.missingFxRates } : {}),
+            ...missingRates(totals),
             note: "Today's money in the household currency (foreign items converted with the FX rates). Account-level detail: get_household.",
           },
           outcome,

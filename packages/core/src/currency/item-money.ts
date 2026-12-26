@@ -213,9 +213,10 @@ export function fxRateTo(
 ): number | null {
   if (!currency || currency === base) return 1;
   const direct = rates?.find((r) => r.from === currency && r.to === base);
-  if (direct) return direct.rate;
+  // A rate being typed can be 0 for a moment; it converts nothing, like a missing one.
+  if (direct && direct.rate > 0) return direct.rate;
   const inverse = rates?.find((r) => r.from === base && r.to === currency);
-  return inverse ? 1 / inverse.rate : null;
+  return inverse && inverse.rate > 0 ? 1 / inverse.rate : null;
 }
 
 /**

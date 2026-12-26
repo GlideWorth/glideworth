@@ -32,7 +32,7 @@ export function personBirth(ctx: Pick<EngineContext, "people">, personId: string
 }
 
 export function dependentBirth(
-  ctx: Pick<EngineContext, "household">,
+  ctx: Pick<DateContext, "household">,
   dependentId: string,
 ): MonthIndex {
   const d = ctx.household.dependents.find((x) => x.id === dependentId);
@@ -40,8 +40,18 @@ export function dependentBirth(
   return parseMonth(d.birthMonth);
 }
 
+/** What resolving a DateRef needs from the engine: the plan's span, birth months and milestone months. */
+export interface DateContext extends Pick<EngineContext, "start" | "endExclusive" | "people"> {
+  household: Pick<EngineContext["household"], "dependents">;
+  milestones: {
+    get(
+      id: string,
+    ): { def: Pick<Milestone, "enabled">; month: MilestoneState["month"] } | undefined;
+  };
+}
+
 /** Resolve a DateRef to a month index, null (never) or 'pending' (milestone not yet resolved). */
-export function resolveRef(ctx: EngineContext, ref: DateRef): Resolved {
+export function resolveRef(ctx: DateContext, ref: DateRef): Resolved {
   switch (ref.kind) {
     case "never":
       return null;

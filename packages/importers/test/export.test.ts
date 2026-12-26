@@ -257,6 +257,30 @@ describe("printable report data", () => {
     );
   });
 
+  it("totals today's finances in the household currency, without archived items", () => {
+    const mixed = structuredClone(doc);
+    const { accounts } = mixed.finances;
+    const base = accounts.reduce((s, a) => s + a.balance, 0);
+    const like = accounts[0]!;
+    accounts.push(
+      { ...like, id: "acc-eur", name: "Euro savings", balance: 10_000, currency: "EUR" },
+      { ...like, id: "acc-jpy", name: "Yen savings", balance: 1_000_000, currency: "JPY" },
+      { ...like, id: "acc-old", name: "Closed", balance: 5_000, archived: true },
+    );
+    mixed.finances.fxRates = [
+      { from: "EUR", to: mixed.household.currency, rate: 1.1, annualDrift: 0 },
+    ];
+    const r = buildReportData(mixed, mixed.plans[0]!.id, result);
+    expect(r.currentFinances.totals.accounts).toBeCloseTo(base + 11_000);
+    const rows = Object.fromEntries(r.currentFinances.accounts.map((a) => [a.name, a]));
+    expect(rows["Euro savings"]).toMatchObject({ balance: 10_000, currency: "EUR" });
+    expect(rows[like.name]!.currency).toBeUndefined();
+    expect(rows.Closed).toBeUndefined();
+    // The yen has no rate: left out, and the report says so.
+    expect(r.caveats.filter((c) => c.includes("JPY"))).toHaveLength(1);
+    expect(report.caveats.some((c) => c.includes("no exchange rate"))).toBe(false);
+  });
+
   it("never claims certainty: standing caveats are always present", () => {
     expect(report.caveats.length).toBeGreaterThanOrEqual(3);
     expect(report.caveats.join(" ")).toMatch(/not .*advice/i);

@@ -19,6 +19,7 @@ import {
   type Actor,
   type CurrentFinances,
   DOCUMENT_APP,
+  financesPosition,
   fiYearOf,
   type HeadlineValues,
   type Household,
@@ -38,7 +39,6 @@ import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { notifications, planHealth, planVersions, scheduleConfig } from "../db/schema.js";
 import { ApiError, notFound } from "../errors.js";
-import { baseConverter } from "../fx.js";
 import { toTodaysMoney } from "../money.js";
 import { newId, nowIso } from "../util.js";
 import type { ServiceCtx } from "./context.js";
@@ -374,15 +374,10 @@ export class CheckinsService {
     }
   }
 
-  private netWorthNow(householdId: string): number {
-    const { finances, household } = this.households.get(householdId);
-    const { convert } = baseConverter(finances, household.currency);
-    let nw = 0;
-    for (const a of finances.accounts) if (!a.archived) nw += convert(a.balance, a.currency);
-    for (const r of finances.realAssets)
-      if (!r.archived) nw += convert(r.currentValue - (r.loan?.balance ?? 0), r.currency);
-    for (const d of finances.debts) if (!d.archived) nw -= convert(d.balance, d.currency);
-    return nw;
+  /** Net worth today at the rates the plan projects with, to hold against the plan's own path. */
+  private netWorthNow(plan: Plan): number {
+    const { finances, household } = this.households.get(plan.householdId);
+    return financesPosition(finances, household, plan.assumptions.fxRates).netWorth;
   }
 
   private state(
@@ -448,7 +443,7 @@ export class CheckinsService {
       ? await this.monteCarlo(plan, cfg.monteCarloTrials, actor)
       : { rate: null, trials: 0, seed: null, error: undefined };
     const st = this.state(plan, result);
-    const actual = this.netWorthNow(plan.householdId);
+    const actual = this.netWorthNow(plan);
     const prevBody = previous ? this.bodyOf(previous.id) : null;
     const planned = plannedNow(
       prevBody?.netWorthPath ?? st.netWorthPath,
@@ -692,7 +687,7 @@ export class CheckinsService {
         result = null;
       }
       const st = this.state(plan, result);
-      const actual = this.netWorthNow(plan.householdId);
+      const actual = this.netWorthNow(plan);
       const planned = plannedNow(
         baseline ? this.bodyOf(baseline.id).netWorthPath : st.netWorthPath,
         baseline?.actualNetWorth != null

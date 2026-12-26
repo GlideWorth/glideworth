@@ -1,5 +1,4 @@
 import {
-  ACCOUNT_TYPE_INFO,
   Account,
   type Actor,
   CurrentFinances,
@@ -21,6 +20,7 @@ import {
   type ProgressSnapshotInput,
   RealAsset,
   SCHEMA_VERSION,
+  snapshotOfFinances,
 } from "@glideworth/core";
 import {
   type HistoryIssue,
@@ -33,7 +33,6 @@ import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
 import { households, plans, progressSnapshots } from "../db/schema.js";
 import { ApiError, conflict, notFound } from "../errors.js";
-import { baseConverter } from "../fx.js";
 import { clone, mergePatch, newId, nowIso } from "../util.js";
 import type { ServiceCtx } from "./context.js";
 import type { BalanceHistoryImportResult } from "./history.js";
@@ -151,61 +150,19 @@ export const SnapshotCreate = z
   .meta({ id: "SnapshotCreate" });
 export type SnapshotCreate = z.infer<typeof SnapshotCreate>;
 
-/** Build a progress snapshot from CurrentFinances (used for "record now" and auto-snapshots). */
-export function snapshotFromFinances(
-  householdId: string,
-  finances: CurrentFinances,
+/** A progress snapshot of a household's current finances (used for "record now" and auto-snapshots). */
+function snapshotNow(
+  { household, finances }: Pick<HouseholdRecord, "household" | "finances">,
   date: string,
   source: ProgressSnapshot["source"],
   note?: string,
-  baseCurrency?: string,
 ): ProgressSnapshotInput {
-  // Foreign-currency items are converted to the household currency (no-op for a single-currency household).
-  const base = baseCurrency ?? "";
-  const fx = baseConverter(finances, base);
-  const conv = (v: number, c: string | undefined) => (base ? fx.convert(v, c) : v);
-  const byCategory: Record<string, number> = {};
-  let assets = 0;
-  let liabilities = 0;
-  for (const a of finances.accounts) {
-    if (a.archived) continue;
-    const cat = ACCOUNT_TYPE_INFO[a.type].drawdown;
-    const bal = conv(a.balance, a.currency);
-    byCategory[cat] = (byCategory[cat] ?? 0) + bal;
-    assets += bal;
-  }
-  let realAssetValue = 0;
-  let loans = 0;
-  for (const r of finances.realAssets) {
-    if (r.archived) continue;
-    realAssetValue += conv(r.currentValue, r.currency);
-    loans += conv(r.loan?.balance ?? 0, r.currency);
-  }
-  if (realAssetValue) byCategory["real-assets"] = realAssetValue;
-  assets += realAssetValue;
-  let debt = 0;
-  for (const d of finances.debts) if (!d.archived) debt += conv(d.balance, d.currency);
-  liabilities = debt + loans;
-  if (debt) byCategory.debt = debt;
-  if (loans) byCategory.loans = loans;
   return {
     id: newId("snap"),
-    householdId,
+    householdId: household.id,
     date,
     source,
-    netWorth: assets - liabilities,
-    assets,
-    liabilities,
-    byCategory,
-    accounts: finances.accounts
-      .filter((a) => !a.archived)
-      .map((a) => ({ accountId: a.id, balance: a.balance })),
-    realAssets: finances.realAssets
-      .filter((r) => !r.archived)
-      .map((r) => ({ assetId: r.id, value: r.currentValue, loanBalance: r.loan?.balance ?? 0 })),
-    debts: finances.debts
-      .filter((d) => !d.archived)
-      .map((d) => ({ debtId: d.id, balance: d.balance })),
+    ...snapshotOfFinances(finances, household),
     ...(note ? { note } : {}),
   };
 }
@@ -525,14 +482,7 @@ export class HouseholdsService {
     const today = this.listSnapshots(householdId, { from: date, to: date });
     const existing = today.find((s) => s.source === "auto");
     if (!existing && !explicit && today.length > 0) return null;
-    const fresh = snapshotFromFinances(
-      householdId,
-      finances,
-      date,
-      "auto",
-      note,
-      this.get(householdId).household.currency,
-    );
+    const fresh = snapshotNow({ ...this.get(householdId), finances }, date, "auto", note);
     if (!existing) return this.addSnapshot(fresh);
     const next = ProgressSnapshot.parse({
       ...fresh,
@@ -981,19 +931,9 @@ export class HouseholdsService {
     opts: { date?: string; note?: string; source?: ProgressSnapshot["source"] } = {},
     _actor?: Actor,
   ): ProgressSnapshot {
-    const { finances } = this.get(householdId);
     const date = opts.date ?? nowIso().slice(0, 10);
     const source = opts.source ?? "api";
-    return this.addSnapshot(
-      snapshotFromFinances(
-        householdId,
-        finances,
-        date,
-        source,
-        opts.note,
-        this.get(householdId).household.currency,
-      ),
-    );
+    return this.addSnapshot(snapshotNow(this.get(householdId), date, source, opts.note));
   }
 
   updateSnapshot(

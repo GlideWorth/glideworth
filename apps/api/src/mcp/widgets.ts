@@ -9,15 +9,17 @@
  * template in `_meta.ui.resourceUri` (and the legacy `_meta["ui/resourceUri"]`), and the resource is served as
  * `text/html;profile=mcp-app`. The `openai/*` keys are the ChatGPT Apps SDK equivalents.
  */
-import type {
-  MonteCarloResult,
-  OutcomeSummary,
-  ProjectionResult,
-  YearNarrative,
+import {
+  financesPosition,
+  fxRateTo,
+  mergeFxRates,
+  type MonteCarloResult,
+  type OutcomeSummary,
+  type ProjectionResult,
+  type YearNarrative,
 } from "@glideworth/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { baseConverter } from "../fx.js";
 import { log } from "../log.js";
 import { inBasis, totalInBasis } from "../money.js";
 import { TEMPLATES } from "../services/scenarios.js";
@@ -587,14 +589,16 @@ export const widgetBuilders = {
       .map(([id, age]) => `${names.get(id)} ${Math.floor(age)}`);
 
     const end = roundMoney(n.netWorth.end);
-    const opening = openingNetWorth(hh.finances, hh.household.currency);
+    // The first year starts from today's position, at the rates the plan projects with.
+    const planRates = stored.assumptions.fxRates;
+    const opening = financesPosition(hh.finances, hh.household, planRates).netWorth;
     const start = roundMoney(n.netWorth.start ?? opening);
     const steps = period
       ? yearSteps(n, period, run.periods[n.periodIndex - 1], {
           start,
           end,
           opening,
-          finances: hh.finances,
+          finances: { ...hh.finances, fxRates: mergeFxRates(hh.finances.fxRates, planRates) },
           currency: hh.household.currency,
         })
       : [];
@@ -742,14 +746,14 @@ function yearSteps(
   const taxes = Math.max(0, p.taxes.total);
   const returns = sumOf(p.accounts, (a) => a.growth + a.dividends);
   const fees = sumOf(p.accounts, (a) => a.fees);
-  const { convert } = baseConverter(o.finances, o.currency);
   const prevValue = (id: string): number | null => {
     if (prev) {
       const a = prev.realAssets.find((x) => x.assetId === id);
       return a?.owned ? a.value : null;
     }
     const r = o.finances.realAssets.find((x) => x.id === id && !x.archived);
-    return r ? convert(r.currentValue, r.currency) : null;
+    const rate = r ? fxRateTo(o.finances.fxRates, r.currency, o.currency) : null;
+    return r && rate !== null ? r.currentValue * rate : null;
   };
   const property = sumOf(p.realAssets, (a) => {
     const before = prevValue(a.assetId);
@@ -783,24 +787,6 @@ function yearSteps(
   else
     steps.reduce((big, s) => (Math.abs(s.amount) > Math.abs(big.amount) ? s : big)).amount += rest;
   return steps.filter((s) => s.amount !== 0 || s.kind === "income");
-}
-
-/** Net worth today (the first year's start): accounts and property less loans and debts, in the base currency. */
-function openingNetWorth(
-  f: ReturnType<Services["households"]["get"]>["finances"],
-  currency: string,
-): number {
-  const { convert } = baseConverter(f, currency);
-  const live = <T extends { archived?: boolean | undefined }>(xs: readonly T[]) =>
-    xs.filter((x) => !x.archived);
-  return (
-    live(f.accounts).reduce((t, a) => t + convert(a.balance, a.currency), 0) +
-    live(f.realAssets).reduce(
-      (t, r) => t + convert(r.currentValue - (r.loan?.balance ?? 0), r.currency),
-      0,
-    ) -
-    live(f.debts).reduce((t, d) => t + convert(d.balance, d.currency), 0)
-  );
 }
 
 function solverFigure(

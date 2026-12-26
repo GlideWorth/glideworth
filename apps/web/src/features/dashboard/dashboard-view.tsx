@@ -4,6 +4,8 @@ import {
   type FinancialIndependence,
   financialIndependence,
   type Finding,
+  financesPosition,
+  fxRateTo,
   type GlideworthDocument,
   mergeFxRates,
   type Plan,
@@ -38,12 +40,7 @@ import { Card, CardBody, CardHeader } from "../../components/ui/card";
 import { Stat } from "../../components/ui/stat";
 import { useCloudSession } from "../../lib/auth";
 import { formatMonth } from "../../lib/format";
-import {
-  financesInBase,
-  fxRateToBase,
-  unconvertedHoldings,
-  unconvertedSentence,
-} from "../../lib/fx-math";
+import { unconvertedSentence } from "../../lib/fx-math";
 import { firstFullYear, total } from "../../lib/money";
 import { useResolvedTheme } from "../../lib/theme";
 import { formatWarning } from "../../lib/warning-text";
@@ -84,33 +81,15 @@ const WIDGETS = [
 ] as const;
 type WidgetId = (typeof WIDGETS)[number][0];
 
-export function currentNetWorth(
-  doc: GlideworthDocument | undefined,
-  plan?: Pick<Plan, "assumptions">,
-) {
-  const fin = doc
-    ? financesInBase(
-        { ...doc.finances, fxRates: mergeFxRates(doc.finances.fxRates, plan?.assumptions.fxRates) },
-        doc.household.currency,
-      )
-    : undefined;
-  const assets =
-    (fin?.accounts.reduce((s, a) => s + a.balance, 0) ?? 0) +
-    (fin?.realAssets.reduce((s, r) => s + r.currentValue, 0) ?? 0);
-  const liabilities =
-    (fin?.debts.reduce((s, d) => s + d.balance, 0) ?? 0) +
-    (fin?.realAssets.reduce((s, r) => s + (r.loan?.balance ?? 0), 0) ?? 0);
-  return { assets, liabilities, netWorth: assets - liabilities };
-}
-
 type SnapshotBalances = Pick<ProgressSnapshot, "netWorth" | "accounts" | "realAssets" | "debts">;
 
 /**
- * Net worth of a progress snapshot on the same basis as `currentNetWorth`.
+ * Net worth of a progress snapshot on the same basis as today's (`financesPosition`).
  *
- * A snapshot stores each balance in its own currency and a total that counted a missing exchange
- * rate at face value. Today's total leaves those holdings out, so subtracting the stored total
- * reports the exclusion as a loss. Value the recorded balances with today's rates instead (the
+ * A snapshot stores each balance in its own currency and a total at the rates of its day; an older
+ * one counted a missing exchange rate at face value. Today's total leaves those holdings out, so
+ * subtracting the stored total can report the exclusion as a loss. Value the recorded balances with
+ * today's rates instead (the
  * household table with `plan`'s pairs replacing them, the same merge as net worth today): a
  * currency with no rate counts on neither side. A snapshot that only stored a total is kept as
  * recorded — there are no balances to revalue.
@@ -128,7 +107,7 @@ export function snapshotNetWorthLikeToday(
   const assetCurrency = new Map(doc.finances.realAssets.map((r) => [r.id, r.currency]));
   const debtCurrency = new Map(doc.finances.debts.map((d) => [d.id, d.currency]));
   const inBase = (amount: number, currency: string | undefined) => {
-    const rate = fxRateToBase(currency, base, rates);
+    const rate = fxRateTo(rates, currency, base);
     return rate === null ? 0 : amount * rate;
   };
   let net = 0;
@@ -411,18 +390,12 @@ export function DashboardView() {
   const setWidget = useChartPrefs((s) => s.setDashboardWidget);
   const on = (id: WidgetId) => prefs[id] !== false;
   const index = useMemo(() => buildEntityIndex(doc, plan), [doc, plan]);
-  const now = currentNetWorth(doc, plan);
+  const now = doc
+    ? financesPosition(doc.finances, doc.household, plan?.assumptions.fxRates)
+    : { netWorth: 0, assets: 0, liabilities: 0, unpriced: [] };
   const leftOut = doc
-    ? unconvertedSentence(
-        unconvertedHoldings(
-          {
-            ...doc.finances,
-            fxRates: mergeFxRates(doc.finances.fxRates, plan?.assumptions.fxRates),
-          },
-          doc.household.currency,
-        ),
-        doc.household.currency,
-        (amount, currency) => f.moneyIn(amount, currency),
+    ? unconvertedSentence(now.unpriced, doc.household.currency, (amount, currency) =>
+        f.moneyIn(amount, currency),
       )
     : null;
   // The same figure Plan in brief, the report and Compare show (`usePlanChance`): this browser's run on

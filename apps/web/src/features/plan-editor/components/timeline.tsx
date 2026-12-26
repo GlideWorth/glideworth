@@ -7,12 +7,17 @@
  * cursor. Layout rules: timeline-layout.ts.
  */
 import { datedByYear } from "../../results/milestone-date";
-import { type FxRate, FREQUENCY_PER_YEAR, type Frequency, type Plan } from "@glideworth/core";
+import {
+  type FxRate,
+  fxRateTo,
+  FREQUENCY_PER_YEAR,
+  type Frequency,
+  type Plan,
+} from "@glideworth/core";
 import { ChevronDown, ChevronRight, Flag, UserRound } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { AppearanceDot } from "../../../components/ui/appearance-picker";
 import { cn } from "../../../lib/cn";
-import { fxRateToBase } from "../../../lib/fx-math";
 import { useFormat } from "../../../lib/workspace";
 import { monthFromIndex, timelineYearAge } from "../state/finance-math";
 import { amountUnit } from "../state/labels";
@@ -133,7 +138,7 @@ export function Timeline({
     f.moneyIn(v, currency ?? fx.base, true, mixed);
   const toBaseYearly = (v: number | null, currency: string | undefined) => {
     if (v === null) return null;
-    const rate = fxRateToBase(currency ?? fx.base, fx.base, fx.rates);
+    const rate = fxRateTo(fx.rates, currency ?? fx.base, fx.base);
     return rate === null ? null : v * rate;
   };
 

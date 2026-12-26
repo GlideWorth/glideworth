@@ -34,8 +34,8 @@ import {
   warnOnce,
 } from "./context.js";
 import { type MonthIndex, monthAtAge, monthOfYear, parseMonth, yearOf } from "./dates.js";
-import { resolveRef } from "./milestones.js";
-import { rulesFor } from "./rules.js";
+import { type DateContext, resolveRef } from "./milestones.js";
+import { type AccountRules, rulesFor, type RulesContext } from "./rules.js";
 import { scheduleAt } from "./schedule.js";
 import type { LedgerEntry } from "./types.js";
 import { moneyWarning } from "./warnings.js";
@@ -44,7 +44,17 @@ import { moneyWarning } from "./warnings.js";
 export const UK_LUMP_SUM_ALLOWANCE = pickYear(UK_TAX_YEARS, 2026).pensions.lumpSumAllowance;
 const UK_PENSION_TYPES = new Set(["uk-sipp", "uk-workplace-pension", "uk-pension"]);
 
-export function isUkPension(a: AccountState): boolean {
+/**
+ * What deciding whether an account can be drawn on needs from the engine. The access and liquidity rules
+ * below take only this, so they also answer for Current Finances, outside a projection.
+ */
+export interface AccessContext extends Pick<EngineContext, "deceased">, DateContext, RulesContext {
+  household: DateContext["household"] & RulesContext["household"];
+}
+/** The month the question is asked for: a period's start. */
+type At = { bounds: Pick<PeriodState["bounds"], "start"> };
+
+export function isUkPension(a: Pick<AccountRules, "def">): boolean {
   return UK_PENSION_TYPES.has(a.def.type);
 }
 
@@ -83,14 +93,14 @@ export function ukPensionOpenAt(birth: MonthIndex, at: MonthIndex): boolean {
  * Rürup, NL pension, FR PER, IL / IE pensions, KiwiSaver): statutory access rules apply and the
  * account cannot be drawn before its access age.
  */
-function statutoryLocked(a: AccountState): boolean {
+function statutoryLocked(a: AccountRules): boolean {
   return (
     (a.info.lockedUntilAccessAge === true || isUkPension(a)) && !a.behaviour.earlyWithdrawal.enabled
   );
 }
 
 /** True when a locked pension may be accessed at `at` (UK: the normal minimum pension age then in force). */
-function lockedOpenAt(ctx: EngineContext, a: AccountState, at: MonthIndex): boolean {
+function lockedOpenAt(ctx: AccessContext, a: AccountRules, at: MonthIndex): boolean {
   const birth = ownerPerson(ctx, a.owner).birth;
   if (isUkPension(a)) return ukPensionOpenAt(birth, at);
   const age = accessAge(ctx, a);
@@ -101,7 +111,7 @@ function lockedOpenAt(ctx: EngineContext, a: AccountState, at: MonthIndex): bool
  * Statutory access age for an account from its country's tax plug-in (UK normal minimum pension
  * age, US 59.5 / HSA 65, AU preservation age), else the account type's default.
  */
-export function accessAge(ctx: EngineContext, a: AccountState): number | null {
+export function accessAge(ctx: AccessContext, a: AccountRules): number | null {
   const p = ownerPerson(ctx, a.owner);
   for (const j of rulesFor(ctx, a)) {
     if (!j.pensionAccessAge) continue;
@@ -117,7 +127,7 @@ export function accessAge(ctx: EngineContext, a: AccountState): number | null {
 }
 
 /** Month from which an account is penalty-free / accessible by age (null = no age rule). */
-export function qualifiedMonth(ctx: EngineContext, a: AccountState): MonthIndex | null {
+export function qualifiedMonth(ctx: AccessContext, a: AccountRules): MonthIndex | null {
   const p = ownerPerson(ctx, a.owner);
   if (a.behaviour.earlyWithdrawal.enabled)
     return monthAtAge(p.birth, a.behaviour.earlyWithdrawal.qualifiedAge);
@@ -125,7 +135,7 @@ export function qualifiedMonth(ctx: EngineContext, a: AccountState): MonthIndex 
   return age ? monthAtAge(p.birth, age) : null;
 }
 
-export function isWithdrawable(ctx: EngineContext, a: AccountState, ps: PeriodState): boolean {
+export function isWithdrawable(ctx: AccessContext, a: AccountRules, ps: At): boolean {
   const rule = a.behaviour.withdrawals;
   const at = ps.bounds.start;
   switch (rule.kind) {
@@ -152,7 +162,7 @@ export function isWithdrawable(ctx: EngineContext, a: AccountState, ps: PeriodSt
   }
 }
 
-export function isLiquid(ctx: EngineContext, a: AccountState, ps: PeriodState): boolean {
+export function isLiquid(ctx: AccessContext, a: AccountRules, ps: At): boolean {
   switch (a.behaviour.liquid) {
     case "always":
       return true;

@@ -3,23 +3,16 @@
  * progress snapshot in one go. Only changed rows are sent. Goes through the household balances
  * endpoint (which can also move "as of" and records the snapshot atomically).
  */
-import { ACCOUNT_TYPE_INFO, type GlideworthDocument } from "@glideworth/core";
+import { ACCOUNT_TYPE_INFO, financesPosition, type GlideworthDocument } from "@glideworth/core";
 import { useMemo, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Field, Input } from "../../components/ui/input";
 import { CurrencyInput } from "../../components/ui/number-input";
 import { FormSection, Sheet, SheetContent } from "../../components/ui/sheet";
 import { formatMonth, formatSigned } from "../../lib/format";
+import { unconvertedSentence } from "../../lib/fx-math";
 import { useFormat } from "../../lib/workspace";
-import { currentMonth } from "./progress-model";
-
-export interface BalanceUpdate {
-  accounts: { accountId: string; balance: number }[];
-  realAssets: { assetId: string; currentValue: number }[];
-  debts: { debtId: string; balance: number }[];
-  asOf?: string;
-  note?: string;
-}
+import { type BalanceUpdate, currentMonth, withBalances } from "./progress-model";
 
 type Draft = Record<string, number | null>;
 
@@ -55,27 +48,29 @@ export function UpdateBalancesSheet({
   const set = (k: string, v: number | null) => setDraft((d) => ({ ...d, [k]: v }));
   const num = (k: string) => (draft[k] ?? initial[k] ?? 0) as number;
 
-  const netWorth = (d: (k: string) => number) =>
-    fin.accounts.reduce((s, a) => s + d(`a:${a.id}`), 0) +
-    fin.realAssets.reduce((s, r) => s + d(`r:${r.id}`) - (r.loan?.balance ?? 0), 0) -
-    fin.debts.reduce((s, x) => s + d(`d:${x.id}`), 0);
-  const before = netWorth((k) => initial[k] ?? 0);
-  const after = netWorth(num);
+  const update: BalanceUpdate = {
+    accounts: fin.accounts
+      .filter((a) => changed(`a:${a.id}`))
+      .map((a) => ({ accountId: a.id, balance: num(`a:${a.id}`) })),
+    realAssets: fin.realAssets
+      .filter((r) => changed(`r:${r.id}`))
+      .map((r) => ({ assetId: r.id, currentValue: Math.max(0, num(`r:${r.id}`)) })),
+    debts: fin.debts
+      .filter((x) => changed(`d:${x.id}`))
+      .map((x) => ({ debtId: x.id, balance: Math.max(0, num(`d:${x.id}`)) })),
+  };
+  const before = financesPosition(fin, doc.household).netWorth;
+  const { netWorth: after, unpriced } = financesPosition(withBalances(fin, update), doc.household);
+  const leftOut = unconvertedSentence(unpriced, doc.household.currency, (amount, currency) =>
+    f.moneyIn(amount, currency),
+  );
 
   const submit = async () => {
     setBusy(true);
     setErr(null);
     try {
       await onSubmit({
-        accounts: fin.accounts
-          .filter((a) => changed(`a:${a.id}`))
-          .map((a) => ({ accountId: a.id, balance: num(`a:${a.id}`) })),
-        realAssets: fin.realAssets
-          .filter((r) => changed(`r:${r.id}`))
-          .map((r) => ({ assetId: r.id, currentValue: Math.max(0, num(`r:${r.id}`)) })),
-        debts: fin.debts
-          .filter((x) => changed(`d:${x.id}`))
-          .map((x) => ({ debtId: x.id, balance: Math.max(0, num(`d:${x.id}`)) })),
+        ...update,
         ...(moveAsOf && fin.asOf !== month ? { asOf: month } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       });
@@ -126,6 +121,7 @@ export function UpdateBalancesSheet({
                   ({formatSigned(after - before, (v) => f.money(v))})
                 </span>
               ) : null}
+              {leftOut ? <div className="text-[11.5px] text-ink-3">{leftOut}</div> : null}
             </div>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel

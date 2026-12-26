@@ -1,8 +1,7 @@
-import { Debt, type GlideworthDocument } from "@glideworth/core";
+import { Debt, financesPosition, type GlideworthDocument, type Plan } from "@glideworth/core";
 import { createSampleDocument, createUkSampleDocument } from "@glideworth/core/samples";
 import { describe, expect, it } from "vitest";
 import {
-  currentNetWorth,
   driftSentence,
   snapshotNetWorthLikeToday,
   storedTotalDrift,
@@ -35,6 +34,10 @@ function withUsdCash(doc: GlideworthDocument, balance = 12_000): GlideworthDocum
   });
   return doc;
 }
+
+/** Net worth as the dashboard shows it. */
+const currentNetWorth = (doc: GlideworthDocument, plan?: Plan) =>
+  financesPosition(doc.finances, doc.household, plan?.assumptions.fxRates);
 
 describe("dashboard snapshot delta", () => {
   it("does not report an excluded foreign balance as a loss since the last snapshot", () => {

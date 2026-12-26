@@ -5,7 +5,7 @@
  * A target is addressed by a key: `account:<id>`, `asset:<id>`, `loan:<id>` (the real asset's id), `debt:<id>`,
  * `netWorth`, `assets`, `liabilities` or `note`.
  */
-import { ACCOUNT_TYPE_INFO, type CurrentFinances } from "@glideworth/core";
+import { ACCOUNT_TYPE_INFO, type CurrentFinances, fxRateTo } from "@glideworth/core";
 
 export type HistoryEntityKind = "account" | "asset" | "loan" | "debt";
 export type HistoryTotal = "netWorth" | "assets" | "liabilities";
@@ -28,7 +28,7 @@ export interface HistoryTarget {
   category: string;
   /** Currency of the value, when it is not the household's. */
   currency?: string;
-  /** Base-currency units per unit of `currency` (1 for base-currency items or a missing rate). */
+  /** Base-currency units per unit of `currency`: 1 for base-currency items, 0 when no rate converts it. */
   rate: number;
   archived: boolean;
 }
@@ -54,19 +54,6 @@ export function historyKey(kind: HistoryEntityKind, id: string): string {
   return `${kind}:${id}`;
 }
 
-/** Base-currency units per unit of `currency`; 1 when it is the base or no pair exists. */
-export function rateToBase(
-  rates: CurrentFinances["fxRates"] | undefined,
-  currency: string | undefined,
-  base: string | undefined,
-): number {
-  if (!currency || !base || currency === base) return 1;
-  const direct = rates?.find((r) => r.from === currency && r.to === base);
-  if (direct) return direct.rate;
-  const inverse = rates?.find((r) => r.from === base && r.to === currency);
-  return inverse && inverse.rate ? 1 / inverse.rate : 1;
-}
-
 /**
  * Every account, real asset, real-asset loan and debt in a household's current finances, in display order.
  * Labels are the names, with ` (loan)` for a loan and ` [id]` added where two targets would share a label.
@@ -77,7 +64,9 @@ export function historyTargets(
   baseCurrency?: string,
 ): HistoryTarget[] {
   const out: Omit<HistoryTarget, "label">[] = [];
-  const rate = (c: string | undefined) => rateToBase(finances.fxRates, c, baseCurrency);
+  // A currency with no rate counts for nothing in a total, as in core's `financesPosition`.
+  const rate = (c: string | undefined) =>
+    baseCurrency ? (fxRateTo(finances.fxRates, c, baseCurrency) ?? 0) : 1;
   for (const a of finances.accounts)
     out.push({
       key: historyKey("account", a.id),

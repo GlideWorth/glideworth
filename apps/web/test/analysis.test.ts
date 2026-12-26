@@ -33,7 +33,7 @@ import {
   toCsv,
 } from "../src/features/results/model";
 import { yearNarrative } from "../src/features/results/narrative";
-import { analyseYear, resolveTaxStack, taxSources } from "../src/features/taxes/tax-analytics";
+import { resolveTaxStack, taxSources } from "../src/features/taxes/tax-analytics";
 
 const doc = createSampleDocument();
 const plan = doc.plans[0]!;
@@ -186,7 +186,6 @@ function withEstimatedTax(d: ReturnType<typeof createSampleDocument>, planId: st
 
 describe("tax analytics on the real jurisdiction stacks", () => {
   const uk = withEstimatedTax(createUkSampleDocument(), UK_SAMPLE_PLAN_ID);
-  const ukResult = simulate(buildSimulationInput(uk.doc, uk.plan.id));
   const stackRes = resolveTaxStack(uk.doc, uk.plan);
   it("resolves the UK stack and reports tax-year sources", () => {
     expect(stackRes.ok).toBe(true);
@@ -195,18 +194,6 @@ describe("tax analytics on the real jurisdiction stacks", () => {
     const src = taxSources(stackRes.stack);
     expect(src[0]!.years.length).toBeGreaterThan(0);
     expect(src[0]!.links[0]!.url).toMatch(/^https:/);
-  });
-  it("rebuilds a year, fills bands and reports marginal rates per income type", () => {
-    if (!stackRes.ok) throw new Error("no stack");
-    const i = ukResult.periods.findIndex((p) => p.taxes.grossIncome > 20_000);
-    expect(i).toBeGreaterThanOrEqual(0);
-    const a = analyseYear(uk.doc, uk.plan, ukResult, stackRes.stack, i);
-    expect(a.analysis.total).toBeGreaterThan(0);
-    expect(a.analysis.brackets.length).toBeGreaterThan(0);
-    for (const b of a.analysis.brackets) expect(b.bands.every((x) => x.amount >= 0)).toBe(true);
-    expect(a.analysis.marginalByType.ordinary).toBeGreaterThan(0);
-    expect(a.analysis.marginalByType.ordinary).toBeLessThan(1);
-    expect(Math.abs(a.drift)).toBeLessThan(0.5);
   });
   it("resolves stacks for every supported country, flat and custom plans", () => {
     const base = createSampleDocument();

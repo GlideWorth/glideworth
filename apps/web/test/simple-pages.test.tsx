@@ -98,7 +98,11 @@ const doc: GlideworthDocument = {
 const result = run(doc, main);
 const input = buildSimulationInput(doc, main.id);
 
-async function mount(v: "simple" | "detailed", load: () => Promise<ComponentType>) {
+async function mount(
+  v: "simple" | "detailed",
+  load: () => Promise<ComponentType>,
+  over: Record<string, unknown> = {},
+) {
   view = v;
   analysis = {
     plan: main,
@@ -112,6 +116,7 @@ async function mount(v: "simple" | "detailed", load: () => Promise<ComponentType
     basis: "real",
     f,
     workspace: { doc, source: "sample" },
+    ...over,
   };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   qc.setQueryData<Workspace>(["workspace"], { doc, source: "sample" } as Workspace);
@@ -213,6 +218,22 @@ describe("simplified pages", () => {
       expect((await screen.findByRole("region", { name: "In short" })).textContent).toMatch(/\$/);
       cleanup();
     }
+  });
+
+  it("Taxes: the selected year shows its bands and a rate for every income type", async () => {
+    const plan: Plan = { ...main, tax: { ...main.tax, mode: "estimate" } };
+    const estimated = { ...doc, plans: [plan, other] };
+    const taxes = PAGES.find((p) => p.name === "Taxes")!;
+    await mount("detailed", taxes.load, {
+      plan,
+      doc: estimated,
+      input: buildSimulationInput(estimated, plan.id),
+      result: run(estimated, plan),
+    });
+    const row = screen.getByRole("cell", { name: "Other ordinary income" }).closest("tr")!;
+    expect(row.textContent).toMatch(/\d+(\.\d+)?%/);
+    expect(screen.getByText(/bands indexed to/)).toBeTruthy();
+    expect(screen.queryByText(/Bands could not be computed/)).toBeNull();
   });
 
   it("remembers an opened page, and only that page", async () => {

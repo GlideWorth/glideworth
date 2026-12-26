@@ -524,6 +524,10 @@ The insights contracts:
 - `applyPlanPatch` and `materializePlan` handle branching. The patch engine refuses the path
   segments `__proto__`, `constructor` and `prototype` (`ValidationError`), never reads or writes
   through inherited members (own properties only) and refuses patch values that contain those keys.
+- `projectedTaxYears(input)` (`insights/tax-years.ts`) answers tax questions about a projection's years
+  (band fill, marginal rate per income type, marginal progression) from the `TaxYearInput` the engine
+  settled on. A result does not carry that input and it cannot be rebuilt from one, so nothing else
+  should try.
 - Analytics data (`insights/analytics.ts`): `strategyMetricsMatrix` (tax/drawdown strategies ×
   lifetime tax, net legacy, chance of success, final net worth, with 0..1 heatmap scores and
   deltas to the baseline), `incomeByTaxRate` / `incomeByTaxRateForInput` (per year, income in each

@@ -1,13 +1,14 @@
-import type {
-  AnalyticsIncomeType,
-  BracketFill,
-  GlideworthDocument,
-  PeriodResult,
-  Plan,
-  ProjectionResult,
-  SimulationInput,
-  TaxJurisdiction,
-  ValueBasis,
+import {
+  type AnalyticsIncomeType,
+  type BracketFill,
+  type GlideworthDocument,
+  type PeriodResult,
+  type Plan,
+  type ProjectedTaxYears,
+  projectedTaxYears,
+  type ProjectionResult,
+  type SimulationInput,
+  type ValueBasis,
 } from "@glideworth/core";
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -36,15 +37,7 @@ import { useViewFormat as useFormat } from "../results/format-context";
 import { agesLabel, conv, type EntityIndex } from "../results/model";
 import { useAnalysis } from "../results/use-analysis";
 import { IncomeByRateCard } from "./income-by-rate";
-import {
-  analyseYear,
-  MARGINAL_TYPES,
-  marginalOverTime,
-  progressionFor,
-  resolveTaxStack,
-  type TaxSource,
-  taxSources,
-} from "./tax-analytics";
+import { MARGINAL_TYPES, resolveTaxStack, type TaxSource, taxSources } from "./tax-analytics";
 import {
   assetSaleNote,
   byKindSeries,
@@ -347,45 +340,27 @@ function SourcesCard({
 }
 
 function MarginalCards({
-  doc,
-  plan,
   result,
-  stack,
-  index,
+  taxYears,
   yearIdx,
   basis,
   labels,
   onPick,
   marginalByType,
-  inputPriceIndex,
-  progressionInput,
 }: {
-  doc: GlideworthDocument;
-  plan: Plan;
   result: ProjectionResult;
-  stack: TaxJurisdiction[];
-  index: EntityIndex;
+  taxYears: ProjectedTaxYears;
   yearIdx: number;
   basis: ValueBasis;
   labels: string[];
   onPick: (i: number) => void;
   marginalByType: Record<AnalyticsIncomeType, number> | undefined;
-  inputPriceIndex: number;
-  progressionInput: Parameters<typeof progressionFor>[1] | undefined;
 }) {
   const f = useFormat();
   const p = result.periods[yearIdx]!;
-  void index;
   const [type, setType] = useState<AnalyticsIncomeType>("ordinary");
-  const over = useMemo(
-    () => marginalOverTime(doc, plan, result, stack, type),
-    [doc, plan, result, stack, type],
-  );
-  const prog = useMemo(() => {
-    if (!progressionInput) return [];
-    const upTo = Math.max(150_000 * inputPriceIndex, 1);
-    return progressionFor(stack, progressionInput, type, upTo, upTo / 60);
-  }, [stack, progressionInput, type, inputPriceIndex]);
+  const over = useMemo(() => taxYears.marginalRates(type), [taxYears, type]);
+  const prog = useMemo(() => taxYears.progression(yearIdx, type), [taxYears, yearIdx, type]);
   const typeLabel = MARGINAL_TYPES.find((t) => t.id === type)?.label ?? type;
   const toBasis = (v: number) => conv(p, v, basis, "flow");
   return (
@@ -515,14 +490,23 @@ function TaxesBody({
   const stack = stackRes.ok ? stackRes.stack : undefined;
   const yearIdx = Math.min(year, result.periods.length - 1);
   const p = result.periods[yearIdx]!;
-  const yearA = useMemo(() => {
-    if (!stack) return undefined;
+  // The year's analysis comes from the tax input the engine settled on, so it agrees with the result.
+  const taxYears = useMemo(() => {
+    if (!stackRes.ok || !input) return undefined;
     try {
-      return { value: analyseYear(doc, plan, result, stack, yearIdx) };
+      return { value: projectedTaxYears(input) };
     } catch (e) {
       return { error: e };
     }
-  }, [doc, plan, result, stack, yearIdx]);
+  }, [stackRes, input]);
+  const yearA = useMemo(() => {
+    if (!taxYears?.value) return taxYears;
+    try {
+      return { value: taxYears.value.analyse(yearIdx) };
+    } catch (e) {
+      return { error: e };
+    }
+  }, [taxYears, yearIdx]);
   const sources = useMemo(() => (stack ? taxSources(stack) : []), [stack]);
   const labels = useMemo(() => result.periods.map((x) => periodShortLabel(x)), [result]);
   const byKind = useMemo(() => byKindSeries(result, basis, split), [result, basis, split]);
@@ -734,20 +718,15 @@ function TaxesBody({
             />
           ) : null}
 
-          {stack && plan ? (
+          {taxYears?.value ? (
             <MarginalCards
-              doc={doc}
-              plan={plan}
               result={result}
-              stack={stack}
-              index={index}
+              taxYears={taxYears.value}
               yearIdx={yearIdx}
               basis={basis}
               labels={labels}
               onPick={onPick}
-              marginalByType={value?.analysis.marginalByType}
-              inputPriceIndex={value?.input.priceIndex ?? p.priceIndex}
-              progressionInput={value?.input}
+              marginalByType={value?.marginalByType}
             />
           ) : null}
 
@@ -771,12 +750,7 @@ function TaxesBody({
             <CardBody className="grid gap-6 lg:grid-cols-2">
               <div className="flex flex-col gap-2">
                 {value ? (
-                  <BracketFillView
-                    fills={value.analysis.brackets}
-                    index={index}
-                    p={p}
-                    basis={basis}
-                  />
+                  <BracketFillView fills={value.brackets} index={index} p={p} basis={basis} />
                 ) : yearA && "error" in yearA ? (
                   <ErrorState error={yearA.error} title="Bands could not be computed" />
                 ) : (
@@ -786,17 +760,11 @@ function TaxesBody({
                       : "The tax stack for this plan is unavailable."}
                   </EmptyState>
                 )}
-                {crossCountries && value ? (
+                {value?.crossBorder ? (
                   <p className="text-[11.5px] text-ink-3">
                     Bands show {countryLabel(doc.household.location.country)}'s calculation as if
                     everything were taxed there; in a cross-border plan the tax by country and
                     reason above is what the plan pays.
-                  </p>
-                ) : value && value.analysis.brackets.length > 0 && Math.abs(value.drift) > 0.03 ? (
-                  <p className="text-[11.5px] text-ink-3">
-                    Bands are rebuilt from this year's income and withdrawals and differ from the
-                    simulated tax by {f.percent(Math.abs(value.drift), 0)} of that year's tax, so
-                    treat band amounts as approximate.
                   </p>
                 ) : null}
               </div>

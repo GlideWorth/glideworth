@@ -1,3 +1,4 @@
+import type { UserSettings } from "@glideworth/core";
 import { RotateCcw } from "lucide-react";
 import { ReopenAssumptionsCard } from "../dashboard/assumptions-card";
 import { Button } from "../../components/ui/button";
@@ -17,11 +18,53 @@ import { SectionIntro, SettingRow, SettingsGroup } from "./settings-ui";
 
 const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4;
 
+const SPENDING_ROWS = [
+  ["includeMortgage", "Mortgage interest", "Interest is a cost of living in the home."],
+  [
+    "includeMortgagePrincipal",
+    "Mortgage principal",
+    "Counted by default, so spending matches what you pay each month.",
+  ],
+  [
+    "includeConsumerDebtPrincipal",
+    "Other debt principal",
+    "Card and loan repayments beyond interest. Counted by default.",
+  ],
+  ["includeTaxes", "Taxes", "Count income tax as spending."],
+] as const satisfies ReadonlyArray<readonly [keyof UserSettings["spending"], string, string]>;
+
+const TAX_RATE_ROWS = [
+  ["includePayroll", "Payroll taxes", "National Insurance, FICA and similar."],
+  ["includeLocal", "State and local income taxes", ""],
+  ["includeProperty", "Property taxes", ""],
+] as const satisfies ReadonlyArray<
+  readonly [keyof UserSettings["effectiveTaxRate"], string, string]
+>;
+
+/**
+ * Shown while the workspace (and its settings) is still loading. A direct load renders this page
+ * before that query resolves; `useSettings` then returns an empty object, and reading
+ * `settings.spending` would throw.
+ */
+function SettingsPending() {
+  return (
+    <div role="status" aria-busy="true" className="px-5 py-4">
+      <div className="h-4 w-40 animate-pulse rounded bg-surface-2" />
+      <span className="sr-only">Loading</span>
+    </div>
+  );
+}
+
 export function PlanningSection() {
   const prefs = usePrefs();
   const { settings } = useSettings();
   const save = useUpdateSettings();
   const f = useFormat();
+  // Absent until the workspace query resolves. The type says these always exist; the first render
+  // of a direct load does not have them yet.
+  const loaded = settings as Partial<UserSettings>;
+  const spending = loaded.spending;
+  const effectiveTaxRate = loaded.effectiveTaxRate;
   const pd = prefs.planDefaults;
   const mc = prefs.monteCarlo;
   const bands = prefs.successBands;
@@ -111,57 +154,44 @@ export function PlanningSection() {
         title="What counts as spending"
         description="Used by the Spending figure and FI targets. By default spending is what you pay: loan payments count in full, taxes do not."
       >
-        {(
-          [
-            ["includeMortgage", "Mortgage interest", "Interest is a cost of living in the home."],
-            [
-              "includeMortgagePrincipal",
-              "Mortgage principal",
-              "Counted by default, so spending matches what you pay each month.",
-            ],
-            [
-              "includeConsumerDebtPrincipal",
-              "Other debt principal",
-              "Card and loan repayments beyond interest. Counted by default.",
-            ],
-            ["includeTaxes", "Taxes", "Count income tax as spending."],
-          ] as const
-        ).map(([key, label, hint]) => (
-          <SettingRow key={key} label={label} hint={hint} where="server" htmlFor={`sp-${key}`}>
-            <Switch
-              id={`sp-${key}`}
-              checked={settings.spending[key]}
-              onCheckedChange={(v) => save.mutate({ spending: { [key]: v } })}
-            />
-          </SettingRow>
-        ))}
+        {spending ? (
+          SPENDING_ROWS.map(([key, label, hint]) => (
+            <SettingRow key={key} label={label} hint={hint} where="server" htmlFor={`sp-${key}`}>
+              <Switch
+                id={`sp-${key}`}
+                checked={spending[key]}
+                onCheckedChange={(v) => save.mutate({ spending: { [key]: v } })}
+              />
+            </SettingRow>
+          ))
+        ) : (
+          <SettingsPending />
+        )}
       </SettingsGroup>
 
       <SettingsGroup
         title="Effective tax rate"
         description="Which taxes the effective rate includes."
       >
-        {(
-          [
-            ["includePayroll", "Payroll taxes", "National Insurance, FICA and similar."],
-            ["includeLocal", "State and local income taxes", ""],
-            ["includeProperty", "Property taxes", ""],
-          ] as const
-        ).map(([key, label, hint]) => (
-          <SettingRow
-            key={key}
-            label={label}
-            hint={hint || undefined}
-            where="server"
-            htmlFor={`etr-${key}`}
-          >
-            <Switch
-              id={`etr-${key}`}
-              checked={settings.effectiveTaxRate[key]}
-              onCheckedChange={(v) => save.mutate({ effectiveTaxRate: { [key]: v } })}
-            />
-          </SettingRow>
-        ))}
+        {effectiveTaxRate ? (
+          TAX_RATE_ROWS.map(([key, label, hint]) => (
+            <SettingRow
+              key={key}
+              label={label}
+              hint={hint || undefined}
+              where="server"
+              htmlFor={`etr-${key}`}
+            >
+              <Switch
+                id={`etr-${key}`}
+                checked={effectiveTaxRate[key]}
+                onCheckedChange={(v) => save.mutate({ effectiveTaxRate: { [key]: v } })}
+              />
+            </SettingRow>
+          ))
+        ) : (
+          <SettingsPending />
+        )}
       </SettingsGroup>
 
       <SettingsGroup
@@ -295,11 +325,15 @@ export function PlanningSection() {
           hint="When balances change, record that day’s net worth in Progress (at most one a day)."
           htmlFor="auto-snap"
         >
-          <Switch
-            id="auto-snap"
-            checked={settings.autoProgressSnapshots}
-            onCheckedChange={(v) => save.mutate({ autoProgressSnapshots: v })}
-          />
+          {spending ? (
+            <Switch
+              id="auto-snap"
+              checked={settings.autoProgressSnapshots}
+              onCheckedChange={(v) => save.mutate({ autoProgressSnapshots: v })}
+            />
+          ) : (
+            <SettingsPending />
+          )}
         </SettingRow>
       </SettingsGroup>
     </>

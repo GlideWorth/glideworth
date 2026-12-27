@@ -709,10 +709,16 @@ export function TaxesSection() {
             }
             options={[
               { value: "estimate", label: "Estimate for my location" },
-              { value: "flat", label: "Flat rates" },
+              { value: "flat", label: "Flat rates (advanced)" },
               { value: "custom", label: "My own brackets" },
             ]}
           />
+          {t.mode === "flat" ? (
+            <p className="text-sm text-ochre">
+              Flat rates apply across all taxable income, including investment income and taxable
+              gains. They ignore residence and treaty rules.
+            </p>
+          ) : null}
           {t.mode === "estimate" ? (
             <JurisdictionPicker
               jurisdictions={t.jurisdictions}

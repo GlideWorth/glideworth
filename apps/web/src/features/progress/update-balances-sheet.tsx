@@ -51,7 +51,11 @@ export function UpdateBalancesSheet({
   const update: BalanceUpdate = {
     accounts: fin.accounts
       .filter((a) => changed(`a:${a.id}`))
-      .map((a) => ({ accountId: a.id, balance: num(`a:${a.id}`) })),
+      .map((a) => ({
+        accountId: a.id,
+        currency: a.currency ?? doc.household.currency,
+        balance: num(`a:${a.id}`),
+      })),
     realAssets: fin.realAssets
       .filter((r) => changed(`r:${r.id}`))
       .map((r) => ({ assetId: r.id, currentValue: Math.max(0, num(`r:${r.id}`)) })),
@@ -82,7 +86,10 @@ export function UpdateBalancesSheet({
     }
   };
 
-  const rows = (title: string, items: { key: string; name: string; sub?: string }[]) =>
+  const rows = (
+    title: string,
+    items: { key: string; name: string; sub?: string; currency?: string | undefined }[],
+  ) =>
     items.length ? (
       <FormSection title={title}>
         <div className="grid gap-2">
@@ -93,6 +100,7 @@ export function UpdateBalancesSheet({
                 {it.sub ? <div className="truncate text-[11.5px] text-ink-3">{it.sub}</div> : null}
               </div>
               <CurrencyInput
+                currency={it.currency}
                 aria-label={`${it.name} balance`}
                 value={draft[it.key] ?? null}
                 onValueChange={(v) => set(it.key, v)}
@@ -109,7 +117,7 @@ export function UpdateBalancesSheet({
       <SheetContent
         eyebrow="Progress"
         title="Update balances"
-        description="Enter today's balances. They update your current finances and record a snapshot."
+        description="Enter today's balances in each item's own currency. An existing manual or imported snapshot is preserved."
         footer={
           <>
             <div className="mr-auto text-[12px] text-ink-2">
@@ -139,6 +147,7 @@ export function UpdateBalancesSheet({
             .map((a) => ({
               key: `a:${a.id}`,
               name: a.name,
+              currency: a.currency,
               sub: ACCOUNT_TYPE_INFO[a.type]?.label ?? a.type,
             })),
         )}
@@ -149,6 +158,7 @@ export function UpdateBalancesSheet({
             .map((r) => ({
               key: `r:${r.id}`,
               name: r.name,
+              currency: r.currency,
               sub: r.loan?.balance
                 ? `Current value · loan ${f.moneyIn(r.loan.balance, r.currency ?? f.currency)} (change it in Current finances)`
                 : "Current value",
@@ -158,7 +168,12 @@ export function UpdateBalancesSheet({
           "Debts",
           fin.debts
             .filter((x) => !x.archived)
-            .map((x) => ({ key: `d:${x.id}`, name: x.name, sub: "Balance owed" })),
+            .map((x) => ({
+              key: `d:${x.id}`,
+              name: x.name,
+              currency: x.currency,
+              sub: "Balance owed",
+            })),
         )}
         <FormSection title="Snapshot">
           <Field label="Note (optional)">

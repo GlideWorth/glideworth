@@ -116,7 +116,7 @@ describe("applying a Glideworth document", () => {
     const merged = clone(doc);
     merged.progress = [
       { ...merged.progress[0], netWorth: 99 },
-      { ...merged.progress[0], id: "snap-9" },
+      { ...merged.progress[0], id: "snap-9", date: "2020-01-10" },
     ];
     expect((await importDoc(merged, { mode: "merge" })).status).toBe(200);
     expect(ids()).toEqual(["snap-0", "snap-1", "snap-2", "snap-9"]);

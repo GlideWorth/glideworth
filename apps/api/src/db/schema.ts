@@ -97,7 +97,7 @@ export const progressSnapshots = sqliteTable(
     body: text("body", { mode: "json" }).notNull(),
     createdAt: text("created_at").notNull().default(now),
   },
-  (t) => [index("progress_household_date_idx").on(t.householdId, t.date)],
+  (t) => [uniqueIndex("progress_household_date_idx").on(t.householdId, t.date)],
 );
 
 export const apiKeys = sqliteTable("api_keys", {

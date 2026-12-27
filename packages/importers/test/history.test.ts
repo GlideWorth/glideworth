@@ -551,7 +551,7 @@ describe("planning an import", () => {
     });
     expect(p.update[0]!.accounts).toEqual([
       { accountId: "acc-cash", balance: 5 },
-      { accountId: "acc-brokerage", balance: 7 },
+      { accountId: "acc-brokerage", balance: 7, currency: "USD", rateToBase: 1 },
     ]);
   });
 
@@ -624,6 +624,37 @@ describe("planning an import", () => {
     expect(p.create[0]).toMatchObject({
       assets: 110,
       accounts: [{ accountId: "acc-cash", balance: 100 }],
+    });
+  });
+
+  it("reconciles corrected native amounts against an already correct legacy total without counting the change twice", () => {
+    const f = structuredClone(doc.finances);
+    f.accounts[0]!.currency = "EUR";
+    f.fxRates = [{ from: "EUR", to: "USD", rate: 0.5, annualDrift: 0 }];
+    const date = "2024-02-01";
+    const existing = snap({
+      id: "legacy",
+      date,
+      assets: 749,
+      netWorth: 649,
+      liabilities: 100,
+      accounts: [
+        { accountId: "acc-cash", balance: 499 },
+        { accountId: "acc-brokerage", balance: 250 },
+      ],
+    });
+    const result = planHistoryImport({
+      existing: [existing],
+      targets: historyTargets(f, "USD"),
+      mode: "merge",
+      today: TODAY,
+      rows: [{ date, values: { [cash]: 1000 } }],
+    });
+    expect(result.update[0]).toMatchObject({
+      assets: 750,
+      netWorth: 650,
+      liabilities: 100,
+      accounts: [{ balance: 1000, currency: "EUR", rateToBase: 0.5 }, { balance: 250 }],
     });
   });
 

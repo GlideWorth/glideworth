@@ -31,6 +31,70 @@ const ROWS = [
 ];
 
 describe("POST /snapshots/history", () => {
+  it("checks native currencies for CSV, mapped rows and current balances and locks the daily rate", async () => {
+    const { finances } = (await h.call(HH)).json;
+    const cash = finances.accounts.find((a: Json) => a.id === "acc-cash");
+    Object.assign(cash, { currency: "EUR", balance: 1000 });
+    const setRate = async (rate: number) => {
+      finances.fxRates = [{ from: "USD", to: "EUR", rate }];
+      expect(
+        (await h.call(`${HH}/current-finances`, { method: "PUT", body: { finances } })).status,
+      ).toBe(200);
+    };
+    await setRate(2);
+    const date = "2024-01-01";
+    const key = "account:acc-cash";
+    const rows = [{ date, values: { [key]: 504 } }];
+    for (const input of [{ rows }, { text: `Date,High-yield savings\n${date},504` }]) {
+      const preview = await post(input);
+      expect(preview.json.issues).toContainEqual(
+        expect.objectContaining({
+          code: "history.currency.converted",
+          severity: "warning",
+          date,
+          key,
+        }),
+      );
+    }
+    expect(
+      (await post({ rows: [{ ...rows[0], currencies: { [key]: "USD" } }] })).json.blocked,
+    ).toBe(true);
+    expect((await post({ text: `Date,High-yield savings\n${date},£504` })).json.blocked).toBe(true);
+    expect(
+      (
+        await h.call(`${HH}/balances`, {
+          method: "POST",
+          body: { accounts: [{ accountId: cash.id, balance: 504, currency: "USD" }] },
+        })
+      ).status,
+    ).toBe(422);
+    const save = async (balance: number) => {
+      expect(
+        (await post({ rows: [{ date, values: { [key]: balance } }], dryRun: false })).json.applied,
+      ).toBe(true);
+      return (await snapshots()).find((s) => s.date === date);
+    };
+    const first = await save(900);
+    expect(first).toMatchObject({
+      netWorth: 450,
+      accounts: [{ balance: 900, currency: "EUR", rateToBase: 0.5 }],
+    });
+    await setRate(4);
+    const second = await save(1100);
+    expect(second.netWorth - first.netWorth).toBe(100);
+    expect(second.assets).toBe(550);
+    const snapshotUrl = `${HH}/snapshots/${second.id}`;
+    const wrong = [{ accountId: cash.id, currency: "USD", balance: 550 }];
+    expect((await h.call(snapshotUrl, { method: "PATCH", body: { accounts: wrong } })).status).toBe(
+      422,
+    );
+    // A restored document can cover an account currency change.
+    const doc = h.services.households.getDocument("hh-sample");
+    doc.finances.accounts.find((a) => a.id === cash.id)!.currency = "USD";
+    h.services.households.importDocument(doc, { kind: "system" }, "replace");
+    expect((await h.call(snapshotUrl)).json.accounts).toEqual(second.accounts);
+  });
+
   it("previews without writing, then applies, and a repeat changes nothing", async () => {
     const before = await snapshots();
     const dry = await post({ rows: ROWS });
@@ -124,7 +188,9 @@ describe("POST /snapshots/history", () => {
     const ok = await post({ text, skipInvalid: true, dryRun: false });
     expect(ok.json).toMatchObject({ applied: true, counts: { added: 3 } });
     const jan = (await snapshots()).find((s) => s.date === "2024-01-31");
-    expect(jan.accounts).toEqual([{ accountId: "acc-cash", balance: 1000 }]);
+    expect(jan.accounts).toEqual([
+      { accountId: "acc-cash", balance: 1000, currency: "USD", rateToBase: 1 },
+    ]);
   });
 
   it("refuses to guess ambiguous dates and takes an explicit format", async () => {

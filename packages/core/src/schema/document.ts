@@ -8,10 +8,10 @@ import { ValidationError } from "../errors.js";
 import { Household } from "./household.js";
 import { CurrentFinances, Plan } from "./plan.js";
 import { Timestamp } from "./primitives.js";
-import { ProgressSnapshot, UserSettings } from "./progress-settings.js";
+import { dailySnapshots, ProgressSnapshot, UserSettings } from "./progress-settings.js";
 
 /** Bump when a breaking schema change ships, and add a migration below. */
-export const SCHEMA_VERSION = 8 as const;
+export const SCHEMA_VERSION = 9 as const;
 
 /** The `app` marker every document is written with. */
 export const DOCUMENT_APP = "glideworth" as const;
@@ -118,6 +118,12 @@ export const MIGRATIONS: Migration[] = [
     // chosen or just the default (every stored plan holds the parsed settings), so none is switched.
     // The version bump stops an older build from silently dropping the field and running a plan on
     // unadjusted history.
+    up: (raw) => raw,
+  },
+  {
+    from: 8,
+    describe:
+      "Snapshots retain account currencies and rates. Keep one record per day without guessing missing exchange rates.",
     up: (raw) => raw,
   },
 ];
@@ -278,5 +284,5 @@ export function migrateDocument(raw: unknown): GlideworthDocument {
   const parsed = GlideworthDocument.safeParse(doc);
   if (!parsed.success)
     throw new ValidationError("invalid document", { issues: parsed.error.issues });
-  return { ...parsed.data, app: DOCUMENT_APP };
+  return { ...parsed.data, progress: dailySnapshots(parsed.data.progress), app: DOCUMENT_APP };
 }

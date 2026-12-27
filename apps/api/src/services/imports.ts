@@ -183,22 +183,8 @@ export class ImportsService {
         "the import has blocking errors; run with dryRun=true to inspect them",
         { issues: r.blocking },
       );
-    // Snapshots go in through the bulk path: `importDocument` reads and validates the household once per
-    // snapshot, so many snapshots of a household with many accounts took time proportional to their product
-    // (security review pass 3). Same outcome in one transaction: a snapshot id that exists is a conflict, except
-    // in `merge`, which replaces it.
-    const document = r.document!;
-    this.households.db.transaction(() => {
-      this.households.importDocument({ ...document, progress: [] }, actor, body.mode, {
-        validated: true,
-      });
-      if (document.progress.length > 0)
-        this.households.bulkImportSnapshots(
-          document.household.id,
-          document.progress,
-          body.mode === "merge" ? "replace" : "error",
-        );
-    });
+    // importDocument writes the snapshots in bulk in the same transaction.
+    this.households.importDocument(r.document!, actor, body.mode, { validated: true });
     return { ...r.preview, imported: true };
   }
 

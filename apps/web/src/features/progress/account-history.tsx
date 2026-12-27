@@ -54,13 +54,11 @@ export function AccountHistory({
   index,
   locale,
   currency,
-  conv,
 }: {
   snaps: ProgressSnapshot[];
   index: EntityIndex;
   locale: string;
   currency: string;
-  conv: (date: string, v: number) => number;
 }) {
   const rows = useMemo(() => accountHistory(snaps, index), [snaps, index]);
   const hidden = useAmountsHidden();
@@ -113,17 +111,17 @@ export function AccountHistory({
           emphasis: { focus: "series" },
           data: snaps.map((s) => {
             const b = s.accounts.find((a) => a.accountId === r.id)?.balance;
-            return [s.date, b === undefined ? null : conv(s.date, b)];
+            return [s.date, b ?? null];
           }),
         })),
       };
     },
-    [rows, snaps, index, money, conv],
+    [rows, snaps, index, money],
   );
   if (rows.length === 0 || snaps.length < 1) return null;
   return (
     <Card>
-      <CardHeader eyebrow="History" title="Balance by account" />
+      <CardHeader eyebrow={`History · nominal ${currency}`} title="Balance by account" />
       <CardBody className="flex flex-col gap-4">
         <Chart
           build={build}

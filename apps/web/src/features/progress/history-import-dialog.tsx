@@ -819,7 +819,8 @@ function MapStep({
     <div className="flex flex-col gap-3">
       <p className="text-ink-2" role="status">
         {mapped} of {plural(headers.length, "column")} mapped. Columns are matched to your accounts
-        by name; check the ones marked “Check”, and skip anything that is not a balance.
+        by name. Check the ones marked “Check” and skip anything that is not a balance. Use each
+        account’s own currency for balances and the household currency for totals.
       </p>
       <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
         {headers.map((h, i) => {
@@ -937,7 +938,7 @@ function PreviewStep({
       s.accounts.length + s.realAssets.length + s.debts.length < entityTargets &&
       s.accounts.length + s.realAssets.length + s.debts.length > 0,
   ).length;
-  const warnings = preview.issues.filter((i) => i.severity !== "error");
+  const warnings = [...plan.issues, ...preview.issues].filter((i) => i.severity !== "error");
   return (
     <div className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-1.5">

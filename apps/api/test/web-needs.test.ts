@@ -1,4 +1,5 @@
 /** What the web app needs: atomic whole-document save, persisted display order, once-a-day auto snapshots. */
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Harness, setup } from "./helpers.js";
 
@@ -265,6 +266,42 @@ describe("automatic progress snapshots: at most one per day per household", () =
     await h.call(`/api/v1/settings`, { method: "PATCH", body: { autoProgressSnapshots: true } });
     await h.call(`${HH}/accounts/acc-cash`, { method: "PATCH", body: { balance: 3 } });
     expect(await snapshots()).toHaveLength(1);
+  });
+
+  it("migrates duplicate days to the newest explicit snapshot and enforces uniqueness", () => {
+    h = setup();
+    const db = h.ctx.sqlite;
+    db.exec("DROP INDEX progress_household_date_idx");
+    const insert = db.prepare(
+      "INSERT INTO progress_snapshots(id,household_id,date,schema_version,body) VALUES (?, 'hh-sample', '2021-02-03', 8, ?)",
+    );
+    for (const [id, source, createdAt] of [
+      ["old", "manual", "2021-02-03T08:00:00Z"],
+      ["winner", "api", "2021-02-03T10:00:00Z"],
+      ["latest", "auto", "2021-02-03T11:00:00Z"],
+    ])
+      insert.run(id, JSON.stringify({ source, createdAt }));
+    db.exec("CREATE INDEX progress_household_date_idx ON progress_snapshots(household_id,date)");
+    db.exec(readFileSync(new URL("../drizzle/0004_daily_snapshot.sql", import.meta.url), "utf8"));
+    expect(db.prepare("SELECT id FROM progress_snapshots WHERE date='2021-02-03'").all()).toEqual([
+      { id: "winner" },
+    ]);
+    expect(() => insert.run("duplicate", "{}")).toThrow(/UNIQUE/);
+  });
+
+  it("upserts explicit records and protects them even when a balance update requests a snapshot", async () => {
+    h = setup();
+    const record = async (note: string) =>
+      (await h.call(`${HH}/snapshots/record`, { method: "POST", body: { note } })).json;
+    const first = await record("first");
+    expect(await record("second")).toMatchObject({ id: first.id, note: "second" });
+    const result = await h.call(`${HH}/balances`, {
+      method: "POST",
+      body: { accounts: [{ accountId: "acc-cash", balance: 800 }], recordSnapshot: true },
+    });
+    expect(result.json).toMatchObject({ snapshot: null });
+    expect(await snapshots()).toHaveLength(1);
+    expect((await snapshots())[0]).toMatchObject({ id: first.id, source: "api" });
   });
 
   it("an implicit auto-snapshot leaves the user's own snapshot for today alone", async () => {

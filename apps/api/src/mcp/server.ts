@@ -16,6 +16,7 @@ import {
   fxRateTo,
   GoalSeekRequest,
   type MonteCarloResult,
+  type ProjectionResult,
   PatchOp,
 } from "@glideworth/core";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -423,6 +424,16 @@ export function createMcpServer(ctx: McpContext): McpServer {
       .default(false)
       .describe("Also set current balances from values dated today."),
   };
+  const includeAnnualTax = z
+    .boolean()
+    .default(false)
+    .describe("Include annualTaxNominal as [year, nominal tax in household currency] pairs.");
+  const annualTax = (result: ProjectionResult) =>
+    result.periods.map((p) => [p.year, roundMoney(p.taxes.total)]);
+  const taxSeries = (results: { before: ProjectionResult; after: ProjectionResult }) => ({
+    before: annualTax(results.before),
+    after: annualTax(results.after),
+  });
   const compactHistory = (r: BalanceHistoryImportResult) => ({
     applied: r.applied,
     mode: r.mode,
@@ -922,7 +933,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview a balance-history import (dry run)",
         description:
-          "Dry run of past balances per account from a spreadsheet (pasted cells, CSV, TSV) or mapped rows: matches columns to accounts/assets/loans/debts (parse.columns, with confidence), flags problem cells by reference and returns what merge or replace would add, update and remove. Writes nothing. Show the user the changes, then apply_balance_history_import with the same arguments.",
+          "Enter nominal balances in each account’s own currency, never converted to base. Dry run of past balances per account from a spreadsheet (pasted cells, CSV, TSV) or mapped rows: matches columns to accounts/assets/loans/debts (parse.columns, with confidence), flags problem cells by reference and returns what merge or replace would add, update and remove. Writes nothing. Show the user the changes, then apply_balance_history_import with the same arguments.",
         input: historyInput,
         hint: { readOnly: true },
       },
@@ -1130,6 +1141,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           "2-6 plans against the first (the baseline). Default: outcomes side by side with what differs (explain=true adds why). outcomes=false: the input differences in words only, no simulation (e.g. a branch and its parent). attribute=true, two plans: how much of the outcome gap each edit explains, by metric (successRate runs Monte Carlo as a job).",
         input: {
           planIds: z.array(z.string()).min(2).max(6),
+          includeAnnualTax,
           explain: z.boolean().default(false),
           outcomes: z
             .boolean()
@@ -1145,7 +1157,10 @@ export function createMcpServer(ctx: McpContext): McpServer {
         },
         hint: CALCULATION,
       },
-      async ({ planIds, explain, outcomes, attribute, metric, detail, wait }, extra) => {
+      async (
+        { planIds, includeAnnualTax, explain, outcomes, attribute, metric, detail, wait },
+        extra,
+      ) => {
         const [baseId, ...others] = planIds as [string, ...string[]];
         for (const id of others) assertSameHousehold(baseId, id);
         if (attribute) {
@@ -1189,7 +1204,18 @@ export function createMcpServer(ctx: McpContext): McpServer {
             }),
           };
         }
-        const text = services.sim.compare(planIds, explain);
+        const comparison = services.sim.compare(planIds, explain);
+        const text = !includeAnnualTax
+          ? comparison
+          : {
+              ...comparison,
+              plans: comparison.plans.map((p) => ({
+                ...p,
+                annualTaxNominal: annualTax(
+                  services.sim.projection(p.planId, { trace: explain ? "summary" : "off" }).result,
+                ),
+              })),
+            };
         return withWidget(text, () => {
           // The baseline against the first other plan, from the same (cached) projections.
           const [a, b] = text.plans as [(typeof text.plans)[0], (typeof text.plans)[0]];
@@ -1233,7 +1259,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Audit assumptions",
         description:
-          "Checks for modelling mistakes and weak assumptions (double-counted housing, real/nominal mix-ups, implausible returns, missing late-life care, high early withdrawal rate, penalised withdrawals), most severe first. A finding with a `fix` has ready-made ops: preview_changes, then propose_change_set.",
+          "Flat mode applies across all taxable income, including investment income and taxable gains, without residence or treaty rules. Checks for modelling mistakes and weak assumptions (double-counted housing, real/nominal mix-ups, implausible returns, missing late-life care, high early withdrawal rate, penalised withdrawals), most severe first. A finding with a `fix` has ready-made ops: preview_changes, then propose_change_set.",
         input: { planId, detail },
         hint: { readOnly: true },
       },
@@ -1550,6 +1576,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
         input: {
           planId,
           cashYears,
+          includeAnnualTax,
           ops: z
             .array(z.record(z.string(), z.unknown()))
             .min(1)
@@ -1567,7 +1594,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
         },
         hint: { readOnly: true },
       },
-      async ({ planId, ops, templateId, params, cashYears }) => {
+      async ({ planId, ops, templateId, params, cashYears, includeAnnualTax }) => {
         if (!ops === !templateId)
           throw new ApiError(400, "VALIDATION", "Pass either ops or templateId");
         if (templateId) {
@@ -1577,37 +1604,44 @@ export function createMcpServer(ctx: McpContext): McpServer {
             params ?? {},
             cashYears,
           );
-          return withWidget(out, () => {
-            if (!out.before || !out.after || !results) return null;
-            const years = results.before.periods.map((p) => p.year);
-            return widgetBuilders.compare(widgetEnv, {
-              planId,
-              headlinePrefix: out.template.title,
-              beforeLabel: "Current plan",
-              afterLabel: out.template.title,
-              before: numbers(out.before),
-              after: numbers(out.after),
-              beforeRun: results.before,
-              afterRun: results.after,
-              changes: out.changes,
-              ops: out.ops as Record<string, unknown>[],
-              template: {
-                id: templateId,
-                label: out.template.title,
-                params: params ?? {},
-                tweakable: tweakableParams(templateId, params ?? {}, {
-                  firstYear: years[0] ?? 0,
-                  lastYear: years[years.length - 1] ?? 0,
-                }),
-              },
-            });
-          });
+          return withWidget(
+            {
+              ...out,
+              ...(includeAnnualTax && results ? { annualTaxNominal: taxSeries(results) } : {}),
+            },
+            () => {
+              if (!out.before || !out.after || !results) return null;
+              const years = results.before.periods.map((p) => p.year);
+              return widgetBuilders.compare(widgetEnv, {
+                planId,
+                headlinePrefix: out.template.title,
+                beforeLabel: "Current plan",
+                afterLabel: out.template.title,
+                before: numbers(out.before),
+                after: numbers(out.after),
+                beforeRun: results.before,
+                afterRun: results.after,
+                changes: out.changes,
+                ops: out.ops as Record<string, unknown>[],
+                template: {
+                  id: templateId,
+                  label: out.template.title,
+                  params: params ?? {},
+                  tweakable: tweakableParams(templateId, params ?? {}, {
+                    firstYear: years[0] ?? 0,
+                    lastYear: years[years.length - 1] ?? 0,
+                  }),
+                },
+              });
+            },
+          );
         }
         const out = services.sim.preview(planId, parseOps(ops!), true, cashYears);
         const text = {
           planVersion: out.plan.version,
           changes: out.diff.changes.slice(0, 40).map((c) => c.description),
           preview: out.preview,
+          ...(includeAnnualTax && out.results ? { annualTaxNominal: taxSeries(out.results) } : {}),
         };
         return withWidget(text, () =>
           out.preview && out.results
@@ -2199,13 +2233,18 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Update account balances",
         description:
-          "Today's balances for many items in one call, each in its own currency: accounts, real-asset values, mortgage/loan balances and debts (all or nothing: an unknown id changes nothing). A mortgage is its real asset's loan: realAssets[].loanBalance, or the asset id in debts. Records a progress snapshot unless recordSnapshot=false. Touches no plan. Past balances: preview_balance_history_import.",
+          "Today's balances for many items in one call, each in its own currency: accounts, real-asset values, mortgage/loan balances and debts (all or nothing: an unknown id changes nothing). A mortgage is its real asset's loan: realAssets[].loanBalance, or the asset id in debts. An automatic snapshot preserves any explicit record for today. Set recordSnapshot=false to skip it. Touches no plan. Past balances: preview_balance_history_import.",
         input: {
           householdId,
           accounts: z
             .array(
               z.object({
                 accountId: z.string(),
+                currency: z
+                  .string()
+                  .regex(/^[A-Z]{3}$/)
+                  .optional()
+                  .describe("Account currency, checked against the account."),
                 balance: z.number(),
                 costBasis: z.number().min(0).optional(),
               }),
@@ -2360,7 +2399,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Apply a balance-history import",
         description:
-          "Write a balance-history import atomically (same arguments as preview_balance_history_import, which you must run first and show the user). Repeating it changes nothing. Errors change nothing and list dates, keys and cell references.",
+          "Use each account’s own currency for balances and household currency for totals. Write a balance-history import atomically (same arguments as preview_balance_history_import, which you must run first and show the user). Repeating it changes nothing. Errors change nothing and list dates, keys and cell references.",
         input: historyInput,
         hint: { readOnly: false, idempotent: true, destructive: true },
       },

@@ -1,6 +1,20 @@
 /** Value cells of a balance-history file: blank (no value) is kept apart from 0 (a zero balance). */
 import { detectDecimalSeparator, parseNumber } from "../csv/locale.js";
 
+/** A bare number is always native. Only reject explicit, unambiguous currency markers. */
+export function statedCurrency(raw: string): string | undefined {
+  return raw.includes("£")
+    ? "GBP"
+    : raw.includes("€")
+      ? "EUR"
+      : raw.match(/(?:^|[^a-z])([a-z]{3})(?![a-z])/i)?.[1]?.toUpperCase();
+}
+
+export function looksConverted(value: number, current: number, rate: number): boolean {
+  const converted = current * rate;
+  return converted !== 0 && rate !== 1 && Math.abs(value - converted) <= Math.abs(converted) * 0.01;
+}
+
 export type DecimalChoice = "auto" | "." | ",";
 
 export type AmountRead =

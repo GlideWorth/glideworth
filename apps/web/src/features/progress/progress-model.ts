@@ -1,5 +1,8 @@
 /** Progress snapshots: build from current finances, CSV in/out, ranges, deflators. */
 import {
+  dailySnapshots,
+  fxRateTo,
+  historyBalanceInBase,
   type CurrentFinances,
   type GlideworthDocument,
   type ProgressSnapshot,
@@ -7,6 +10,31 @@ import {
   snapshotOfFinances,
 } from "@glideworth/core";
 import { toCsv } from "../results/model";
+
+/** Chart data only. Keep native balances intact for editing and export. */
+export function recordedHistory(doc: GlideworthDocument): ProgressSnapshot[] {
+  const currencies = new Map(doc.finances.accounts.map((a) => [a.id, a.currency]));
+  return dailySnapshots(doc.progress)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((s) => ({
+      ...s,
+      accounts: [...new Map(s.accounts.map((a) => [a.accountId, a])).values()].flatMap((a) => {
+        const rate = fxRateTo(
+          doc.finances.fxRates,
+          a.currency ?? currencies.get(a.accountId),
+          doc.household.currency,
+        );
+        return rate === null && !a.rateToBase
+          ? []
+          : [
+              {
+                accountId: a.accountId,
+                balance: historyBalanceInBase(a.balance, a.rateToBase, rate ?? 0),
+              },
+            ];
+      }),
+    }));
+}
 
 export type SnapshotDraft = Omit<ProgressSnapshot, "id" | "householdId"> & { id?: string };
 
@@ -16,7 +44,7 @@ export function snapshotFromFinances(doc: GlideworthDocument, date: string): Sna
 }
 
 export interface BalanceUpdate {
-  accounts: { accountId: string; balance: number }[];
+  accounts: { accountId: string; balance: number; currency?: string }[];
   realAssets: { assetId: string; currentValue: number }[];
   debts: { debtId: string; balance: number }[];
   asOf?: string;

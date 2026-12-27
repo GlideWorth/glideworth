@@ -17,7 +17,8 @@
  *    overwrite it from current balances).
  *  - `updateCurrent`: values dated `today` also become the current balances. Off by default.
  */
-import type { ProgressSnapshot } from "@glideworth/core";
+import { historyBalanceInBase, type ProgressSnapshot } from "@glideworth/core";
+import { looksConverted } from "./amounts.js";
 import type { HistoryIssue, HistoryRow } from "./preview.js";
 import {
   HISTORY_NOTE,
@@ -112,7 +113,8 @@ interface Working {
   snap: ProgressSnapshot | SnapshotDraft;
   isNew: boolean;
   touched: boolean;
-  original?: string;
+  original?: ProgressSnapshot;
+  changedAccounts?: Set<string>;
   totalsGiven: Partial<Record<HistoryTotal, number>>;
   /** Something in it was cleared (only then may an emptied snapshot be deleted). */
   cleared?: boolean;
@@ -169,6 +171,17 @@ function validateRows(input: PlanInput, issues: HistoryIssue[]): Map<string, His
         continue;
       }
       const t = byKey.get(k);
+      const expected = t?.currency ?? t?.baseCurrency;
+      if (t?.kind === "account" && r.currencies?.[k] && expected && r.currencies[k] !== expected) {
+        issues.push({
+          severity: "error",
+          code: "history.currency.mismatch",
+          message: `Expected ${expected} for ${t.name}.`,
+          date: r.date,
+          key: k,
+        });
+        continue;
+      }
       if (
         v !== null &&
         v < 0 &&
@@ -207,6 +220,37 @@ export function planHistoryImport(input: PlanInput): HistoryPlan {
   const issues: HistoryIssue[] = [];
   const rows = validateRows(input, issues);
   const byKey = new Map(input.targets.map((t) => [t.key, t]));
+  // A new backfill has no historical quote unless another point recorded it that day.
+  const quotes = new Map<string, number>();
+  for (const s of input.existing)
+    for (const a of s.accounts) {
+      if (a.currency && a.rateToBase) quotes.set(s.date + a.currency, a.rateToBase);
+    }
+  const quote = (date: string, t: HistoryTarget) =>
+    t.currency ? quotes.get(date + t.currency) : undefined;
+  for (const row of rows.values())
+    for (const [key, value] of Object.entries(row.values)) {
+      const t = byKey.get(key);
+      if (value === null || !t?.currency || t.currency === t.baseCurrency || t.kind !== "account")
+        continue;
+      const rate = quote(row.date, t) ?? t.rate;
+      if (!rate)
+        issues.push({
+          severity: "error",
+          code: "history.fx.missing",
+          date: row.date,
+          key,
+          message: `Missing exchange rate for ${t.currency}.`,
+        });
+      if (looksConverted(value, t.currentBalance ?? 0, rate))
+        issues.push({
+          severity: "warning",
+          code: "history.currency.converted",
+          date: row.date,
+          key,
+          message: `${row.date} ${t.name} looks already converted to ${t.baseCurrency}. Enter the original ${t.currency} balance. Values are stored as entered.`,
+        });
+    }
   const dates = [...rows.keys()].sort();
   const range = dates.length ? { from: dates[0]!, to: dates.at(-1)! } : null;
   const empty: HistoryPlan = {
@@ -241,7 +285,7 @@ export function planHistoryImport(input: PlanInput): HistoryPlan {
       snap: s,
       isNew: false,
       touched: false,
-      original: JSON.stringify(s),
+      original: s,
       totalsGiven: {},
     };
     all.push(w);
@@ -269,13 +313,28 @@ export function planHistoryImport(input: PlanInput): HistoryPlan {
     const before = snapshotValues(s).get(key) ?? null;
     const delta = (value ?? 0) - (before ?? 0);
     if (value === null) w.cleared = true;
+    let base = delta * t.rate;
     switch (p.kind) {
       case "account": {
         const i = s.accounts.findIndex((a) => a.accountId === p.id);
+        (w.changedAccounts ??= new Set()).add(p.id);
+        const previous = s.accounts[i];
+        const currency = t.currency ?? t.baseCurrency;
+        const rateToBase = quote(s.date, t) ?? (t.rate || undefined);
+        base =
+          historyBalanceInBase(value ?? 0, rateToBase, t.rate) -
+          historyBalanceInBase(before ?? 0, previous?.rateToBase, t.rate);
         if (value === null) {
           if (i >= 0) s.accounts.splice(i, 1);
-        } else if (i >= 0) s.accounts[i] = { accountId: p.id, balance: value };
-        else s.accounts.push({ accountId: p.id, balance: value });
+        } else {
+          const point = {
+            accountId: p.id,
+            balance: value,
+            ...(currency ? { currency, rateToBase } : {}),
+          };
+          if (i >= 0) s.accounts[i] = point;
+          else s.accounts.push(point);
+        }
         break;
       }
       case "debt": {
@@ -303,7 +362,7 @@ export function planHistoryImport(input: PlanInput): HistoryPlan {
         break;
       }
     }
-    const base = delta * t.rate;
+
     if (t.side === "asset") {
       s.assets = round(s.assets + base);
       s.netWorth = round(s.netWorth + base);
@@ -405,6 +464,54 @@ export function planHistoryImport(input: PlanInput): HistoryPlan {
     }
   }
 
+  // Reconcile the full date before applying explicit totals. In legacy imports the stored
+  // total can already be right even though the account cells were in base currency.
+  // A partial or hand-entered total can include other assets: preserve its uncovered amount.
+  const assetSum = (s: Working["snap"], legacyBase?: Set<string>) => {
+    let sum = 0;
+    for (const a of s.accounts) {
+      const t = byKey.get(historyKey("account", a.accountId));
+      if (!t || (!a.rateToBase && !t.rate)) return null;
+      sum +=
+        !a.currency && legacyBase?.has(a.accountId)
+          ? a.balance
+          : historyBalanceInBase(a.balance, a.rateToBase, t.rate);
+    }
+    for (const r of s.realAssets) {
+      const t = byKey.get(historyKey("asset", r.assetId));
+      if (!t?.rate) return null;
+      sum += r.value * t.rate;
+    }
+    return round(sum);
+  };
+  for (const w of all) {
+    if (!w.changedAccounts) continue;
+    const s = w.snap;
+    const assets = assetSum(s);
+    if (assets === null) continue;
+    const old = w.original;
+    if (old) {
+      const before = assetSum(old);
+      if (before === null) continue;
+      if (!same(before, old.assets)) {
+        // Only treat untagged cells as already converted if that explains the old
+        // assets exactly. Never infer units from proximity to today's balance.
+        const legacy = assetSum(old, w.changedAccounts);
+        if (legacy === null || !same(legacy, old.assets)) continue;
+        for (const a of old.accounts) {
+          if (a.currency || !w.changedAccounts.has(a.accountId)) continue;
+          const t = byKey.get(historyKey("account", a.accountId))!;
+          const cat = t.category as keyof ProgressSnapshot["byCategory"];
+          const corrected = round((s.byCategory[cat] ?? 0) + a.balance * (t.rate - 1));
+          if (Math.abs(corrected) < EPS) delete s.byCategory[cat];
+          else s.byCategory[cat] = corrected;
+        }
+      }
+    }
+    s.netWorth = round(s.netWorth + assets - s.assets);
+    s.assets = assets;
+  }
+
   // 3. Totals given in the file win for their date.
   for (const w of all) {
     const g = w.totalsGiven;
@@ -472,7 +579,7 @@ export function planHistoryImport(input: PlanInput): HistoryPlan {
         });
       continue;
     }
-    if (JSON.stringify(s) === w.original) continue;
+    if (JSON.stringify(s) === JSON.stringify(w.original)) continue;
     if (s.source === "auto") s.source = "import";
     update.push(s as ProgressSnapshot);
   }

@@ -397,8 +397,10 @@ describe("read and compute tools", () => {
     const cmp = await call<Json>(c, "compare_plans", {
       planIds: ["plan-main", "plan-early"],
       explain: true,
+      includeAnnualTax: true,
     });
     expect(cmp.plans).toHaveLength(2);
+    expect(cmp.plans[0].annualTaxNominal[0]).toEqual([2026, 1000]);
     expect((await call<Json>(c, "explain_projection", { planId: "plan-main" })).headline).toBe(
       "because",
     );
@@ -426,8 +428,11 @@ describe("read and compute tools", () => {
     expect(tax.totals.byJurisdiction["us-federal"]).toBeGreaterThan(0);
     const prev = await call<Json>(c, "preview_changes", {
       planId: "plan-main",
+      includeAnnualTax: true,
       ops: [{ op: "replace", path: "/expenses/[id=exp-travel]/amount/value", value: 30000 }],
     });
+    expect(prev.annualTaxNominal.before[0]).toEqual([2026, 1000]);
+    expect(prev.annualTaxNominal.after[1]).toEqual([2036, 2000]);
     expect(prev.preview.after.endNetWorthReal).toBeLessThan(prev.preview.before.endNetWorthReal);
     expect(prev.changes.length).toBeGreaterThan(0);
   });

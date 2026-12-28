@@ -73,6 +73,30 @@ export function gratuityBreakdown(years: number, wage: number): GratuityBreakdow
   };
 }
 
+/**
+ * The calculator model stores windows as whole months (`Math.round(years * 12)`). 4.96 years is
+ * 59.52 months, which would round up to 5 years and pay a full extra year of contributions. Split
+ * a part-year into its own one-year window whose annual amount is scaled by the leftover fraction,
+ * so the scheme uses the same service length as the gratuity.
+ */
+function schemeWindows(
+  id: string,
+  name: string,
+  amount: number,
+  from: number,
+  to: number,
+): { id: string; name: string; amount: number; from: number; to: number }[] {
+  if (!(to > from) || !(amount > 0)) return [];
+  const wholeTo = Math.floor(to + 1e-9);
+  const out: { id: string; name: string; amount: number; from: number; to: number }[] = [];
+  if (wholeTo > from) out.push({ id, name, amount, from, to: wholeTo });
+  const partFrom = Math.max(from, wholeTo);
+  const frac = to - partFrom;
+  if (frac > 1e-9)
+    out.push({ id: `${id}-part`, name, amount: amount * frac, from: partFrom, to: partFrom + 1 });
+  return out;
+}
+
 /** The savings scheme's employer contributions over `years` of service, grown at `r` (engine). */
 export function schemeValue(
   years: number,
@@ -96,23 +120,15 @@ export function schemeValue(
       taxRate: 0,
       realReturn: r,
       income: [
-        {
-          id: "under",
-          name: "Employer, first years",
-          amount: under,
-          from: 0,
-          to: Math.min(years, g.firstTierYears),
-        },
+        ...schemeWindows(
+          "under",
+          "Employer, first years",
+          under,
+          0,
+          Math.min(years, g.firstTierYears),
+        ),
         ...(years > g.firstTierYears
-          ? [
-              {
-                id: "after",
-                name: "Employer, later years",
-                amount: after,
-                from: g.firstTierYears,
-                to: years,
-              },
-            ]
+          ? schemeWindows("after", "Employer, later years", after, g.firstTierYears, years)
           : []),
       ],
     }),
@@ -120,17 +136,19 @@ export function schemeValue(
   return { value: res.periods.at(-1)?.totals.portfolio ?? 0, contributions };
 }
 
-/** Whole years plus months: 7.5 -> "7 years 6 months". */
+/** Whole years plus months: 7.5 -> "7 years 6 months". A part-year never rounds up to the next year. */
 export function serviceText(years: number): string {
   const whole = Math.floor(years + 1e-9);
-  const months = Math.round((years - whole) * 12);
+  // 4.96 years is 11.52 months into the year; rounding those months to 12 would call it 5 years
+  // while the gratuity still uses 4.96.
+  let months = Math.round((years - whole) * 12);
+  if (months >= 12) months = 11;
   const y = `${whole} ${whole === 1 ? "year" : "years"}`;
   if (months === 0) return y;
-  if (months === 12) return `${whole + 1} years`;
   return `${y} ${months} ${months === 1 ? "month" : "months"}`;
 }
 
-const days = (d: number) => `${Number(d.toFixed(2)).toLocaleString("en-US")} days`;
+const days = (d: number) => `${Math.round(d).toLocaleString("en-US")} days`;
 
 export async function runUaeGratuity(v: Values): Promise<ViewModel> {
   const years = num(v, "years");

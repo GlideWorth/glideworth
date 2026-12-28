@@ -34,6 +34,7 @@ import {
 import { ProjectionChart } from "../results/projection-chart";
 import { useAnalysis } from "../results/use-analysis";
 import { buildSankey, type SankeyGrouping, savingsRateSub, spendingTiles } from "./sankey";
+import { yearRangeLabel } from "./year-range-label";
 
 function SankeyChart({
   result,
@@ -277,11 +278,12 @@ export function CashFlowView() {
               title={
                 spanMode === "year"
                   ? `${periodLabel(p, { annualise })} · ${agesLabel(p, index.people)}`
-                  : `${result.periods[from]!.year}–${pe.year} (${to - from + 1} years combined${
-                      result.periods.slice(from, to + 1).some(isPartialPeriod)
-                        ? ", actual months"
-                        : ""
-                    })`
+                  : yearRangeLabel(
+                      result.periods[from]!.year,
+                      pe.year,
+                      to - from + 1,
+                      result.periods.slice(from, to + 1).some(isPartialPeriod),
+                    )
               }
               actions={
                 <>
@@ -373,7 +375,9 @@ export function CashFlowView() {
                 <span className="num w-[86px] text-right text-[12.5px] text-ink-2">
                   {spanMode === "year"
                     ? periodShortLabel(p)
-                    : `${result.periods[from]!.year}–${pe.year}`}
+                    : from === to
+                      ? String(result.periods[from]!.year)
+                      : `${result.periods[from]!.year}–${pe.year}`}
                 </span>
               </div>
             </div>

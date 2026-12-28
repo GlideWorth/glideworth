@@ -181,6 +181,29 @@ describe("scrubEvent", () => {
     ).toEqual({ creation_source: "template" });
   });
 
+  it("drops the benign ResizeObserver loop notification", () => {
+    expect(
+      scrubEvent(
+        capture("$exception", {
+          $exception_message: "ResizeObserver loop completed with undelivered notifications.",
+          $exception_list: [
+            {
+              type: "Error",
+              value: "ResizeObserver loop completed with undelivered notifications.",
+            },
+          ],
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      scrubEvent(
+        capture("$exception", {
+          $exception_list: [{ type: "Error", value: "ResizeObserver loop limit exceeded" }],
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it("rebuilds exceptions using standard types and mapped chunk positions only", () => {
     const chunk_id = "e72a348f-1b69-4b6b-a9e5-e3c5e8faaa05";
     const out = scrubEvent(

@@ -300,6 +300,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Chrome reports this as an unhandled Error; it is a benign layout notification, not an app crash. */
+const RESIZE_OBSERVER_LOOP =
+  /^ResizeObserver loop (?:limit exceeded|completed with undelivered notifications)\.?$/;
+
+function exceptionText(source: Record<string, unknown>): string {
+  if (typeof source.$exception_message === "string") return source.$exception_message;
+  const list = source.$exception_list;
+  const first = Array.isArray(list) ? list[0] : undefined;
+  return isRecord(first) && typeof first.value === "string" ? first.value : "";
+}
+
 function scrubException(list: unknown) {
   const error: unknown = Array.isArray(list) ? list[0] : undefined;
   const type =
@@ -370,6 +381,7 @@ export function scrubEvent(input: CaptureResult | null): CaptureResult | null {
   if (typeof location !== "undefined" && isPrivatePath(location.pathname)) return null;
   const { event, uuid, timestamp } = input;
   const source: Record<string, unknown> = input.properties;
+  if (event === "$exception" && RESIZE_OBSERVER_LOOP.test(exceptionText(source))) return null;
   const properties: Record<string, unknown> = {};
   for (const key of SCALARS) {
     const value = source[key];

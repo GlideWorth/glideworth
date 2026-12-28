@@ -13,9 +13,10 @@
  * the definitive figures are set after the year ends (the 2027 ones "begin 2028").
  *
  * The Wet werkelijk rendement box 3 (36748: tax on the actual return) passed the Tweede Kamer on
- * 12 February 2026 and the Eerste Kamer on 15 December 2026 (eerstekamer.nl, read 2026-12-21, which
- * lists no Staatsblad yet). The Belastingdienst's 2027 pages say the deemed return is used until the
- * new law starts, "waarschijnlijk per 1 januari 2029". It is NOT applied: the model assumes the
+ * 12 February 2026 and the Eerste Kamer on 15 December 2026, and is law: Wet van 16 december 2026,
+ * Stb. 2026, 488, published 21 December 2026 (read 2026-12-28). Its artikel IX leaves the start to
+ * a royal decree, which has not been published. The Belastingdienst's 2027 pages say the deemed
+ * return is used until the new law starts, "waarschijnlijk per 1 januari 2029". It is NOT applied: the model assumes the
  * deemed-return system continues in every later year.
  */
 
@@ -235,7 +236,11 @@ const Y2027: NlYear = {
     },
     {
       url: "https://www.eerstekamer.nl/wetsvoorstel/36748_wet_werkelijk_rendement_box",
-      note: "Eerste Kamer, 36748 Wet werkelijk rendement box 3: adopted by the Eerste Kamer on 15 December 2026 (stemming bij zitten en opstaan); no Staatsblad listed. Read 2026-12-21",
+      note: "Eerste Kamer, 36748 Wet werkelijk rendement box 3: adopted by the Eerste Kamer on 15 December 2026 (stemming bij zitten en opstaan). Read 2026-12-21",
+    },
+    {
+      url: "https://zoek.officielebekendmakingen.nl/stb-2026-488.html",
+      note: 'Staatsblad 2026, 488: Wet van 16 december 2026 (Wet werkelijk rendement box 3), "Uitgegeven de eenentwintigste december 2026"; artikel IX: "Deze wet treedt in werking op een bij koninklijk besluit te bepalen tijdstip". No start date is set, so it is not applied. Read 2026-12-28',
     },
   ],
 };
@@ -253,7 +258,7 @@ export function nlAowAge(birthYear: number): number {
 
 export const NL_SIMPLIFICATIONS: readonly string[] = [
   "Tax years 2026 and 2027 (the Belastingdienst's figures for the voorlopige aanslag 2027); later years index the 2027 tables with the plan threshold policy.",
-  'Box 3 uses the bridging-act deemed returns of 2026 and 2027 with the tax-free allowance, and the 2027 ones for every later year. The savings and debt percentages of both years are provisional (the definitive ones are set after the year ends). The counter-evidence route (Wet tegenbewijsregeling box 3: tax on the actual return when lower) is not applied, so box 3 can be overstated in years of low returns. The actual-return law (Wet werkelijk rendement box 3) passed the Eerste Kamer on 15 December 2026; the Belastingdienst expects it to start "waarschijnlijk per 1 januari 2029". It is not applied: the deemed return is used in every year.',
+  'Box 3 uses the bridging-act deemed returns of 2026 and 2027 with the tax-free allowance, and the 2027 ones for every later year. The savings and debt percentages of both years are provisional (the definitive ones are set after the year ends). The counter-evidence route (Wet tegenbewijsregeling box 3: tax on the actual return when lower) is not applied, so box 3 can be overstated in years of low returns. The actual-return law (Wet werkelijk rendement box 3, Staatsblad 2026, 488) was published on 21 December 2026 and starts on a date still to be set by royal decree; the Belastingdienst expects "waarschijnlijk per 1 januari 2029". It is not applied: the deemed return is used in every year.',
   'Box 3 assets come from period-start wealth: savings, taxable investments and debts when the engine supplies them, otherwise the whole portfolio is treated as "other assets" (pensions and real estate are not separated). Partners share the allowance and split box 3 evenly.',
   "Box 3 replaces tax on actual interest, dividends and gains, which are therefore not taxed again; rental income from a second home is assumed to be covered by box 3. Dividend withholding tax credits are ignored.",
   'Box 2 applies only to income items tagged incomeType "nl-box2" (substantial-interest dividends).',

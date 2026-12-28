@@ -220,14 +220,16 @@ Figures that could not be confirmed or are provisional:
   equilibrium rate moves, and no 2026 bulletin changes it, so the 2026 rate is kept (not confirmed). Federal, other provincial, CPP, EI, OAS,
   RRSP/TFSA and RRIF figures were confirmed from CRA. RRIF minimums use the owner's age on 1 January; the election
   to use a younger spouse's age and the pre-1993 qualifying-RRIF factors are not modelled.
-- Netherlands (checked 2026-11-19 against the Belastingdienst; rechecked 2026-12-21): the 2027 table is the
+- Netherlands (checked 2026-11-19 against the Belastingdienst; rechecked 2026-12-21 and 2026-12-28): the 2027 table is the
   Belastingdienst's figures for the voorlopige aanslag 2027 (box 1, credits, box 2 at 23.5% / 29%, box 3 allowance
   €60,280, bijdrage Zvw 5.02% up to €82,543), read 2026-12-21. The Box 3 deemed returns for savings and debts are
   provisional in both years (2026: 1.28% and 2.70%; 2027: 1.27% and 2.85%); the definitive ones are set after the
   year ends, the 2027 ones "begin 2028". The 2027 return on other assets, 6.38%, is final. The counter-evidence
   route (Wet tegenbewijsregeling box 3) is not applied, so Box 3 is always the deemed return. The Wet werkelijk
-  rendement box 3 (tax on the actual return) passed the Eerste Kamer on 15 December 2026 (eerstekamer.nl, which lists
-  no Staatsblad yet); the Belastingdienst's 2027 pages expect it to start "waarschijnlijk per 1 januari 2029". It is
+  rendement box 3 (tax on the actual return) passed the Eerste Kamer on 15 December 2026 and is law: Wet van 16
+  december 2026, Stb. 2026, 488, published 21 December 2026 (zoek.officielebekendmakingen.nl, read 2026-12-28). Its
+  artikel IX leaves the start to a royal decree, **not yet published**; the Belastingdienst's 2027 pages expect it
+  to start "waarschijnlijk per 1 januari 2029". It is
   **not applied**: the model assumes the deemed-return system continues. AOW age is set to 2032 (67y3m); later
   cohorts are assumed to stay at 67y3m. The SVB page on AOW deductions confirms the Zvw contribution is withheld
   from the AOW; the Belastingdienst Zvw page names pensions and benefits but not the AOW by name.

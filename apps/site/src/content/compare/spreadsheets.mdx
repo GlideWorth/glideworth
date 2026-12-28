@@ -9,6 +9,18 @@ sources:
     url: https://www.firecalc.com/
   - label: cFIREsim
     url: https://www.cfiresim.com/
+  - label: cFIREsim homepage (later notes)
+    url: https://www.cfiresim.com/
+    accessed: 2026-12-28
+  - label: cFIREsim about page
+    url: https://www.cfiresim.com/about/
+    accessed: 2026-12-28
+  - label: cFIREsim tutorials
+    url: https://www.cfiresim.com/tutorials/
+    accessed: 2026-12-28
+  - label: cFIREsim news
+    url: https://www.cfiresim.com/news/
+    accessed: 2026-12-28
   - label: FI Calc
     url: https://ficalc.app/
 ---
@@ -20,12 +32,14 @@ import { site } from '../../config/site';
 Before a full planner, many people use a retirement calculator or a spreadsheet, and many keep using them. This
 page compares Glideworth with three web calculators (FIRECalc, cFIREsim and FI Calc), with the Bogleheads
 variable percentage withdrawal (VPW) worksheet, and with a spreadsheet you build yourself. Every statement about
-the three web calculators links to its page and the date we read it, 16 November 2026.
+the three web calculators links to its page and the date we read it: 16 November 2026 for the comparison, and
+28 December 2026 for the later notes on cFIREsim.
 
 <Callout type="note" title="How to read this page">
-  Facts about the calculators were checked on 16 November 2026 from their public pages. We did not test their
-  results. Tools change. We could not open the Bogleheads wiki pages directly on that date, so this page says
-  nothing about what that worksheet contains beyond its name. If you find something out of date or wrong, write
+  Facts about the calculators were checked on 16 November 2026 from their public pages. The later notes on
+  cFIREsim were checked on 28 December 2026. We did not test their results. Tools change. We could not open the
+  Bogleheads wiki pages directly on 16 November 2026, so this page says nothing about what that worksheet
+  contains beyond its name. If you find something out of date or wrong, write
   to <a href={`mailto:${site.contact.hello}`}>{site.contact.hello}</a> and we will correct it.
 </Callout>
 
@@ -44,6 +58,50 @@ All three test a withdrawal plan against market history, and all three run in a 
 
 None of the three pages describes tax modelling or a household with several accounts. That is where a spreadsheet
 or a full planner comes in.
+
+### What cFIREsim does well, and what it leaves out
+
+cFIREsim (Crowdsourced Financial Independence and Retire Early Simulator) tests whether a portfolio would have
+lasted if you had retired in each matching stretch of US market history. Its about page says it uses historical
+stock, bond, gold and inflation data from 1871 to the present, and that a 30-year plan is run for every 30-year
+period in that history. Failure is the portfolio going below $0 at any point
+([cFIREsim about](https://www.cfiresim.com/about/), read 28 Dec 2026). The homepage states the most recent data as
+1 August 2026 ([cFIREsim](https://www.cfiresim.com/), 28 Dec 2026).
+
+From those pages and the public form (read 28 Dec 2026), it models:
+
+- **History.** Data methods on the form are Historical Data - All, Historical Data - Specific Years, Constant
+  Market Growth, and Single Simulation Cycle. Inflation can follow historical CPI or a flat rate you set
+  ([cFIREsim](https://www.cfiresim.com/), 28 Dec 2026).
+- **Spending plans.** Inflation Adjusted, Not Inflation Adjusted, Percent of Portfolio, Variable Spending, VPW,
+  Hebeler Autopilot, Guyton-Klinger and Variable CAPE, with optional spending floors and ceilings
+  ([cFIREsim](https://www.cfiresim.com/), 28 Dec 2026). The about page explains several of these plans
+  ([cFIREsim about](https://www.cfiresim.com/about/), 28 Dec 2026).
+- **Portfolio.** Any mix of equities, bonds, gold and cash, with fees, annual rebalancing, and a glide path to a
+  target allocation ([cFIREsim about](https://www.cfiresim.com/about/), 28 Dec 2026).
+- **Income and spending changes.** Two Social Security streams, plus adjustments for pensions and other income or
+  expenses ([cFIREsim](https://www.cfiresim.com/), 28 Dec 2026).
+- **Investigate.** An investigation option finds the maximum initial yearly spending for a chosen minimum success
+  rate. The form says this option can be used only with the Inflation Adjusted spending plan
+  ([cFIREsim](https://www.cfiresim.com/), 28 Dec 2026).
+
+What it leaves out, in its own words:
+
+- The tutorials say "cFIREsim does not take into account taxes in any way" and that you should budget for tax in
+  your spending ([cFIREsim tutorials](https://www.cfiresim.com/tutorials/), 28 Dec 2026).
+- The about page says it does not distinguish between different taxed accounts, and that portfolio value includes
+  both tax-deferred and post-tax amounts. It suggests taking tax into account when you choose yearly spending, and
+  points to FIREproof, from the creator of cFIREsim, if you want taxes by account type
+  ([cFIREsim about](https://www.cfiresim.com/about/), 28 Dec 2026).
+- The tutorials say not to include home equity in portfolio value, because the simulator will not plot those gains
+  ([cFIREsim tutorials](https://www.cfiresim.com/tutorials/), 28 Dec 2026).
+
+To run a similar historical test in Glideworth, use the
+[historical retirement calculator](/tools/historical-retirement-calculator/). It replays withdrawals through every
+start year of US market history from 1928, in your browser. For simulated paths rather than a replay of history,
+use the [Monte Carlo retirement calculator](/tools/monte-carlo-retirement-calculator/). The full planner adds
+several accounts and a yearly tax estimate. The calculators on this site keep one portfolio and an optional flat
+tax rate.
 
 ## Who each suits
 
@@ -143,8 +201,16 @@ tax together in one run.
     a: '<p>The pages we read stated no price for FIRECalc or cFIREsim, and FI Calc said it was supported by donations. Check each site for its current terms.</p>'
   },
   {
+    q: 'Is cFIREsim free?',
+    a: '<p>The cFIREsim homepage, about page, tutorials and news pages, read on 28 December 2026, stated no price. The calculator form is on the public homepage. A "try it free" link on that homepage is for FIREproof, a separate product from the same creator. Check <a href="https://www.cfiresim.com/">cFIREsim</a> for current terms.</p>'
+  },
+  {
+    q: 'What is a good cFIREsim alternative with tax?',
+    a: `<p>cFIREsim's tutorials, read on 28 December 2026, say it does not take taxes into account in any way. Its about page says it does not distinguish taxed accounts, and points to FIREproof for taxes by account type. Glideworth estimates tax each year for each person in ${facts.taxCountryCount} countries. The <a href="/tools/historical-retirement-calculator/">historical retirement calculator</a> can apply a flat tax rate; the full planner uses each country's tax estimate. Which tool suits you depends on whether you need a quick historical success rate or a household plan with tax.</p>`
+  },
+  {
     q: 'Where did these facts come from, and how do I report a mistake?',
-    a: `<p>Every calculator statement links to its public page and the date it was read, 16 November 2026. Pages change, so a statement can go out of date. Email <a href="mailto:${site.contact.hello}">${site.contact.hello}</a> with the page and what is wrong.</p>`
+    a: `<p>Every calculator statement links to its public page and the date it was read: 16 November 2026 for the comparison, and 28 December 2026 for the later notes on cFIREsim. Pages change, so a statement can go out of date. Email <a href="mailto:${site.contact.hello}">${site.contact.hello}</a> with the page and what is wrong.</p>`
   }
 ]} />
 

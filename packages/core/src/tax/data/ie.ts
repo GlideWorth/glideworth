@@ -2,9 +2,11 @@
  * Ireland (resident, domiciled). Calendar tax year. Nominal EUR. Calculation: ../jurisdictions/ie.ts.
  *
  * 2026 is from Revenue's published tables. 2027 is Budget 2027 (6 October 2026) as published by the
- * Department of Finance and the Parliamentary Budget Office; it is in Finance (No. 2) Bill 2026,
- * which was at Committee Stage in November 2026 and not yet enacted. Later years carry the last
- * table forward and index it with the plan's threshold policy.
+ * Department of Finance and the Parliamentary Budget Office, checked on 2026-12-28 against the
+ * Finance (No. 2) Bill 2026 "as deemed to have been passed by both Houses of the Oireachtas"
+ * (No. 98c of 2026, 16 December 2026). The Irish Statute Book lists it as Act No. 46 of 2026 with
+ * the text "not yet available"; the date it was signed could not be confirmed. Later years carry
+ * the last table forward and index it with the plan's threshold policy.
  */
 
 export interface IeYear {
@@ -159,13 +161,17 @@ const BUDGET_2027_BOOK =
   "https://assets.gov.ie/static/documents/c6792805/20261012_Budget_2027_Tax_Policy_Changes_Book.pdf";
 const SW_MP_ACT_2024_S3 =
   "https://www.irishstatutebook.ie/eli/2024/act/24/section/3/enacted/en/html";
+const FINANCE_NO2_BILL_2026_PASSED =
+  "https://data.oireachtas.ie/ie/oireachtas/bill/2026/98/eng/ver_c/b98c26d.pdf";
 const PBO_FINANCE_BILL_2026 =
   "https://data.oireachtas.ie/ie/oireachtas/parliamentaryBudgetOffice/2026/2026-10-28_finance-no-2-bill-2026_en.pdf";
 
 /**
- * 2027 (Budget 2027, announced; Finance (No. 2) Bill 2026 not yet enacted): standard rate cut-off
- * +€2,500, personal, employee and earned income credits +€125, USC 2% band to €30,300, CGT 31% for
- * the whole year. Class A employee PRSI is 4.35% to 30 September 2027 and 4.5% from 1 October 2027
+ * 2027 (Budget 2027, as passed in Finance (No. 2) Bill 2026): standard rate cut-off +€2,500
+ * (s. 3(a): €46,500 / €50,500 / €55,500, second earner €37,500), personal, employee and earned
+ * income credits +€125 (s. 3(b) to (e): €2,125, and the married credit in words, "€4,250" for
+ * "€4,000" in s. 461(a) and (b) of the Taxes Consolidation Act 1997), USC 2% band to €30,300
+ * (s. 2), CGT 31% for the whole year (s. 41). Class A employee PRSI is 4.35% to 30 September 2027 and 4.5% from 1 October 2027
  * (the agreed increases, Department of Finance Tax Policy Changes book, Tables 2-3 note 2) and 4.7%
  * from 1 October 2028: Social Welfare (Miscellaneous Provisions) Act 2024 (No. 24 of 2024), s. 3(4)
  * and (5) and Table, amendment 1, columns (7) and (8), substituting "4.5 per cent" and "4.7 per cent"
@@ -176,7 +182,7 @@ const PBO_FINANCE_BILL_2026 =
 const Y2027: IeYear = {
   ...Y2026,
   startYear: 2027,
-  label: "2027 (Budget 2027, announced)",
+  label: "2027 (Finance (No. 2) Act 2026)",
   bands: { single: 46_500, singleParent: 50_500, married: 55_500, secondEarnerMax: 37_500 },
   credits: {
     ...Y2026.credits,
@@ -205,6 +211,10 @@ const Y2027: IeYear = {
   cgt: { ...Y2026.cgt, rate: 0.31 },
   sources: [
     {
+      url: FINANCE_NO2_BILL_2026_PASSED,
+      note: 'Finance (No. 2) Bill 2026 as deemed to have been passed by both Houses of the Oireachtas (No. 98c of 2026): s. 2, USC "€30,300" for "€28,700"; s. 3(a), "€37,500" for "€35,000" and the first €46,500 / €50,500 / €55,500 at 20 per cent; s. 3(b), married credit "€4,250" for "€4,000"; s. 3(b) to (e), "€2,125" for "€2,000"; s. 41, CGT "31 per cent" for "33 per cent". Listed as Act No. 46 of 2026 on irishstatutebook.ie, text not yet available (read 2026-12-28)',
+    },
+    {
       url: BUDGET_2027_SUMMARY,
       note: "Department of Finance: standard rate cut-off +€2,500; personal, employee and earned income credits +€125; home carer +€100; USC 2% ceiling +€1,600; CGT 33% to 31%; investment undertaking and life assurance exit tax 38% to 35%",
     },
@@ -230,9 +240,9 @@ const Y2027: IeYear = {
 export const IE_YEARS: readonly IeYear[] = [Y2026, Y2027];
 
 export const IE_SIMPLIFICATIONS: readonly string[] = [
-  "Tax years 2026 (Revenue) and 2027 (Budget 2027 as announced; Finance (No. 2) Bill 2026 not yet enacted); later years carry the 2027 tables forward and index them with the plan's threshold policy.",
+  "Tax years 2026 (Revenue) and 2027 (Budget 2027, as passed by both Houses in Finance (No. 2) Bill 2026, now Act No. 46 of 2026); later years carry the 2027 tables forward and index them with the plan's threshold policy.",
   "CGT on most gains is 33% to 6 October 2026 and 31% from 7 October 2026. Glideworth has no disposal dates, so 2026 gains use the average by days (32.53%) and later years 31%; development land (33%) and the other special rates are not modelled.",
-  "Investment funds: all gains in a taxable account pay CGT and all interest, dividends and fund distributions are taxed as income. Exit tax on Irish and equivalent EU, EEA and OECD funds and ETFs (38% in 2026, 35% from 2027 as announced) and its 8-year deemed disposal are not modelled, nor is the Investment Account announced from 1 July 2027 (1% a year on the value above €50,000, up to €12,000 paid in a year), so a fund portfolio's tax can be well off.",
+  "Investment funds: all gains in a taxable account pay CGT and all interest, dividends and fund distributions are taxed as income. Exit tax on Irish and equivalent EU, EEA and OECD funds and ETFs (38% in 2026, 35% from 2027) and its 8-year deemed disposal are not modelled, nor is the Investment Account announced from 1 July 2027 (1% a year on the value above €50,000, up to €12,000 paid in a year), so a fund portfolio's tax can be well off.",
   "PRSI: Class A at 4.2% to 30 September 2026, 4.35% to 30 September 2027, 4.5% to 30 September 2028 and 4.7% from 1 October 2028 (Social Welfare (Miscellaneous Provisions) Act 2024, s. 3); each year uses the average by months (4.2375% in 2026, 4.3875% in 2027, 4.55% in 2028) and 2029 on 4.7%, since the Act sets no later rise. Self-employed income is charged at the same rate (Class S, assumed equal to Class A, with no €5,000 minimum). The PRSI credit taper and PRSI on rents and investment income are not modelled; PRSI stops at 66.",
   "Married couples are jointly assessed (married band plus up to the second-earner maximum for the second income); single parents get the single-parent band but not the Single Person Child Carer Credit. The home carer, rent and other credits are not modelled.",
   "Deposit interest pays DIRT at 33%.",

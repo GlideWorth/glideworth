@@ -139,12 +139,12 @@ that is wrong whenever the rules change. Someone must add new years each spring.
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | UK                   | 2025/26, 2026/27; 2027/28 as announced (Budgets 2025 and 2026, Finance Bill 2026-27, Scottish Budget 2027-28); 2029/30   |
 | US federal, payroll  | 2026 and 2027 (OBBBA; Rev. Proc. 2025-32 and 2026-35); a TCJA-sunset what-if is an **estimate** (2017 law x 1.33)        |
-| US states, cities    | 2026                                                                                                                     |
+| US states, cities    | 2026; 2027 changes enacted or published by 12 states (list below)                                                        |
 | Canada               | 2026; base CPP 4.75% from 2027 (Bill C-30)                                                                               |
 | Australia            | 2025-26, 2026-27, legislated 2027-28                                                                                     |
 | Germany, Israel      | 2026                                                                                                                     |
 | Netherlands          | 2026, 2027 (the Belastingdienst's figures for the voorlopige aanslag 2027)                                               |
-| Ireland              | 2026; 2027 as announced in Budget 2027 (Finance (No. 2) Bill 2026)                                                       |
+| Ireland              | 2026; 2027 as in Budget 2027 and the Finance (No. 2) Bill 2026 passed by both Houses (Act No. 46 of 2026)                |
 | New Zealand          | 2026-27; ACC earners' levy 2027-28                                                                                       |
 | France               | 2026 finance law (taxes 2025 income), 2026 social rates                                                                  |
 | Spain                | State IRPF scales 2025 and 2026 (law in force); regional scales 2025 and 2026 (Valencia also 2027); 2026 social security |
@@ -186,7 +186,28 @@ Figures that could not be confirmed or are provisional:
   $2,400 / $2,150 / $1,900). Idaho, Ohio,
   Arizona, Colorado and Rhode Island official sites refuse automated access or do not answer from this network; their
   pages were read through the legislature's own sites or Internet Archive copies, labelled as such. Each is named in
-  that state's simplifications.
+  that state's simplifications. **Rechecked 2026-12-28**: none of the five is published yet (Idaho's schedule still
+  ends at 2025; Maine has no 2026 Schedule 1S; Montana's tables stop at 2025; Ohio's 2026 IT 1040 booklet is still
+  the draft of 12 November; Vermont lists no 2026 schedules).
+- US states, tax year 2027 (checked 2026-12-28): a state row can now hold later years (`later` in
+  `data/us-states.ts`; the table of the plan year is used as published and indexed from its own year, as the
+  federal tables are). Applied, each cited on its row: Indiana 2.90% (Departmental Notice #1); Mississippi 3.75%
+  (HB 1 of 2025); North Carolina 3.49% (S.L. 2026-41, NC-30 for 2027); Nebraska's top rate 3.99% (Neb. Rev. Stat.
+  77-2715.03, Internet Archive copy); New York's five lowest rates, each 0.1 point lower (L. 2025 c. 59 Part A,
+  NYS-50-T-NYS 1/27); Montana 4.7% to $65,000 and 5.4% above (HB 337); Maine's and Minnesota's 2027 brackets,
+  standard deductions and exemptions (Maine Revenue Services, 5 November 2026; Minnesota Revenue's 2027
+  inflation-adjusted amounts); Rhode Island's 2027 brackets, standard deduction, exemption, the new 1% surtax above
+  $1,000,000 and the end of the age test for the Social Security modification (ADV 2026-24, Internet Archive
+  copy); Kentucky's standard deduction $3,470; Virginia's $9,200 / $18,400; Georgia's $70,000 retirement exclusion
+  from 65 (HB 463, section 2-3). Where a state changed only a rate, its 2027 thresholds are not published and stay
+  at 2026 until they are. **Not applied**: Hawaii's 2027 brackets (Act 24, SLH 2026; Announcement 2026-06 gives the
+  rates, the schedule was not transcribed); Missouri's 2027 brackets (only the 2027 withholding formula is out);
+  Georgia's next rate cut and standard deduction rise (HB 463 makes each depend on a determination by the Office of
+  Planning and Budget, not found); South Carolina's top rate (set by the forecast of 15 February 2027, Information
+  Letter 26-20); steps enacted for 2028 and later (Mississippi 3.5%, Virginia $9,300 / $18,600, Rhode Island's 2%
+  surtax). **Not confirmed**: Colorado's change from a flat 4.4% to graduated rates in 2027 (a 2027 withholding
+  worksheet with graduated rates was reported, but neither it nor the vote on the measure could be read from an
+  official page on 2026-12-28; 4.4% stays); the 2027 amounts of states not named here.
 - Canada (checked 2026-11-19; rechecked 2026-12-08): Quebec's four rates (14% / 19% / 24% / 25.75%) are confirmed
   on Revenu Québec's 2026 rates page and its thresholds and basic amount by Quebec's Ministère des Finances. Quebec's
   dividend tax credits are **not confirmed from an official source** (Revenu Québec rate-limits this network and
@@ -243,16 +264,19 @@ Figures that could not be confirmed or are provisional:
   first year, $24,480 / $65,160 for 2026 and $25,560 / $67,920 for 2027 (SSA, 91 FR 67380 of 26 October 2026, and
   SSA's "Receiving Benefits While Working" page, whose two worked examples are test vectors), indexed with prices
   after that. The amounts follow average wages in law, so later years are estimates.
-- Ireland (checked 2026-11-19): CGT is 33% to 6 October 2026 and 31% from 7 October 2026 (Revenue); with no disposal
-  dates, 2026 uses the average by days (32.53%) and 2027 onward 31%. The 2027 table is Budget 2027 as announced
-  (Department of Finance Tax Policy Changes book and summary, Parliamentary Budget Office paper; Finance (No. 2) Bill
-  2026 not yet enacted). The married person's credit of €4,250 is not stated in words in an official source: it is
-  implied by the Department of Finance's Table 3 (married, one income) figures, which only add up with it. Class A
+- Ireland (checked 2026-11-19; rechecked 2026-12-28): CGT is 33% to 6 October 2026 and 31% from 7 October 2026 (Revenue); with no disposal
+  dates, 2026 uses the average by days (32.53%) and 2027 onward 31%. The 2027 table is Budget 2027
+  (Department of Finance Tax Policy Changes book and summary, Parliamentary Budget Office paper), **confirmed
+  2026-12-28** against the Finance (No. 2) Bill 2026 "as deemed to have been passed by both Houses of the Oireachtas"
+  (No. 98c of 2026, 16 December 2026, data.oireachtas.ie): ss. 2, 3 and 41 carry the same USC band, cut-offs,
+  credits and CGT rate, and s. 3(b) now states the married person's credit in words ("€4,250" for "€4,000" in
+  s. 461(a) and (b)). The Irish Statute Book lists it as Act No. 46 of 2026, text "not yet available"; the date it
+  was signed is **not confirmed** (president.ie refuses this network). Revenue's 2027 rate pages are not out. Class A
   PRSI is 4.5% from 1 October 2027 (the agreed increases in the same book). **Corrected 2026-12-08**: the rise after
   that is in law: the Social Welfare (Miscellaneous Provisions) Act 2024, s. 3 and Table, sets 4.7% from 1 October
   2028 (irishstatutebook.ie), so 2028 uses 4.55% (the average by months) and 2029 on 4.7%; the Act sets no later rise. The State Pension (Contributory) is €299.30 a week in 2026 and €309.30 in
   2027 (Citizens Information); it is an income you enter. ARF imputed distribution rates and the standard fund
-  threshold are not modelled. The exit-tax figures (38% in 2026, 35% announced for 2027) are cited but not modelled.
+  threshold are not modelled. The exit-tax figures (38% in 2026, 35% for 2027, s. 34 of the Bill as passed) are cited but not modelled.
 - UK (checked 2026-11-19; rechecked 2026-12-14): the 2027/28 savings and property rates of 24%, 44% and 49% are
   clause 3 of the Finance Bill 2026-27 (Bill 173, published 4 November 2026, in Commons committee on 2026-12-14; **not
   enacted**; Finance Act 2026 enacted 22%, 42% and 47%). The Bill was read from an Internet Archive copy of the
@@ -318,12 +342,12 @@ Tax sources, checked 2026-11-16 and 2026-11-19 (the status of each country's sou
 | Country                           | Sourcing status                                                                                                   |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | US federal, payroll               | ok (IRS, SSA, CMS; 2027 figures checked 2026-11-19)                                                               |
-| US states and cities              | ok for 50 states, DC, 5 cities (2026-11-19; rechecked 12-14); 2026 amounts of 5 states not final (above)          |
+| US states and cities              | ok for 50 states, DC, 5 cities (2026-11-19; rechecked 12-28); 2026 amounts of 5 states not final; 2027 for 12     |
 | Canada                            | ok (CRA, provinces; 2026-11-19); Quebec lower rates and Manitoba bracket conflict not confirmed (above)           |
 | Israel                            | ok on brackets, credit point, surtax and NI (Knesset, NII; 2026-11-19); capital-income rates not confirmed        |
 | United Arab Emirates              | ok (u.ae, FTA, DIFC, GPSSA; 2026-11-19)                                                                           |
 | Australia                         | ok on facts (legislation, 2026-11-19; super caps from the ATO, 2026-11-22)                                        |
-| Ireland                           | ok on facts for 2026 (Revenue); 2027 from Budget 2027 documents (2026-11-19); gaps above                          |
+| Ireland                           | ok on facts for 2026 (Revenue); 2027 from Budget 2027 and the Bill as passed (2026-12-28); gaps above             |
 | New Zealand                       | ok (IRD, 2026-11-19: rates from 1 April 2025, ACC levy 2026-27 and 2027-28)                                       |
 | UK                                | ok (gov.uk, legislation.gov.uk, Budget 2026, gov.scot; checked 2026-12-14); gaps above                            |
 | Germany                           | ok (statutes, Bundesregierung, BMG, DRV; BMF Lohnsteuer cross-check; 2026-11-19); gaps above                      |

@@ -153,8 +153,10 @@ const BEFORE: Record<string, string> = {
   // applies only to capital income above the threshold, and tax amounts are frozen through 2027.
   "IL-single": "acb5e42171ecf6b9",
   "IL-couple": "31598381a3a918e3",
-  "IE-single": "c860b7896a3b383e",
-  "IE-couple": "3044ebdc5515712d",
+  // Ireland re-recorded 2026-12-28: wording only (the 2027 table's label, the cited Finance
+  // (No. 2) Bill 2026 as passed, and the first simplification); no figure in data/ie.ts changed.
+  "IE-single": "8132e1772302c812",
+  "IE-couple": "938fdd3346e51c31",
   // Re-recorded 2026-11-19: ACC levy 1.83% to 160,244 for 2027-28, amounts kept nominal through
   // 2027-28, and the cited sources.
   "NZ-single": "bb4d47269aa52cb8",

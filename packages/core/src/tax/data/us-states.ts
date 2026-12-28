@@ -1,5 +1,6 @@
 /**
- * US state individual income tax, tax year 2026, all 50 states + DC. Data only; calculation in
+ * US state individual income tax, tax year 2026, all 50 states + DC, with the 2027 changes that
+ * states have enacted or published (`later` on a row; read 2026-12-28). Data only; calculation in
  * ../jurisdictions/us-state.ts.
  *
  * Each row cites the state's own revenue department, statute or official tax-year publication
@@ -184,10 +185,21 @@ export interface StateRow {
   /** Published SDI rates from a calendar year on, replacing `sdiRate` (CA 2027). */
   sdiRateFrom?: [number, number][];
   approx?: string;
+  /**
+   * Enacted or published figures for later tax years: from `startYear` the fields in `set` replace
+   * the row's (each change builds on the one before). A state's amounts that are not in `set` stay
+   * at the last published year until then; see `usTable` for how later years are indexed.
+   */
+  later?: StateRowChange[];
   /** Official publications the row was checked against. */
   sources: StateSource[];
   /** Figures that could not be confirmed from an official source. */
   unconfirmed?: string;
+}
+
+export interface StateRowChange {
+  startYear: number;
+  set: Partial<Omit<StateRow, "code" | "name" | "later" | "sources" | "unconfirmed">>;
 }
 
 /** Date of the latest check of the state sources in this file. */
@@ -225,6 +237,7 @@ const READ = "read 2026-11-16";
 const READ19 = "read 2026-11-19";
 const READ_DEC = "read 2026-12-08";
 const READ_DEC14 = "read 2026-12-14";
+const READ_DEC28 = "read 2026-12-28";
 const BLOCKED = (site: string): StateSource => ({
   url: site,
   note: `official site; could not be opened on 2026-11-16 (refuses automated clients or did not respond)`,
@@ -660,6 +673,10 @@ export const US_STATES_2026: StateRow[] = [
         url: "https://dor.georgia.gov/georgia-standard-deductions-increases",
         note: `The $1,300 addition for age 65 or blindness is listed only for 2021-2022, not from 2024 (${READ19})`,
       },
+      {
+        url: "https://gov.georgia.gov/document/2026-signed-legislation/hb-463/download",
+        note: `HB 463 (2026) as signed, section 2-3, O.C.G.A. 48-7-27(a)(5)(A)(xiv): "For taxable years beginning on or after January 1, 2027", an exclusion of $35,000 at 62-64 and $70,000 from 65 for each taxpayer; section 1-1 delays each later rate cut by a year when the Office of Planning and Budget's tests are not met (${READ_DEC28})`,
+      },
     ],
     {
       standardDeduction: { single: 15_000, mfj: 30_000 },
@@ -669,8 +686,19 @@ export const US_STATES_2026: StateRow[] = [
         { amount: 65_000, minAge: 65 },
       ],
       retirementExclusionAppliesTo: "retirement-and-investment",
+      later: [
+        {
+          startYear: 2027,
+          set: {
+            retirementExclusion: [
+              { amount: 35_000, minAge: 62 },
+              { amount: 70_000, minAge: 65 },
+            ],
+          },
+        },
+      ],
       approx:
-        "the up to $5,000 of earned income that may count toward the retirement exclusion is not included",
+        "the up to $5,000 of earned income that may count toward the retirement exclusion is not included; the further cuts in the rate and rises in the standard deduction that HB 463 schedules after 2026 depend on yearly determinations by the Office of Planning and Budget and are not applied",
     },
   ),
   {
@@ -698,7 +726,7 @@ export const US_STATES_2026: StateRow[] = [
     retirementExclusion: [{ amount: ALL, minAge: 0 }],
     retirementExclusionAppliesTo: "pension",
     approx:
-      "all pension-character income treated as employer-funded (exempt); IRA/401(k) withdrawals taxable; the bracket and standard deduction changes legislated for 2027 onward (Act 46, SLH 2024) are not applied, so later years carry the 2026 tables forward",
+      "all pension-character income treated as employer-funded (exempt); IRA/401(k) withdrawals taxable; the bracket and standard deduction changes legislated for 2027 onward (Act 46, SLH 2024, as amended for 2027 by Act 24, SLH 2026: second and third rates of 2.5% and 5%, a new 13% top rate above $500,000 single / $1,000,000 joint) are not applied, so later years carry the 2026 tables forward",
     sources: [
       {
         url: "https://tax.hawaii.gov/forms/d_25table-on/d_25table-on_p13/",
@@ -711,6 +739,10 @@ export const US_STATES_2026: StateRow[] = [
       {
         url: "https://files.hawaii.gov/tax/news/announce/ann24-03.pdf",
         note: `Announcement 2024-03 (Act 46, SLH 2024): standard deduction and brackets change again for 2027 and later years (${READ19})`,
+      },
+      {
+        url: "https://files.hawaii.gov/tax/news/announce/ann26-06.pdf",
+        note: `Announcement 2026-06 (31 July 2026), "Act 24: Income Tax Bracket and Tax Credit Amendments": Act 24 "amends the income tax brackets for tax years 2027 and 2029 by lowering the income tax rates for the second bracket from 3.2% to 2.5%, and third bracket from 5.5% to 5%, and adding a new 13% top bracket level for taxable income greater than $500,000 (single filers) ... and $1 million (joint filers)"; the full 2027 schedule was not transcribed, so it is not applied (${READ_DEC28})`,
       },
     ],
   },
@@ -814,8 +846,13 @@ export const US_STATES_2026: StateRow[] = [
         url: "https://iga.in.gov/ic/2026/Title_6/Article_3/Chapter_1.pdf",
         note: `IC 6-3-1-3.5(a): $1,000 per exemption, plus $1,500 for each dependent child (${READ})`,
       },
+      {
+        url: "https://www.in.gov/dor/files/dn01.pdf",
+        note: `Departmental Notice #1, effective Jan. 1, 2027: "For 2027, the state adjusted gross income tax rate for individuals is 2.90%." (${READ_DEC28})`,
+      },
     ],
     {
+      later: [{ startYear: 2027, set: { single: [[0, 0.029]] } }],
       exemption: { single: 1_000, mfj: 2_000, dependent: 2_500 },
       // IC 6-3-1-3.5(a)(4)(B): $1,000 more for each filer aged 65 or over.
       aged: [{ single: 1_000, married: 1_000 }],
@@ -904,10 +941,15 @@ export const US_STATES_2026: StateRow[] = [
         url: "https://revenue.ky.gov/Forms/740%20Packet%20Instructions.pdf",
         note: `Form 740 instructions, Schedule M: $31,110 pension/IRA exclusion per taxpayer, no age test (statutory) (${READ19})`,
       },
+      {
+        url: "https://revenue.ky.gov/News/Pages/Kentucky-DOR-Announces-2027-Standard-Deduction.aspx",
+        note: `DOR news release, 11 September 2026: "the standard deduction for 2027 is $3,470.00, an increase of $110.00"; the 2027 Form K-4 keeps the flat 3.5% rate (${READ_DEC28})`,
+      },
     ],
     {
       // One standard deduction per joint return (Form 740 instructions, line 10).
       standardDeduction: { single: 3_360, mfj: 3_360 },
+      later: [{ startYear: 2027, set: { standardDeduction: { single: 3_470, mfj: 3_470 } } }],
       retirementExclusion: [{ amount: 31_110, minAge: 0 }],
     },
   ),
@@ -962,6 +1004,30 @@ export const US_STATES_2026: StateRow[] = [
     standardDeduction: { single: 15_700, mfj: 31_400 },
     aged: [{ single: 2_050, married: 1_650 }],
     exemption: { single: 5_300, mfj: 10_600, dependent: 0 },
+    // 2027 Individual Income Tax Rates (Maine Revenue Services, 5 November 2026). The pension
+    // deduction's 2027 amount is not published, so the 2026 amount stays.
+    later: [
+      {
+        startYear: 2027,
+        set: {
+          single: [
+            [0, 0.058],
+            [28_250, 0.0675],
+            [66_850, 0.0715],
+            [1_030_400, 0.0915],
+          ],
+          mfj: [
+            [0, 0.058],
+            [56_500, 0.0675],
+            [133_750, 0.0715],
+            [1_545_600, 0.0915],
+          ],
+          standardDeduction: { single: 16_600, mfj: 33_200 },
+          aged: [{ single: 2_100, married: 1_700 }],
+          exemption: { single: 5_450, mfj: 10_900, dependent: 0 },
+        },
+      },
+    ],
     // Pension income deduction: $49,824 per person for 2026 at any age, covering pensions,
     // workplace plans and IRAs, less Social Security received; phased out above federal AGI.
     retirementExclusion: [{ amount: 49_824, minAge: 0 }],
@@ -977,6 +1043,10 @@ export const US_STATES_2026: StateRow[] = [
     unconfirmed:
       "the 2026 thresholds of the pension deduction phase-out: 36 M.R.S. 5122(2)(M-3) sets $125,000 single / $250,000 joint ($187,500 head of household) and 5403(11) indexes them with chained CPI from 2025, but Maine Revenue Services had not published the 2026 amounts by 2026-12-08 (they come with the 2026 Schedule 1S), so the 2025 thresholds are used",
     sources: [
+      {
+        url: "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/ind_tax_rate_sched_2027.pdf",
+        note: `2027 Individual Income Tax Rates (5 November 2026): single 5.8% below $28,250, 6.75% to $66,850, 7.15% above; joint $56,500 / $133,750; 2% surcharge above $1,030,400 single, $1,545,600 joint; personal exemption $5,450; standard deduction $16,600 / $33,200; additional amount for age $2,100 unmarried, $1,700 married (${READ_DEC28})`,
+      },
       {
         url: "https://www.maine.gov/revenue/sites/maine.gov.revenue/files/2026-05/ind_tax_rate_sched_2026_rev.pdf",
         note: `2026 rate schedules (revised 20 May 2026): brackets, 2% surcharge above $1m single / $1.5m joint, personal exemption $5,300, standard deduction $15,700 / $31,400 (${READ})`,
@@ -1116,6 +1186,34 @@ export const US_STATES_2026: StateRow[] = [
     standardDeduction: { single: 15_300, mfj: 30_600 },
     aged: [{ single: 2_000, married: 1_600 }],
     exemption: { single: 0, mfj: 0, dependent: 5_300 },
+    // Tax Year 2027 Inflation-Adjusted Amounts in Minnesota Statutes (Department of Revenue).
+    later: [
+      {
+        startYear: 2027,
+        set: {
+          single: [
+            [0, 0.0535],
+            [34_390, 0.068],
+            [112_980, 0.0785],
+            [209_740, 0.0985],
+          ],
+          mfj: [
+            [0, 0.0535],
+            [50_280, 0.068],
+            [199_750, 0.0785],
+            [348_890, 0.0985],
+          ],
+          standardDeduction: { single: 15_800, mfj: 31_600 },
+          aged: [{ single: 2_100, married: 1_650 }],
+          exemption: { single: 0, mfj: 0, dependent: 5_500 },
+          socialSecurity: {
+            agiLimit: { single: 89_210, mfj: 114_370 },
+            phaseOut: { width: { single: 40_000, mfj: 40_000 }, step: 4_000 },
+            indexed: true,
+          },
+        },
+      },
+    ],
     taxesSocialSecurity: true,
     // Simplified subtraction: all taxable SS, less 10% per $4,000 (or part) of AGI above
     // $86,410 single / $110,780 joint (2026).
@@ -1127,6 +1225,10 @@ export const US_STATES_2026: StateRow[] = [
     approx:
       "only the simplified Social Security subtraction is modelled (the alternate subtraction, which can be larger at higher incomes, is not)",
     sources: [
+      {
+        url: "https://www.revenue.state.mn.us/sites/default/files/2026-12/inflation-adjusted-amounts-2027.pdf",
+        note: `Tax Year 2027 Inflation-Adjusted Amounts in Minnesota Statutes: 290.06 subd. 2c brackets, single $34,390 / $112,980 / $209,740, married joint $50,280 / $199,750 / $348,890; 290.0123 standard deduction $15,800 / $31,600, additional for age $2,100 single, $1,650 married; 290.0121 dependent exemption $5,500; 290.0132 subd. 26 simplified Social Security subtraction thresholds $89,210 single, $114,370 joint (${READ_DEC28})`,
+      },
       {
         url: "https://www.revenue.state.mn.us/sites/default/files/2025-12/inflation-adjusted-amounts-2026.pdf",
         note: `Tax year 2026 inflation-adjusted amounts: bracket thresholds, standard deduction $15,300 / $30,600, dependent exemption $5,300, Social Security subtraction thresholds $86,410 / $110,780 (${READ19})`,
@@ -1146,6 +1248,10 @@ export const US_STATES_2026: StateRow[] = [
     "Mississippi",
     0.04,
     [
+      {
+        url: "https://billstatus.ls.state.ms.us/documents/2025/pdf/HB/0001-0099/HB0001SG.pdf",
+        note: `HB 1 (2025 regular session) as sent to the Governor, lines 191-193: "For calendar year 2027, on such taxable income, the rate shall be three and three-quarters percent (3.75%)"; 3.5% for 2028 and 3.25% for 2029 follow and are not applied yet (${READ_DEC28})`,
+      },
       {
         url: "https://www.dor.ms.gov/sites/default/files/tax-forms/business/89700251revised1.13.2026.pdf",
         note: `Pub 89-700: tax year 2026, 0% on the first $10,000 and 4.0% above; exemptions $6,000 / $12,000 / $1,500 per dependent; standard deduction $2,300 / $4,600 (${READ})`,
@@ -1168,6 +1274,22 @@ export const US_STATES_2026: StateRow[] = [
       mfj: [
         [0, 0],
         [20_000, 0.04],
+      ],
+      // Miss. Code 27-7-5(1)(b), as amended by HB 1 (2025): 3.75% for calendar year 2027.
+      later: [
+        {
+          startYear: 2027,
+          set: {
+            single: [
+              [0, 0],
+              [10_000, 0.0375],
+            ],
+            mfj: [
+              [0, 0],
+              [20_000, 0.0375],
+            ],
+          },
+        },
       ],
       standardDeduction: { single: 2_300, mfj: 4_600 },
       // $1,500 more exemption for each filer 65+.
@@ -1247,6 +1369,19 @@ export const US_STATES_2026: StateRow[] = [
     ],
     mfjFactor: 2,
     standardDeduction: { single: 16_100, mfj: 32_200 },
+    // HB 337: tax year 2027 brackets; the federal standard deduction for 2027 (Rev. Proc. 2026-35).
+    later: [
+      {
+        startYear: 2027,
+        set: {
+          single: [
+            [0, 0.047],
+            [65_000, 0.054],
+          ],
+          standardDeduction: { single: 16_600, mfj: 33_200 },
+        },
+      },
+    ],
     federalDeduction: "taxable-income",
     taxesSocialSecurity: true,
     approx:
@@ -1254,6 +1389,10 @@ export const US_STATES_2026: StateRow[] = [
     unconfirmed:
       "the 2026 senior subtraction (not modelled): the Department's tax tables and deductions page lists years up to 2025 only ($5,660 for 2025) on 2026-12-08",
     sources: [
+      {
+        url: "https://revenue.mt.gov/news/recent-news/HB-337",
+        note: `"Tax Year 2027 - Montana Individual Income Tax Rates": 4.7% on taxable income to $65,000 single ($97,500 head of household, $130,000 joint) and 5.4% above (${READ_DEC28})`,
+      },
       {
         url: "https://revenue.mt.gov/news/recent-news/HB-337",
         note: `HB 337: tax year 2026, 4.7% to $47,500 ($95,000 joint) and 5.65% above; capital gains 3.0% / 4.1% (${READ})`,
@@ -1283,10 +1422,33 @@ export const US_STATES_2026: StateRow[] = [
       [49_530, 0.0455],
     ],
     standardDeduction: { single: 8_850, mfj: 17_700 },
+    // Neb. Rev. Stat. 77-2715.03(2)(b)(iii) and (c)(vi): rates three and four are 3.99% from 2027.
+    // The 2027 bracket thresholds, standard deduction and credit are not published; 2026 stays.
+    later: [
+      {
+        startYear: 2027,
+        set: {
+          single: [
+            [0, 0.0246],
+            [4_130, 0.0351],
+            [24_760, 0.0399],
+          ],
+          mfj: [
+            [0, 0.0246],
+            [8_250, 0.0351],
+            [49_530, 0.0399],
+          ],
+        },
+      },
+    ],
     exemption: { single: 176, mfj: 352, dependent: 176, credit: true },
     approx:
       "the addition to the standard deduction for filers 65+ ($2,000 / $1,650 in 2025; 2026 not yet published) is not modelled",
     sources: [
+      {
+        url: "https://web.archive.org/web/20261221150429/https://www.nebraskalegislature.gov/laws/statutes.php?statute=77-2715.03",
+        note: `Neb. Rev. Stat. 77-2715.03(2)(b)(iii) and (c)(vi): rates three and four are each "3.99% for taxable years beginning or deemed to begin on or after January 1, 2027". Internet Archive copy of 2026-12-21: nebraskalegislature.gov did not answer from this network (${READ_DEC28})`,
+      },
       {
         url: "https://revenue.nebraska.gov/sites/default/files/doc/research/chronology/4-607table1.pdf",
         note: `Tax rate chronology (rev. 2-2026): from 1 Jan 2026 rates 2.46% / 3.51% / 4.55%, brackets by filing status, personal exemption credit $176, standard deduction $8,850 / $17,700 (${READ})`,
@@ -1435,10 +1597,44 @@ export const US_STATES_2026: StateRow[] = [
       [25_000_000, 0.109],
     ],
     standardDeduction: { single: 8_000, mfj: 16_050 },
+    // Chapter 59 of the Laws of 2025, Part A: the five lowest rates fall by 0.1 point from 2027.
+    later: [
+      {
+        startYear: 2027,
+        set: {
+          single: [
+            [0, 0.038],
+            [8_500, 0.043],
+            [11_700, 0.0505],
+            [13_900, 0.053],
+            [80_650, 0.058],
+            [215_400, 0.0685],
+            [1_077_550, 0.0965],
+            [5_000_000, 0.103],
+            [25_000_000, 0.109],
+          ],
+          mfj: [
+            [0, 0.038],
+            [17_150, 0.043],
+            [23_600, 0.0505],
+            [27_900, 0.053],
+            [161_550, 0.058],
+            [323_200, 0.0685],
+            [2_155_350, 0.0965],
+            [5_000_000, 0.103],
+            [25_000_000, 0.109],
+          ],
+        },
+      },
+    ],
     exemption: { single: 0, mfj: 0, dependent: 1_000 },
     retirementExclusion: [{ amount: 20_000, minAge: 59.5 }],
     approx: "benefit recapture for high incomes not modelled",
     sources: [
+      {
+        url: "https://www.tax.ny.gov/forms/publications/2027/wt/nys50-t-nys-127.htm",
+        note: `Publication NYS-50-T-NYS (1/27), "General changes for 2027": the 2027 rate schedules "have been revised to reflect certain income tax rate reductions enacted under Chapter 59 of the Laws of 2025 (Part A)"; Method 2 (exact calculation), single, lines 1-5: 0.0380, 0.0430, 0.0505, 0.0530, 0.0580 on the 2026 bands. The 2027 return schedule is not out; the thresholds and the higher rates are taken as unchanged (${READ_DEC28})`,
+      },
       {
         url: "https://www.tax.ny.gov/pdf/2026/inc/it2105i_2026.pdf",
         note: `IT-2105-I (2026): New York State and City rate schedules, standard deduction $8,000 / $16,050, $1,000 per dependent (${READ})`,
@@ -1455,6 +1651,10 @@ export const US_STATES_2026: StateRow[] = [
     0.0399,
     [
       {
+        url: "https://www.ncdor.gov/income-tax-withholding-tables-and-instructions-employers/open",
+        note: `NC-30, 2027 Income Tax Withholding Tables and Instructions for Employers, p. 1: "As a result of Session Law 2026-41, the individual income tax rate for tax year 2027 will be 3.49%." (${READ_DEC28})`,
+      },
+      {
         url: "https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules",
         note: `Taxable years after 2025: 3.99% (${READ})`,
       },
@@ -1463,7 +1663,10 @@ export const US_STATES_2026: StateRow[] = [
         note: `Standard deduction $12,750 / $25,500 (${READ})`,
       },
     ],
-    { standardDeduction: { single: 12_750, mfj: 25_500 } },
+    {
+      standardDeduction: { single: 12_750, mfj: 25_500 },
+      later: [{ startYear: 2027, set: { single: [[0, 0.0349]] } }],
+    },
   ),
   {
     code: "ND",
@@ -1626,6 +1829,25 @@ export const US_STATES_2026: StateRow[] = [
     // exempt from full retirement age (taken here as 67) while federal AGI is below the limit (a
     // cliff). 2026 limits (ADV 2026-24); indexed.
     socialSecurity: { agiLimit: { single: 110_500, mfj: 138_100 }, minAge: 67, indexed: true },
+    // Tax year 2027 (ADV 2026-24, pp. 1-3): brackets, standard deduction, exemption, the new 1%
+    // surtax on taxable income over $1,000,000, and no age test for the Social Security
+    // modification. The 2027 income limits of the modifications are not published; 2026 stays.
+    later: [
+      {
+        startYear: 2027,
+        set: {
+          single: [
+            [0, 0.0375],
+            [84_700, 0.0475],
+            [192_550, 0.0599],
+            [1_000_000, 0.0699],
+          ],
+          standardDeduction: { single: 11_550, mfj: 23_150 },
+          exemption: { single: 5_400, mfj: 10_800, dependent: 5_400 },
+          socialSecurity: { agiLimit: { single: 110_500, mfj: 138_100 }, indexed: true },
+        },
+      },
+    ],
     retirementExclusion: [{ amount: 50_000, minAge: 67 }],
     retirementExclusionAppliesTo: "employer",
     retirementExclusionIncomeTest: {
@@ -1635,6 +1857,10 @@ export const US_STATES_2026: StateRow[] = [
     approx:
       "full retirement age is taken as 67 for everyone; the exemption and standard deduction phase-out above $261,000 of income is not modelled",
     sources: [
+      {
+        url: "https://web.archive.org/web/20261210073010/https://tax.ri.gov/sites/g/files/xkgbur541/files/2026-11/ADV_2026_24_Inflation_Adjustments.pdf#page=1",
+        note: `ADV 2026-24 (25 November 2026), pp. 1-3, "Tax Year 2027 Tables": standard deduction $11,550 single, $23,150 joint; exemption $5,400; "Uniform Tax Rate Schedule for Tax Year 2027": 3.75% to $84,700, 4.75% to $192,550, 5.99% above; "High-Income Surtax for Tax Year 2027": 1% on taxable income over $1,000,000 (2% from 2028 and 3% from 2029, not applied yet); footnote 3: from tax year 2027 the age test of the Social Security modification "has been eliminated". Internet Archive copy of 2026-12-10: tax.ri.gov answers with a "verify you are human" check (${READ_DEC28})`,
+      },
       {
         url: "https://tax.ri.gov/sites/g/files/xkgbur541/files/2025-11/ADV_2025_22_Inflation_Adjustments.pdf",
         note: `ADV 2025-22: 2026 rate schedule, standard deduction $11,200 / $22,400, exemption $5,250; 2025 modification limits (archived copy, ${READ19})`,
@@ -1794,6 +2020,9 @@ export const US_STATES_2026: StateRow[] = [
     ],
     mfjFactor: 1,
     standardDeduction: { single: 8_750, mfj: 17_500 },
+    // 2026 Appropriation Act (HB 30, Special Session I, c. 1), third enactment: 2027 only;
+    // $9,300 / $18,600 for 2028 and 2029 is not applied yet.
+    later: [{ startYear: 2027, set: { standardDeduction: { single: 9_200, mfj: 18_400 } } }],
     exemption: { single: 930, mfj: 1_860, dependent: 930 },
     // $800 more exemption for each filer 65+.
     aged: [{ single: 800, married: 800 }],
@@ -1803,6 +2032,10 @@ export const US_STATES_2026: StateRow[] = [
     approx:
       "people born before 2 January 1939, whose age deduction has no income test, are not distinguished",
     sources: [
+      {
+        url: "https://www.tax.virginia.gov/sites/default/files/inline-files/2026-legislative-summary.pdf",
+        note: `2026 Legislative Summary, "Standard Deduction Extended and Increased": the 2026 Appropriation Act "increases the standard deduction from $8,750 to $9,200 for single filers and from $17,500 to $18,400 for married filers filing jointly, effective for taxable years beginning on and after January 1, 2027, but before January 1, 2028" (${READ_DEC28})`,
+      },
       {
         url: "https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf",
         note: `2025 Form 760 instructions: tax rate schedule (statutory), $930 exemptions, $12,000 age deduction (${READ})`,

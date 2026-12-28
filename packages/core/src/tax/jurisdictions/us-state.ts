@@ -10,7 +10,6 @@ import {
   bands,
   clamp0,
   collectIncome,
-  indexFactor,
   LineSink,
   ownerShare,
   periodScale,
@@ -32,6 +31,7 @@ import {
   US_STATES_2026,
 } from "../data/us-states.js";
 import type { BracketFill, TaxJurisdiction, TaxYearInput, TaxYearOutput } from "../types.js";
+import { usTable } from "./us-index.js";
 
 function fact(prior: TaxYearOutput[], key: string): number | undefined {
   for (let i = prior.length - 1; i >= 0; i--) {
@@ -90,15 +90,30 @@ function stateRow(input: TaxYearInput, code?: string): StateRow {
   return row;
 }
 
+type StateYearRow = StateRow & { startYear: number };
+const STATE_YEARS = new Map<string, StateYearRow[]>();
+
+/** The row as published for 2026, then once more for each later year a change starts in. */
+export function stateYearRows(row: StateRow): StateYearRow[] {
+  const known = STATE_YEARS.get(row.code);
+  if (known) return known;
+  const rows: StateYearRow[] = [{ ...row, startYear: 2026 }];
+  for (const change of [...(row.later ?? [])].sort((a, b) => a.startYear - b.startYear))
+    rows.push({ ...rows[rows.length - 1]!, ...change.set, startYear: change.startYear });
+  STATE_YEARS.set(row.code, rows);
+  return rows;
+}
+
 function computeState(
-  row: StateRow,
+  published: StateRow,
   input: TaxYearInput,
   prior: TaxYearOutput[],
   explain: boolean,
 ): TaxYearOutput {
+  // The table of the plan year, and the factor that indexes its amounts (us-index.ts).
+  const { row, factor: f } = usTable(stateYearRows(published), input);
   const id = `us-state:${row.code}`;
   const sink = new LineSink(id);
-  const f = indexFactor(input, "us", undefined).factor;
   const scale = periodScale(input);
   const fs = f * scale;
   const joint = isJoint(input);

@@ -6,7 +6,7 @@ countryCode: IE
 countryName: Ireland
 taxYears:
   - "2026"
-  - "2027 as announced in Budget 2027"
+  - "2027 (Budget 2027, as passed in the Finance (No. 2) Bill 2026)"
 modelled:
   - Income tax at 20% and 40% with rate bands and tax credits, and joint assessment for married couples
   - The Universal Social Charge and employee PRSI
@@ -29,8 +29,8 @@ import { facts } from '../../lib/facts';
 
 Ireland is estimated at a **basic level**: the main rules are in, with {facts.simplificationCount('ie')} written
 simplifications, and it has had less checking than the United Kingdom or the United States. The tables are for 2026
-(Revenue) and 2027 (Budget 2027, announced on 6 October 2026; the Finance (No. 2) Bill 2026 that brings it in was not yet
-law in November 2026). Later years carry the 2027 tables forward and index them with the plan's threshold policy.
+(Revenue) and 2027 (Budget 2027, announced on 6 October 2026; the Finance (No. 2) Bill 2026 that brings it in was
+passed by both Houses of the Oireachtas in December 2026 with the same figures). Later years carry the 2027 tables forward and index them with the plan's threshold policy.
 
 ## What is modelled
 
@@ -88,12 +88,13 @@ No Irish or euro-area market history is bundled. Irish households are tested aga
 
 ## What to treat with care
 
-- **Funds and ETFs.** Irish and equivalent EU, EEA and OECD funds and ETFs pay exit tax (38% in 2026, 35% from 2027
-  as announced), with no annual exemption and a deemed disposal every 8 years. Glideworth does not model exit tax: it
+- **Funds and ETFs.** Irish and equivalent EU, EEA and OECD funds and ETFs pay exit tax (38% in 2026, 35% from 2027),
+  with no annual exemption and a deemed disposal every 8 years. Glideworth does not model exit tax: it
   taxes fund gains at the CGT rate and distributions as income, so the tax on a fund portfolio can be well off. The
   Investment Account announced from 1 July 2027 (1% a year on the value above €50,000, up to €12,000 paid in a year)
   is not modelled either.
-- The 2027 figures are Budget 2027 as announced, before the Finance Bill became law.
+- The 2027 figures were checked on 28 December 2026 against the Finance (No. 2) Bill 2026 as passed by both Houses.
+  It is listed as Act No. 46 of 2026, but the Act's text was not yet on the Irish Statute Book.
 - Capital gains tax for 2026 is an average of the 33% and 31% rates (32.53%), because the model does not know when
   in the year a gain is made. Development land (33%) and the other special CGT rates are not modelled.
 - To model the 25% tax-free retirement lump sum, set a tax-free withdrawal share on the account.

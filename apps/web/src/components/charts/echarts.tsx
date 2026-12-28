@@ -19,6 +19,18 @@ const loadRuntime = () => {
   return runtime;
 };
 
+/**
+ * How Chart applies a rebuilt option. `notMerge` drops series that left the option (a mode or
+ * grouping change). It must not be combined with `lazyUpdate`: ECharts then leaves the live
+ * series with no data, and a pointer event throws `getRawIndex` on `/results` and `/cashflow`.
+ */
+export function chartUpdateOpts(merge: boolean): {
+  notMerge?: boolean;
+  lazyUpdate?: boolean;
+} {
+  return merge ? { lazyUpdate: true } : { notMerge: true };
+}
+
 export type ChartOption = EChartsCoreOption;
 export type ChartInstance = ECharts;
 export interface ChartClick {
@@ -102,10 +114,7 @@ export function Chart({
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(
-      option,
-      merge ? { lazyUpdate: true } : { notMerge: true, lazyUpdate: true },
-    );
+    chart.current?.setOption(option, chartUpdateOpts(merge));
   }, [option, merge, ready]);
 
   useEffect(() => {

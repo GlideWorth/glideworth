@@ -70,7 +70,9 @@ export function mountCalculator(spec: ToolSpec): void {
     statusText.textContent = text;
     status.hidden = text === "" && !busy;
     applyResultVisibility(results, { invalid, busy });
-    if (invalid) setAnnounce(text);
+    // The status line is already visible. Copying it into the live region made "Correct the
+    // highlighted input…" appear twice (once on screen, once in the visually hidden announcer).
+    if (invalid) setAnnounce("");
     results.setAttribute("aria-busy", String(busy && !invalid));
   }
 

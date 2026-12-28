@@ -75,7 +75,7 @@ const simulation = spec.mode === 'simulation';
   </form>
 
   <div class="tool-output">
-    <div class="tool-status" data-status hidden>
+    <div class="tool-status" data-status hidden role="status">
       <p data-status-text></p>
       {simulation && <progress data-progress hidden max="1" value="0" aria-label="Simulation progress" />}
       {simulation && <button type="button" class="tool-btn" data-action="cancel" hidden>Cancel</button>}

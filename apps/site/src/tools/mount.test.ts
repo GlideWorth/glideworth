@@ -20,6 +20,15 @@ describe("planner link", () => {
     );
   });
 
+  it("shows the invalid-input status once, not also in the live announcer", () => {
+    const mount = read("ui/mount.ts");
+    expect(mount).toMatch(/if \(invalid\) setAnnounce\(""\);/);
+    expect(mount).not.toMatch(/if \(invalid\) setAnnounce\(text\);/);
+    expect(read("../components/tools/Calculator.astro")).toMatch(
+      /data-status hidden role="status"/,
+    );
+  });
+
   it("sits outside the calculator section on the page", () => {
     const page = read("../components/tools/ToolPage.astro");
     expect(page.indexOf("<Calculator")).toBeGreaterThan(-1);

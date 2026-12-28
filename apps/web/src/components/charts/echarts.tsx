@@ -90,7 +90,25 @@ export function Chart({
       if (disposed || !ref.current) return;
       const c = init(ref.current, undefined, { renderer: "canvas" });
       chart.current = c;
-      const ro = new ResizeObserver(() => c.resize());
+      // Resize inside the observer callback can change layout and retrigger the observer
+      // ("ResizeObserver loop completed with undelivered notifications"). Defer to the next frame
+      // and skip no-op sizes so a view switch on Cash flow does not loop.
+      let frame = 0;
+      let lastW = -1;
+      let lastH = -1;
+      const ro = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        const w = Math.round(rect?.width ?? 0);
+        const h = Math.round(rect?.height ?? 0);
+        if (w === lastW && h === lastH) return;
+        lastW = w;
+        lastH = h;
+        if (frame) cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (!disposed) c.resize();
+        });
+      });
       ro.observe(ref.current);
       // Print takes its snapshot without running animation frames, so paint the new size now.
       const offPrint = onPrintLayout(() => {
@@ -100,6 +118,7 @@ export function Chart({
       onReady?.(c);
       setReady((n) => n + 1);
       cleanup = () => {
+        if (frame) cancelAnimationFrame(frame);
         ro.disconnect();
         offPrint();
         c.dispose();

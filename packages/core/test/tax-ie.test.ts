@@ -170,7 +170,7 @@ describe("Revenue worked examples, 2026", () => {
  * CGT 31%; Class A PRSI 4.35% to 30 September 2027 and 4.5% from 1 October 2027 (Department of
  * Finance, Budget 2027 Tax Policy Changes book, Tables 2-3 note 2).
  */
-describe("Ireland 2027 (Budget 2027, announced)", () => {
+describe("Ireland 2027 (Budget 2027; Finance (No. 2) Act 2026)", () => {
   const ie27 = (o: Parameters<typeof taxInput>[0]) =>
     ieJurisdiction.computeYear(taxInput({ country: "IE", year: 2027, ...o }), []);
 

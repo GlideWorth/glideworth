@@ -586,6 +586,205 @@ describe("US states 2026: Louisiana, Rhode Island and Vermont (checked 2026-12-1
   });
 });
 
+/**
+ * Tax year 2027: changes that states have enacted or published (read 2026-12-28; each source is
+ * cited on the state's row in data/us-states.ts). Worked by hand from those documents; where the
+ * document prints a base tax for a band (Maine, Rhode Island) the sums below round to it.
+ */
+describe("US states 2027: enacted or published changes (checked 2026-12-28)", () => {
+  const y27 = (region: string, o: Parameters<typeof taxInput>[0] = {}) =>
+    state(region, { year: 2027, ...o });
+  const tax27 = (region: string, amount: number, o: Parameters<typeof taxInput>[0] = {}) =>
+    total(y27(region, { ...o, income: wages(amount) }));
+  const pension = (amount: number) => ({ character: "pension" as const, amount });
+  const ss = (amount: number) => ({ character: "social-security" as const, amount });
+
+  it("2026 is unchanged and 2027 differs in each state with a change", () => {
+    const changed = US_STATES_2026.filter((s) => s.later).map((s) => s.code);
+    expect([...changed].sort()).toEqual(
+      ["GA", "IN", "KY", "ME", "MN", "MS", "MT", "NC", "NE", "NY", "RI", "VA"].sort(),
+    );
+    for (const s of US_STATES_2026.filter((r) => r.later))
+      for (const c of s.later!) expect(c.startYear, s.code).toBeGreaterThan(2026);
+    // Indiana, 60,000 single: (60,000 - 1,000) x 2.95% in 2026.
+    expect(total(state("IN", { income: wages(60_000) }))).toBeCloseTo(1_740.5, 6);
+  });
+
+  it("Indiana 2.90% (Departmental Notice #1): single 60,000", () => {
+    // (60,000 - 1,000) x 2.9% = 1,711
+    expect(tax27("IN", 60_000)).toBeCloseTo(1_711, 6);
+  });
+
+  it("North Carolina 3.49% (S.L. 2026-41): single 75,000", () => {
+    // (75,000 - 12,750) x 3.49% = 2,172.525
+    expect(tax27("NC", 75_000)).toBeCloseTo(2_172.525, 6);
+  });
+
+  it("Kentucky standard deduction 3,470: single 50,000", () => {
+    // (50,000 - 3,470) x 3.5% = 1,628.55
+    expect(tax27("KY", 50_000)).toBeCloseTo(1_628.55, 6);
+  });
+
+  it("Virginia standard deduction 9,200 single, 18,400 joint", () => {
+    // 60,000 - 9,200 - 930 = 49,870: 60 + 60 + 600 + 5.75% x 32,870 = 2,610.025
+    expect(tax27("VA", 60_000)).toBeCloseTo(2_610.025, 6);
+    // joint 100,000 - 18,400 - 1,860 = 79,740: 720 + 5.75% x 62,740 = 4,327.55
+    expect(tax27("VA", 100_000, joint)).toBeCloseTo(4_327.55, 6);
+  });
+
+  it("Mississippi 3.75% above 10,000 (HB 1): just below, at and just above", () => {
+    // taxable income = wages - 2,300 - 6,000
+    expect(tax27("MS", 18_299)).toBe(0);
+    expect(tax27("MS", 18_300)).toBe(0);
+    expect(tax27("MS", 18_301)).toBeCloseTo(0.0375, 6);
+    // 58,300: 40,000 x 3.75% = 1,500 (4% in 2026: 1,600)
+    expect(tax27("MS", 58_300)).toBeCloseTo(1_500, 6);
+    expect(total(state("MS", { income: wages(58_300) }))).toBeCloseTo(1_600, 6);
+  });
+
+  it("Montana 2027 (HB 337): 4.7% to 65,000, 5.4% above; joint 130,000", () => {
+    // taxable income = wages less the federal standard deduction for 2027 (16,600 / 33,200)
+    expect(tax27("MT", 81_599)).toBeCloseTo(0.047 * 64_999, 6);
+    expect(tax27("MT", 81_600)).toBeCloseTo(3_055, 6);
+    expect(tax27("MT", 81_601)).toBeCloseTo(3_055.054, 6);
+    expect(tax27("MT", 163_200, joint)).toBeCloseTo(6_110, 6);
+    expect(tax27("MT", 163_201, joint)).toBeCloseTo(6_110.054, 6);
+  });
+
+  it("Maine 2027 single: 6.75% from 28,250, 7.15% from 66,850, 2% surcharge from 1,030,400", () => {
+    // taxable income = wages - 16,600 - 5,450. The schedule prints 1,639 and 4,245 at the two
+    // thresholds: 5.8% x 28,250 = 1,638.50; + 6.75% x 38,600 = 2,605.50 -> 4,244.
+    const me = (taxable: number) => tax27("ME", taxable + 22_050);
+    expect(me(28_249)).toBeCloseTo(1_638.442, 6);
+    expect(me(28_250)).toBeCloseTo(1_638.5, 6);
+    expect(me(28_251)).toBeCloseTo(1_638.5675, 6);
+    expect(me(66_849)).toBeCloseTo(4_243.9325, 6);
+    expect(me(66_850)).toBeCloseTo(4_244, 6);
+    expect(me(66_851)).toBeCloseTo(4_244.0715, 6);
+    // 4,244 + 7.15% x 963,550 = 73,137.825
+    expect(me(1_030_399)).toBeCloseTo(73_137.7535, 4);
+    expect(me(1_030_400)).toBeCloseTo(73_137.825, 4);
+    expect(me(1_030_401)).toBeCloseTo(73_137.9165, 4);
+  });
+
+  it("Maine 2027 joint: 6.75% from 56,500 (schedule: 3,277), 7.15% from 133,750 (8,491)", () => {
+    // taxable income = wages - 33,200 - 10,900
+    const me = (taxable: number) => tax27("ME", taxable + 44_100, joint);
+    expect(me(56_499)).toBeCloseTo(3_276.942, 6);
+    expect(me(56_500)).toBeCloseTo(3_277, 6);
+    expect(me(56_501)).toBeCloseTo(3_277.0675, 6);
+    // 3,277 + 6.75% x 77,250 = 8,491.375
+    expect(me(133_750)).toBeCloseTo(8_491.375, 6);
+    expect(me(133_751)).toBeCloseTo(8_491.4465, 6);
+  });
+
+  it("Minnesota 2027 single: 6.8% from 34,390, 7.85% from 112,980, 9.85% from 209,740", () => {
+    // taxable income = wages - 15,800
+    const mn = (taxable: number) => tax27("MN", taxable + 15_800);
+    expect(mn(34_389)).toBeCloseTo(1_839.8115, 6);
+    expect(mn(34_390)).toBeCloseTo(1_839.865, 6);
+    expect(mn(34_391)).toBeCloseTo(1_839.933, 6);
+    // + 6.8% x 78,590 = 5,344.12 -> 7,183.985
+    expect(mn(112_979)).toBeCloseTo(7_183.917, 6);
+    expect(mn(112_980)).toBeCloseTo(7_183.985, 6);
+    expect(mn(112_981)).toBeCloseTo(7_184.0635, 6);
+    // + 7.85% x 96,760 = 7,595.66 -> 14,779.645
+    expect(mn(209_739)).toBeCloseTo(14_779.5665, 6);
+    expect(mn(209_740)).toBeCloseTo(14_779.645, 6);
+    expect(mn(209_741)).toBeCloseTo(14_779.7435, 6);
+  });
+
+  it("Minnesota 2027 joint: 6.8% from 50,280; dependent exemption 5,500", () => {
+    // taxable income = wages - 31,600: 5.35% x 50,280 = 2,689.98
+    expect(tax27("MN", 81_879, joint)).toBeCloseTo(2_689.9265, 6);
+    expect(tax27("MN", 81_880, joint)).toBeCloseTo(2_689.98, 6);
+    expect(tax27("MN", 81_881, joint)).toBeCloseTo(2_690.048, 6);
+    // one child: 81,880 - 31,600 - 5,500 = 44,780 x 5.35% = 2,395.73
+    expect(tax27("MN", 81_880, { ...joint, dependents: [6] })).toBeCloseTo(2_395.73, 6);
+  });
+
+  it("Nebraska top rate 3.99% from 2027 (77-2715.03): single 60,000", () => {
+    // 60,000 - 8,850 = 51,150: 2.46% x 4,130 + 3.51% x 20,630 + 3.99% x 26,390
+    // = 101.598 + 724.113 + 1,052.961 = 1,878.672, less the 176 credit
+    expect(tax27("NE", 60_000)).toBeCloseTo(1_702.672, 6);
+  });
+
+  it("New York 2027: the five lowest rates are 3.8, 4.3, 5.05, 5.3 and 5.8%", () => {
+    // 100,000 - 8,000 = 92,000: 323 + 137.60 + 111.10 + 5.3% x 66,750 + 5.8% x 11,350
+    // = 323 + 137.6 + 111.1 + 3,537.75 + 658.3 = 4,767.75 (2026: 331.5 + 140.8 + 113.3 + 3,604.5 + 669.65 = 4,859.75)
+    expect(tax27("NY", 100_000)).toBeCloseTo(4_767.75, 6);
+    expect(total(state("NY", { income: wages(100_000) }))).toBeCloseTo(4_859.75, 6);
+    // each band's edge, taxable income: 8,500 -> 323; 11,700 -> 460.60; 13,900 -> 571.70;
+    // 80,650 -> 4,109.45; 215,400 -> 11,924.95, then 6.85% as before
+    const ny = (taxable: number) => tax27("NY", taxable + 8_000);
+    expect(ny(8_500)).toBeCloseTo(323, 6);
+    expect(ny(8_501)).toBeCloseTo(323.043, 6);
+    expect(ny(11_700)).toBeCloseTo(460.6, 6);
+    expect(ny(13_900)).toBeCloseTo(571.7, 6);
+    expect(ny(80_650)).toBeCloseTo(4_109.45, 6);
+    expect(ny(80_651)).toBeCloseTo(4_109.508, 6);
+    expect(ny(215_400)).toBeCloseTo(11_924.95, 6);
+    expect(ny(215_401)).toBeCloseTo(11_925.0185, 6);
+  });
+
+  it("Rhode Island 2027 schedule (ADV 2026-24): 3,176.25 at 84,700 and 8,299.13 at 192,550", () => {
+    // taxable income = wages - 11,550 - 5,400
+    const ri = (taxable: number) => tax27("RI", taxable + 16_950);
+    expect(ri(84_699)).toBeCloseTo(3_176.2125, 6);
+    expect(ri(84_700)).toBeCloseTo(3_176.25, 6);
+    expect(ri(84_701)).toBeCloseTo(3_176.2975, 6);
+    expect(ri(192_549)).toBeCloseTo(8_299.0775, 6);
+    expect(ri(192_550)).toBeCloseTo(8_299.125, 6);
+    expect(ri(192_551)).toBeCloseTo(8_299.1849, 6);
+  });
+
+  it("Rhode Island 2027: 1% surtax on taxable income over 1,000,000", () => {
+    // 8,299.125 + 5.99% x 807,450 = 56,665.38; one dollar more is taxed at 5.99% + 1%
+    const ri = (taxable: number) => tax27("RI", taxable + 16_950);
+    expect(ri(999_999)).toBeCloseTo(56_665.3201, 4);
+    expect(ri(1_000_000)).toBeCloseTo(56_665.38, 4);
+    expect(ri(1_000_001)).toBeCloseTo(56_665.4499, 4);
+  });
+
+  it("Rhode Island 2027: the Social Security modification has no age test", () => {
+    // pension 60,000 + SS 20,000 at 63: 85% of the benefits (17,000) is in federal AGI, 77,000
+    const o = { people: [{ age: 63 }], income: [pension(60_000), ss(20_000)] };
+    expect(state("RI", o).facts["us.stateSocialSecurityExempt"]).toBe(0);
+    expect(y27("RI", o).facts["us.stateSocialSecurityExempt"]).toBeCloseTo(17_000, 6);
+    // the pension modification keeps its age test
+    expect(y27("RI", o).facts["us.stateRetirementExclusion"]).toBe(0);
+  });
+
+  it("Georgia 2027: retirement exclusion 70,000 from 65, still 35,000 at 62 to 64 (HB 463)", () => {
+    const o = (age: number) => ({ people: [{ age }], income: [pension(100_000)] });
+    expect(state("GA", o(66)).facts["us.stateRetirementExclusion"]).toBe(65_000);
+    expect(y27("GA", o(66)).facts["us.stateRetirementExclusion"]).toBe(70_000);
+    expect(y27("GA", o(63)).facts["us.stateRetirementExclusion"]).toBe(35_000);
+  });
+
+  it("a 2027 table is used as published in 2027 and indexed from 2027 afterwards", () => {
+    // A plan that began in 2026 with 3% inflation: Kentucky's 3,470 applies unindexed in 2027
+    // and grows by one year's inflation in 2028.
+    const history = [
+      { "tax.year": 2026, "tax.priceIndex": 1 },
+      { "tax.year": 2027, "tax.priceIndex": 1.03 },
+    ];
+    const in2027 = y27("KY", {
+      income: wages(50_000),
+      priceIndex: 1.03,
+      history: history.slice(0, 1),
+    });
+    expect(total(in2027)).toBeCloseTo((50_000 - 3_470) * 0.035, 6);
+    const in2028 = state("KY", {
+      year: 2028,
+      income: wages(50_000),
+      priceIndex: 1.0609,
+      history,
+    });
+    expect(total(in2028)).toBeCloseTo((50_000 - 3_470 * 1.03) * 0.035, 6);
+  });
+});
+
 describe("US state table sourcing", () => {
   it("every state and city cites at least one official source and none cites the Tax Foundation", () => {
     for (const s of US_STATES_2026) {

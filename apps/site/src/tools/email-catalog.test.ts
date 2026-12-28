@@ -143,15 +143,14 @@ describe("email catalog (packages/cloud/src/marketing/catalog.generated.ts)", ()
     expect(CURRENCY_LOCALES).toEqual(Object.fromEntries(CURRENCIES.map((c) => [c.code, c.locale])));
   });
 
-  it("knows the shape of every figure in every calculator's default result", async () => {
-    const values = new Set(VALUE_SHAPES);
-    for (const id of IDS) {
-      const vm = await runTool(id, defaults(SPECS[id]));
-      const labels = new Set(CALCULATORS[id]!.labelShapes);
-      for (const f of vm.figures) {
-        expect(labels.has(shapeOf(f.label)), `${id}: label "${f.label}"`).toBe(true);
-        expect(values.has(shapeOf(f.value)), `${id}: value "${f.value}"`).toBe(true);
-      }
+  // Each calculator runs the real engine. Give each its own test timeout and failure report.
+  const values = new Set(VALUE_SHAPES);
+  it.each(IDS)("knows the shape of every figure in the default result for %s", async (id) => {
+    const vm = await runTool(id, defaults(SPECS[id]));
+    const labels = new Set(CALCULATORS[id]!.labelShapes);
+    for (const f of vm.figures) {
+      expect(labels.has(shapeOf(f.label)), `${id}: label "${f.label}"`).toBe(true);
+      expect(values.has(shapeOf(f.value)), `${id}: value "${f.value}"`).toBe(true);
     }
   });
 

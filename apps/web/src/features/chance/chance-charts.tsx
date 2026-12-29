@@ -148,13 +148,8 @@ export function FanChart({
           [
             tooltipRow(null, "95th percentile", fmt(p95[i] ?? 0)),
             tooltipRow(null, "75th", fmt(p75[i] ?? 0)),
-            tooltipRow(null, "Median", fmt(p50[i] ?? 0), true),
             tooltipRow(null, "25th", fmt(p25[i] ?? 0)),
             tooltipRow(null, "5th percentile", fmt(p5[i] ?? 0)),
-            detVals[i] !== null && detVals[i] !== undefined
-              ? tooltipRow(null, "Plan assumptions", fmt(detVals[i]!))
-              : "",
-            highlight ? tooltipRow(null, highlight.name, fmt(highlight.values[i] ?? 0), true) : "",
           ].join("")
         }
         series={[
@@ -219,7 +214,6 @@ export function FanChart({
               ]
             : []),
         ]}
-        legend={false}
       />
       {cap !== undefined ? (
         <label className="mt-1 flex w-fit cursor-pointer items-center gap-1.5 text-[12px] text-ink-2 pointer-coarse:min-h-11">

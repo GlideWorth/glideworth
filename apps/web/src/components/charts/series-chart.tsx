@@ -6,7 +6,14 @@
 import { useCallback, useRef } from "react";
 import { formatMoney, formatNumber, formatPercent } from "../../lib/format";
 import { Chart, type ChartInstance } from "./echarts";
-import { axisStyle, baseOption, type ChartTokens, tooltipHeader, tooltipRow } from "./tokens";
+import {
+  legendItem,
+  axisStyle,
+  baseOption,
+  type ChartTokens,
+  tooltipHeader,
+  tooltipRow,
+} from "./tokens";
 
 export interface TimeSeries {
   name: string;
@@ -26,6 +33,8 @@ export interface TimeSeries {
   symbol?: boolean;
 }
 
+const keyShape = (s: TimeSeries) =>
+  s.type === "bar" ? "fill" : s.dashed ? "dashed" : s.type === "area" ? "fill" : "solid";
 export interface SeriesChartProps {
   labels: string[];
   series: TimeSeries[];
@@ -102,7 +111,8 @@ export function SeriesChart(props: SeriesChartProps) {
         legend: {
           ...baseOption(t).legend,
           show: legend && series.filter((s) => !s.silent).length > 1,
-          data: series.filter((s) => !s.silent).map((s) => s.name),
+          itemWidth: 24,
+          data: series.filter((s) => !s.silent).map((s) => legendItem(s.name, keyShape(s))),
         },
         grid: {
           ...baseOption(t).grid,
@@ -129,6 +139,8 @@ export function SeriesChart(props: SeriesChartProps) {
                   col(series[p.seriesIndex]!),
                   series[p.seriesIndex]!.name,
                   fmt(yValue(p.value)!, false),
+                  false,
+                  keyShape(series[p.seriesIndex]!),
                 ),
               );
             return `${tooltipHeader(tooltipTitle ? tooltipTitle(i) : (labels[i] ?? ""))}${rows.join("")}${tooltipExtra ? tooltipExtra(i) : ""}`;

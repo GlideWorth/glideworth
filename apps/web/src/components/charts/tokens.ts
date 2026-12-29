@@ -100,16 +100,27 @@ export function axisStyle(t: ChartTokens) {
   };
 }
 
+type KeyShape = "fill" | "solid" | "dashed";
+// ECharts fits paths to the legend box. Zero-length corner segments preserve stroke height.
+export function legendItem(name: string, shape: KeyShape) {
+  const paths = {
+    solid: "M0 4H24V6H0Z",
+    dashed: "M0 4H6V6H0Z M9 4H15V6H9Z M18 4H24V6H18Z",
+    fill: "M6 0H18V10H6Z",
+  };
+  return { name, icon: `path://M0 0L0 0 M24 10L24 10 ${paths[shape]}` };
+}
 /** HTML for one tooltip row: swatch, label, right-aligned value (text stays in ink tokens). Label and value are text. */
 export function tooltipRow(
   color: string | null,
   label: string,
   value: string,
   strong = false,
+  shape: KeyShape = "fill",
 ): string {
   const sw = color
-    ? `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${color};margin-right:6px"></span>`
-    : '<span style="display:inline-block;width:14px"></span>';
+    ? `<span aria-hidden="true" style="display:inline-block;width:24px;vertical-align:middle;margin-right:6px;text-align:center"><span style="display:inline-block;vertical-align:middle;${shape === "fill" ? `width:12px;height:10px;border-radius:2px;background:${escapeHtml(color)}` : `width:24px;border-top:2px ${shape} ${escapeHtml(color)}`}"></span></span>`
+    : '<span style="display:inline-block;width:30px"></span>';
   return `<div style="display:flex;justify-content:space-between;gap:16px;line-height:1.55;${strong ? "font-weight:600" : ""}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sw}${escapeHtml(label)}</span><span>${escapeHtml(value)}</span></div>`;
 }
 

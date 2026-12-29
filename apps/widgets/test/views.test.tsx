@@ -77,7 +77,7 @@ describe("other views", () => {
     expect(screen.getAllByText("Current plan").length).toBeGreaterThan(0);
     expect(screen.getByText("End net worth")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Increase Retire in" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Make this my plan" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review changes" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save as a what-if" })).toBeTruthy();
   });
 
@@ -92,7 +92,7 @@ describe("other views", () => {
     renderApp(resultOf(answerSpending));
     expect(screen.getByText("$104,600")).toBeTruthy();
     expect(screen.getByText("$96,000")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Use this" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review changes" })).toBeTruthy();
   });
 
   it("answer formats a month", () => {
@@ -103,7 +103,7 @@ describe("other views", () => {
   it("answer without a solution offers no actions", () => {
     renderApp(resultOf({ ...answerSpending, figure: { ...answerSpending.figure, value: null } }));
     expect(screen.getByText("No answer found")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Use this" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review changes" })).toBeNull();
   });
 
   it("year shows the waterfall, withdrawals and no shortfall", () => {
@@ -129,21 +129,21 @@ describe("other views", () => {
 });
 
 describe("write access", () => {
-  it("hides write buttons when canWrite is false", () => {
+  it("hides write buttons when canWrite is false", async () => {
     renderApp(resultOf({ ...compareTemplate, plan: READ_ONLY_PLAN }));
-    expect(screen.queryByRole("button", { name: "Make this my plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save as a what-if" })).toBeNull();
     cleanup();
 
     renderApp(resultOf({ ...answerSpending, plan: READ_ONLY_PLAN }));
-    expect(screen.queryByRole("button", { name: "Use this" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review changes" })).toBeNull();
     expect(screen.getByRole("button", { name: "See it on my plan" })).toBeTruthy();
     cleanup();
 
     renderApp(resultOf(reviewReadOnly));
+    expect(await screen.findByText(/needs write access/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
-    expect(screen.getByText(/needs write access/)).toBeTruthy();
   });
 });
 

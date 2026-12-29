@@ -332,7 +332,7 @@ export function CompareView({ data: initial }: { data: CompareViewData }) {
                 )
               }
             >
-              Make this my plan
+              Review changes
             </Button>
           ) : null}
           {template && !saved ? (

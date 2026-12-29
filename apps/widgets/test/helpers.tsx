@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { App } from "../src/App";
 import type { Timing } from "../src/context";
 import { createFakeHost, type Handler } from "../src/dev/fake-host";
+import { reviewProposed } from "../src/fixtures";
 import type { HostContext } from "../src/host";
 import type { ToolResult } from "../src/types";
 
@@ -24,7 +25,16 @@ export function renderApp(
 ) {
   const host = createFakeHost({
     result,
-    handlers: options.handlers,
+    handlers: {
+      get_change_set: () => ({
+        structuredContent: {
+          id: reviewProposed.changeSetId,
+          planId: reviewProposed.plan.planId,
+          status: "proposed",
+        },
+      }),
+      ...options.handlers,
+    },
     context: options.context,
     canMessage: options.canMessage,
     cancelled: options.cancelled,

@@ -409,6 +409,32 @@ describe("the MCP tools", () => {
     expect(out.plans[0].changes).not.toEqual(out.plans[1].changes);
   });
 
+  it("reports each independent proposal's status after a batch decision", async () => {
+    const { copy, lean } = household();
+    await connect();
+    const ids = [];
+    for (const planId of [copy, lean, "plan-main"]) {
+      const proposal = await tool("propose_change_set", {
+        planId,
+        ops: [REFUND],
+        summary: "Refund",
+      });
+      ids.push(proposal.id);
+    }
+    await tool("apply_change_set", { changeSetIds: ids.slice(0, 2) });
+    for (const [index, planId] of [copy, lean, "plan-main"].entries()) {
+      expect(await tool("get_change_set", { changeSetId: ids[index] })).toMatchObject({
+        id: ids[index],
+        planId,
+        status: index === 2 ? "proposed" : "applied",
+      });
+    }
+    await tool("discard_change_set", { changeSetId: ids[2] });
+    expect(await tool("get_change_set", { changeSetId: ids[2] })).toMatchObject({
+      status: "discarded",
+    });
+  });
+
   it("planIds with changeSetIds apply and discard", async () => {
     const { copy, lean } = household();
     await connect();

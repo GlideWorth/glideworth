@@ -18,7 +18,7 @@ const GUIDE = [
   "Household data (balances, snapshots, CSV imports) is written directly by update_account_balances / record_progress_snapshot / apply_csv_import; other household edits (accounts, property, debts, people) by preview_household_change -> apply_household_change; plan edits always go through change sets or branches.",
   "Read-only unless the server enables writes; write tools are absent otherwise.",
   'Tools return compact JSON; pass detail="full" only when you need everything.',
-  "Compare independent patches with preview_scenarios. Call display_result once for a final view. Proposals show their own review.",
+  "Compare independent patches with preview_scenarios. Default to text. Use display_result at most once when a finished chart or adjustable comparison helps. Keep progress, approvals and confirmations in chat. Summarise multiple proposals together. If the user already acted in a widget, check get_change_set before any further action.",
 ].join("\n\n");
 
 export const GLOSSARY = `# Glideworth glossary

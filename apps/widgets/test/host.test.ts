@@ -214,6 +214,12 @@ describe("ChatGPT globals fallback", () => {
       structuredContent: { ok: 1 },
     });
     expect(openai.callTool).toHaveBeenCalledWith("get_job", { jobId: "j", widgetData: true });
+    const proposal = { planId: "p", ops: [], summary: "Review" };
+    await host.callTool({ name: "propose_change_set", arguments: proposal });
+    expect(openai.callTool).toHaveBeenCalledWith("propose_change_set", {
+      ...proposal,
+      widgetData: true,
+    });
     expect(host.canSendMessage()).toBe(true);
     await host.sendMessage("hi");
     expect(openai.sendFollowUpMessage).toHaveBeenCalledWith({ prompt: "hi" });

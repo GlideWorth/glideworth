@@ -83,7 +83,7 @@ describe("compare: what-if steppers", () => {
     const { host } = renderApp(resultOf(compareTemplate), {
       handlers: { propose_change_set: () => resultOf(reviewProposed) },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Make this my plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
     await screen.findByText("Review this change");
     expect(host.calls[0]).toMatchObject({
       name: "propose_change_set",
@@ -120,14 +120,14 @@ describe("compare: what-if steppers", () => {
 });
 
 describe("worse outcomes", () => {
-  it("warns in compare and does not style “Make this my plan” as the endorsed action", () => {
+  it("warns in compare and does not style “Review changes” as the endorsed action", () => {
     const worse = compareFor(2029, 120_000);
     expect(worse.after.depletionYear).not.toBeNull();
     renderApp(resultOf(worse));
     expect(
       screen.getByText(`This change makes your plan run short in ${worse.after.depletionYear}.`),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Make this my plan" }).className).not.toContain(
+    expect(screen.getByRole("button", { name: "Review changes" }).className).not.toContain(
       "btn-primary",
     );
   });
@@ -155,7 +155,7 @@ describe("worse outcomes", () => {
     expect(screen.queryByText("Retirement")).toBeNull();
   });
 
-  it("warns in review on a success-rate drop of 5 points, and keeps Apply available", () => {
+  it("warns in review on a success-rate drop of 5 points, and keeps Apply available", async () => {
     renderApp(
       resultOf({
         ...reviewProposed,
@@ -164,16 +164,17 @@ describe("worse outcomes", () => {
       }),
     );
     expect(
-      screen.getByText("This change lowers your chance of success from 84% to 78%."),
+      await screen.findByText("This change lowers your chance of success from 84% to 78%."),
     ).toBeTruthy();
-    const apply = screen.getByRole("button", { name: "Apply" });
+    const apply = await screen.findByRole("button", { name: "Apply" });
     expect(apply.className).not.toContain("btn-primary");
   });
 
-  it("does not warn when the outcome improves", () => {
+  it("does not warn when the outcome improves", async () => {
     renderApp(resultOf(reviewProposed));
+    const apply = await screen.findByRole("button", { name: "Apply" });
     expect(screen.queryByText(/This change (makes|lowers)/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Apply" }).className).toContain("btn-primary");
+    expect(apply.className).toContain("btn-primary");
   });
 });
 
@@ -183,8 +184,8 @@ describe("review: apply and discard", () => {
     const { host } = renderApp(resultOf(reviewProposed), {
       handlers: { apply_change_set: () => reply.promise },
     });
-    expect(host.calls).toHaveLength(0);
-    const apply = screen.getByRole("button", { name: "Apply" });
+    expect(host.calls.map((c) => c.name)).toEqual(["get_change_set"]);
+    const apply = await screen.findByRole("button", { name: "Apply" });
     fireEvent.click(apply);
     fireEvent.click(apply);
     await act(async () =>
@@ -198,7 +199,12 @@ describe("review: apply and discard", () => {
     );
     await screen.findByText("Applied — plan is now version 13.");
     expect(host.calls.filter((c) => c.name === "apply_change_set")).toHaveLength(1);
-    expect(host.calls[0]?.arguments).toEqual({ changeSetId: "cs_sample_01" });
+    expect(host.calls.map((c) => c.name)).toEqual([
+      "get_change_set",
+      "get_change_set",
+      "apply_change_set",
+    ]);
+    expect(host.calls[2]?.arguments).toEqual({ changeSetId: "cs_sample_01" });
     expect(host.contextNotes).toEqual([
       "The user applied change set cs_sample_01 in the Glideworth view; the plan is now version 13.",
     ]);
@@ -212,7 +218,7 @@ describe("review: apply and discard", () => {
           errorResult("CHANGESET_CONFLICT", "the plan changed after this proposal"),
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     await screen.findByText("Your plan changed since this was proposed. Ask to propose it again.");
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
   });
@@ -224,7 +230,7 @@ describe("review: apply and discard", () => {
           errorResult("CHANGESET_NOT_PROPOSED", "change set cs_sample_01 is applied"),
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     await screen.findByText("This change was already applied or discarded.");
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
   });
@@ -246,18 +252,26 @@ describe("review: apply and discard", () => {
     renderApp(resultOf(reviewProposed), {
       handlers: { apply_change_set: () => errorResult("VALIDATION", "something is off") },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
     await screen.findByText("Something is off");
-    expect(screen.getByRole("button", { name: "Apply" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Apply" })).toBeTruthy();
   });
 
   it("discards and tells the assistant", async () => {
     const { host } = renderApp(resultOf(reviewProposed), {
-      handlers: { discard_change_set: () => resultOf(reviewProposed, { status: "discarded" }) },
+      handlers: {
+        discard_change_set: () =>
+          resultOf(reviewProposed, {
+            changeSetId: reviewProposed.changeSetId,
+            status: "discarded",
+          }),
+      },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
     await screen.findByText("Discarded. Your plan is unchanged.");
     expect(host.calls).toEqual([
+      { name: "get_change_set", arguments: { changeSetId: "cs_sample_01" } },
+      { name: "get_change_set", arguments: { changeSetId: "cs_sample_01" } },
       { name: "discard_change_set", arguments: { changeSetId: "cs_sample_01" } },
     ]);
     expect(host.contextNotes[0]).toMatch(/discarded change set cs_sample_01/);
@@ -357,7 +371,7 @@ describe("outcome and answer actions", () => {
         propose_change_set: () => errorResult("PATCH_CONFLICT", "an op path does not exist"),
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Use this" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
     await screen.findByText("An op path does not exist");
   });
 });

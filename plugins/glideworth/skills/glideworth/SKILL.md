@@ -58,10 +58,19 @@ the criteria. Total net worth includes home equity. The FI result can also come 
 The cash window starts at plan start and defaults to five years. For Monte Carlo, report the share reaching
 the milestone alongside timing percentiles, which cover only trials reaching it.
 
-Keep intermediate calculations quiet. In MCP Apps hosts, call `display_result` once for the chosen final view.
-Use `{"source":"get_job","arguments":{"jobId":"..."}}` for Monte Carlo and solver jobs. For a selected scenario
-use `preview_changes` as the source with its plan ID and ops. Deterministic views recalculate the current plan.
-Proposals already show a review. Leave widgetData unset.
+Answer in chat by default. A number, explanation, progress update or confirmation rarely needs a widget.
+In MCP Apps hosts, use `display_result` at most once when the user wants a visual or can learn something
+by exploring it. For example, show a spending trajectory to explain when funds run short, or let the user
+adjust a retirement date. Give the main takeaway in text so the answer works without the widget.
+
+Keep searches, previews and polling quiet. For Monte Carlo and solver jobs, wait for `get_job` to succeed,
+then use `{"source":"get_job","arguments":{"jobId":"..."}}` if a visual helps. For an adjustable what-if,
+use `preview_changes` with its plan ID, template and parameters. Deterministic views recalculate the
+current plan. Leave widgetData unset.
+
+Keep approvals in the conversation. Summarise the changes and outcomes for all affected plans together,
+ask what to apply and wait. A user who selects “Review changes” inside a widget can decide there. If
+they already acted, check `get_change_set` and report the result without repeating the action.
 
 ## Units
 

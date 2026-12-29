@@ -23,6 +23,13 @@ const delay = <T,>(ms: number, value: T) =>
 
 let polls = 0;
 const handlers: Record<string, Handler> = {
+  get_change_set: () => ({
+    structuredContent: {
+      id: reviewProposed.changeSetId,
+      planId: reviewProposed.plan.planId,
+      status: "proposed",
+    },
+  }),
   explain_year: (args) =>
     delay(
       500,
@@ -45,8 +52,19 @@ const handlers: Record<string, Handler> = {
       resultOf({ ...reviewProposed, summary: String(args.summary ?? reviewProposed.summary) }),
     ),
   apply_change_set: () =>
-    delay(600, resultOf(reviewProposed, { status: "applied", newVersion: 13 })),
-  discard_change_set: () => delay(400, resultOf(reviewProposed, { status: "discarded" })),
+    delay(
+      600,
+      resultOf(reviewProposed, {
+        changeSetId: reviewProposed.changeSetId,
+        status: "applied",
+        newVersion: 13,
+      }),
+    ),
+  discard_change_set: () =>
+    delay(
+      400,
+      resultOf(reviewProposed, { changeSetId: reviewProposed.changeSetId, status: "discarded" }),
+    ),
   create_branch: () =>
     delay(500, {
       content: [

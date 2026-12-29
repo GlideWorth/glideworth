@@ -331,7 +331,9 @@ export function createHost(win: HostWindow = window): Host {
       return () => listeners.delete(listener);
     },
     async callTool(call) {
-      const args = ["get_job", "preview_changes", "explain_year"].includes(call.name)
+      const args = ["get_job", "preview_changes", "explain_year", "propose_change_set"].includes(
+        call.name,
+      )
         ? { ...call.arguments, widgetData: true }
         : call.arguments;
       if (state.mode === "mcp") {

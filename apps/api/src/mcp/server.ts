@@ -60,7 +60,7 @@ import {
 
 export interface McpContext {
   services: Services;
-  /** Opt in to the original automatic calculation templates. */
+  /** Opt in to the original automatic calculation and proposal templates. */
   automaticWidgets?: boolean;
   /** Scopes of the caller's key (stdio: derived from the allow-writes flag). */
   scopes: Scope[];
@@ -79,7 +79,7 @@ export interface McpContext {
 export const SERVER_INSTRUCTIONS = [
   "START: get_plan_summary. MAJOR currency units, event currency overrides household. Rates are fractions. Real = today's money.",
   "Use preview_scenarios or preview_changes, then propose_change_set, show diff and outcomes, apply_change_set only after approval. For household edits use preview_household_change before apply_household_change. Balance updates and imports write directly.",
-  "Calculate quietly. For one final interactive view call display_result once. Use get_job for run_monte_carlo and solver jobs. See glideworth://docs/guide for simulate_plan, compare_plans, audit_plan and explain_year.",
+  "Default to chat for answers, approvals and confirmations. Only use display_result once if a final chart or interactive comparison helps. For jobs, wait for success via get_job. See glideworth://docs/guide for run_monte_carlo, simulate_plan, compare_plans, audit_plan and explain_year.",
   "Estimates only, not financial, tax or investment advice. Say so before a user acts on results.",
 ].join("\n");
 
@@ -283,11 +283,13 @@ export function createMcpServer(ctx: McpContext): McpServer {
     cfg: { title: string; description: string; input: S; hint: Hint },
     handler: (args: z.infer<z.ZodObject<S>>, extra: Extra) => unknown | Promise<unknown>,
   ) {
-    const automatic =
-      ctx.automaticWidgets ||
-      ["propose_change_set", "propose_revert", "display_result"].includes(name);
+    // Hosts choose a template from tools/list before they know the result. Keep chat edits
+    // template-free even when the same tool can advance an already open widget.
+    const automatic = ctx.automaticWidgets === true || name === "display_result";
     const meta = widgetToolMeta(name, automatic);
-    const inView = ["get_job", "preview_changes", "explain_year"].includes(name);
+    const inView = ["get_job", "preview_changes", "explain_year", "propose_change_set"].includes(
+      name,
+    );
     if (
       (cfg.hint.readOnly || name === "compare_plans") &&
       DISPLAY_SOURCES.some((source) => source === name)
@@ -532,12 +534,12 @@ export function createMcpServer(ctx: McpContext): McpServer {
 
   /**
    * A Monte Carlo or solver job's text with its widget: the outcome or answer once finished, pending while it
-   * runs. Other jobs, and failed ones, have none. `text` is jobOut's result for the job.
+   * runs only in legacy automatic mode. Other jobs, and failed ones, have none. `text` is jobOut's result for the job.
    */
   const jobWidget = (job: JobView, text: unknown) => {
     const of = widgetOf(job.kind);
     if (!of) return text;
-    if (job.status === "queued" || job.status === "running")
+    if (ctx.automaticWidgets && (job.status === "queued" || job.status === "running"))
       return withWidget(text, () => widgetBuilders.pending(widgetEnv, job.planId, job.id, of));
     if (job.status !== "succeeded") return text;
     return withWidget(text, () => {
@@ -1978,7 +1980,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       ...(cs.preview ? { before: cs.preview.before, after: cs.preview.after } : {}),
       next:
         cs.status === "proposed"
-          ? "Show the user the changes and before/after, then call apply_change_set (or discard_change_set)."
+          ? "Show the changes and before/after in chat. Wait for approval before apply_change_set (or discard_change_set if declined)."
           : undefined,
     });
     /** `readable`, with the review widget built from the same change set. */
@@ -2015,7 +2017,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
               })),
             }
           : {}),
-        next: "Show the user the changes and each plan's before/after, then apply_change_set with this groupId (or discard_change_set).",
+        next: "Show each plan’s changes and before/after together in chat. Wait for approval before apply_change_set with this groupId (or discard_change_set if declined).",
       };
     };
     const optionalId = (d: string) => z.string().optional().describe(d);
@@ -2962,7 +2964,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Display a final result",
         description:
-          "One final view. Pass original arguments, or get_job with {jobId} for Monte Carlo and solvers. Other sources recalculate.",
+          "Optional final chart or comparison. Skip for simple answers, progress and approvals. Use get_job with {jobId} after success or original arguments to recalculate.",
         input: { source: z.enum(DISPLAY_SOURCES), arguments: z.record(z.string(), z.unknown()) },
         hint: { readOnly: true },
       },
@@ -2974,7 +2976,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           throw new ApiError(
             400,
             "VALIDATION",
-            "This result has no interactive view. Check job type and status.",
+            "No interactive view. For running jobs, wait for get_job to succeed. Only Monte Carlo and supported solver jobs have views.",
           );
         return result;
       },

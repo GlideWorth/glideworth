@@ -512,13 +512,25 @@ listed and are deprecated.
 
 ## Interactive views (ChatGPT and Claude)
 
-Calculation and polling tools return text without opening a view. In hosts supporting MCP Apps, use
-`display_result` once after analysis. Supply `{"source":"get_job","arguments":{"jobId":"..."}}` to show a
-Monte Carlo or solver job without rerunning it. Pending views poll in place. For deterministic tools pass
-the tool name and original arguments to recalculate against the current plan. For example, after comparing
-alternatives, display only the selected patch with `{"source":"preview_changes","arguments":{"planId":"plan-main","ops":[{"op":"replace","path":"/expenses/0/amount/value","value":5400}]}}`.
-For `compare_plans`, use the default outcomes view without attribution. For `tax_report`, use the breakdown.
-Proposal tools automatically show a review. The widget requests data for in-place actions with `widgetData`.
+Only `display_result` advertises a template by default. Use chat for a direct answer, a progress update,
+an approval request or a confirmation. When a visual helps, give the takeaway in words and display one
+finished result. A chart can show when a plan runs short. An interactive comparison lets someone adjust
+a retirement date without asking the assistant to rerun each alternative.
+
+- For a Monte Carlo or solver job, poll `get_job` until it succeeds. Then pass
+  `{"source":"get_job","arguments":{"jobId":"..."}}` to `display_result` to reuse the finished job.
+- Deterministic views recalculate against the current plan. Pass the tool name and original arguments.
+  For example, after exploring alternatives, display only the selected patch with
+  `{"source":"preview_changes","arguments":{"planId":"plan-main","ops":[{"op":"replace","path":"/expenses/0/amount/value","value":5400}]}}`.
+  For `compare_plans`, use outcomes without attribution. For `tax_report`, use the breakdown.
+
+Proposals and reverts return their diffs and outcomes in text. Present all affected plans together in chat
+and wait for approval. Choosing **Review changes** in an existing comparison or solver view instead opens
+a review in place. The widget requests the payload with `widgetData`. Assistants leave that flag unset.
+Review cards check `get_change_set` by ID when opened, periodically while visible, on return and before a
+decision. Applying several proposals together resolves each card independently. If the host cannot verify
+the status, check again or ask in chat. Only a verified pending proposal with write access offers Apply and Discard.
+
 Embedded servers can opt into the previous automatic templates with `automaticWidgets: true`.
 
 Both `preview_changes` and `preview_scenarios` report FI and retirement milestones with their own criteria,
@@ -545,16 +557,16 @@ For example, compare two independent alternatives without saving either.
 }
 ```
 
-| View            | Tools                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| Will it last?   | `run_monte_carlo` (a fan of outcomes; a pending view while it runs, finished by `get_job`), `simulate_plan` |
-| What changes?   | `preview_changes` (with steppers for a template's numbers), `compare_plans`                                 |
-| Solver answer   | `solve` (every kind but goal-seek; a pending view while it runs, finished by `get_job`)                     |
-| Review a change | `propose_change_set`, `propose_revert` (Apply and Discard appear only on a connection with writes)          |
-| One year        | `explain_year`                                                                                              |
-| Tax over time   | `tax_report` (breakdown view)                                                                               |
+| View            | Tools                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| Will it last?   | `run_monte_carlo` (a fan of outcomes; use the completed `get_job` result), `simulate_plan` |
+| What changes?   | `preview_changes` (with steppers for a template's numbers), `compare_plans`                |
+| Solver answer   | `solve` (every kind but goal-seek; use the completed `get_job` result)                     |
+| Review a change | “Review changes” in a comparison or solver view on a connection with writes                |
+| One year        | `explain_year`                                                                             |
+| Tax over time   | `tax_report` (breakdown view)                                                              |
 
-The display and proposal tools name the view's template, `ui://glideworth/app-<hash>.html` (`text/html;profile=mcp-app`), in their
+By default, only `display_result` names the view's template, `ui://glideworth/app-<hash>.html` (`text/html;profile=mcp-app`), in its
 `_meta`. The view's data arrives in the tool result's `_meta["glideworth/widget"]`, which the host passes to the
 view and not to the model: the text the model reads is the same compact JSON as in any other client, and its numbers
 are the view's numbers. The view fetches nothing itself, so its content security policy lists no domains. It links

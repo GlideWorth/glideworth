@@ -1,7 +1,7 @@
 /**
  * Server side of the Glideworth chat widgets (MCP Apps, rendered by ChatGPT and Claude).
  *
- * One HTML resource holds every view. Only explicit displays and reviews advertise the template by default; their results carry a
+ * One HTML resource holds every view. Only display_result advertises the template by default. Open views can request a
  * payload in `_meta[WIDGET_META_KEY]` (see widget-contract.ts) next to the unchanged text the model reads. Each
  * payload is built from the same result object as that text, so the widget and the model see the same numbers.
  *

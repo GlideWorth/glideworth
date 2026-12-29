@@ -65,7 +65,7 @@ export function AnswerView({ data }: { data: AnswerViewData }) {
                 )
               }
             >
-              Use this
+              Review changes
             </Button>
           ) : null}
         </Actions>

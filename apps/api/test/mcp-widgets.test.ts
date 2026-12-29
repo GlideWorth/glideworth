@@ -108,6 +108,69 @@ describe("widget resource", () => {
 });
 
 describe("quiet analysis", { timeout: 60_000 }, () => {
+  it("keeps chat approvals quiet and returns a review only inside an open view", async () => {
+    const client = await connect({ canWrite: true, quiet: true });
+    const tools = (await client.listTools()).tools;
+    for (const tag of ["ui", "ui/resourceUri", "openai/outputTemplate"]) {
+      expect(tools.filter((t) => t._meta?.[tag]).map((t) => t.name)).toEqual(["display_result"]);
+    }
+    expect(
+      tools.find((t) => t.name === "propose_change_set")?._meta?.["openai/widgetAccessible"],
+    ).toBe(true);
+    const args = {
+      planId: "plan-early",
+      ops: [{ op: "replace", path: "/expenses/0/amount/value", value: 5210 }],
+      summary: "Update spending",
+    };
+    const proposal = await call(client, "propose_change_set", args);
+    expect(proposal.raw._meta).toBeUndefined();
+    expect(proposal.out).toMatchObject({
+      status: "proposed",
+      changes: expect.any(Array),
+      before: expect.any(Object),
+      after: expect.any(Object),
+    });
+    const applied = await call(client, "apply_change_set", { changeSetId: proposal.out.id });
+    expect(applied.raw._meta).toBeUndefined();
+    const revert = await call(client, "propose_revert", {
+      planId: args.planId,
+      version: proposal.out.baseVersion,
+    });
+    expect(revert.raw._meta).toBeUndefined();
+    expect(revert.out.status).toBe("proposed");
+    await call(client, "apply_change_set", { changeSetId: revert.out.id });
+    const group = await call(client, "propose_change_set", {
+      planIds: ["plan-main", "plan-early"],
+      ops: args.ops,
+      summary: args.summary,
+    });
+    expect(group.raw._meta).toBeUndefined();
+    expect(group.out.plans).toHaveLength(2);
+    await call(client, "discard_change_set", { groupId: group.out.groupId });
+
+    const opened = await call(client, "propose_change_set", { ...args, widgetData: true });
+    expect(opened.widget).toMatchObject({
+      view: "review",
+      changeSetId: opened.out.id,
+      status: "proposed",
+    });
+    const discarded = await call(client, "discard_change_set", { changeSetId: opened.out.id });
+    expect(discarded.raw._meta).toBeUndefined();
+  });
+
+  it("keeps an unfinished job out of the final display", async () => {
+    const client = await connect({ canWrite: false, quiet: true });
+    const { out } = await call(client, "run_monte_carlo", { trials: 200, seed: 9124, wait: 60 });
+    const job = h.services.jobs.get(out.jobId);
+    vi.spyOn(h.services.jobs, "waitFor").mockResolvedValueOnce({ ...job, status: "running" });
+    const early = await client.callTool({
+      name: "display_result",
+      arguments: { source: "get_job", arguments: { jobId: out.jobId } },
+    });
+    expect(early._meta).toBeUndefined();
+    expect(early.isError).toBe(true);
+  });
+
   it("offers exactly one display after five previews and a polled seeded job", async () => {
     const client = await connect({ canWrite: false, quiet: true });
     const tools = (await client.listTools()).tools;

@@ -89,7 +89,15 @@ export const RANGE_OPTIONS: { value: TimeRange; label: string }[] = [
 // The year being looked at (shared with the timeline)
 // ---------------------------------------------------------------------------------------------
 
-export const useTimeCursor = create<{ month: number | null }>(() => ({ month: null }));
+// The line can sit on an event while the balance still belongs to the end of its period.
+export const useTimeCursor = create<{ month: number | null; periodEnd: number | null }>(() => ({
+  month: null,
+  periodEnd: null,
+}));
+
+function setCursor(month: number | null, periodEnd = month) {
+  useTimeCursor.setState({ month, periodEnd });
+}
 
 // ---------------------------------------------------------------------------------------------
 // The card
@@ -305,6 +313,8 @@ function Chip({ chip }: { chip: OutcomeChip }) {
 // ---------------------------------------------------------------------------------------------
 // The chart
 // ---------------------------------------------------------------------------------------------
+
+const MARK_SIZE = 10;
 
 export interface Mark {
   id: string;
@@ -578,7 +588,7 @@ function buildOption(
         type: "scatter",
         silent: true,
         symbol: "diamond",
-        symbolSize: 10,
+        symbolSize: MARK_SIZE,
         clip: false,
         itemStyle: { color: t.ochre, borderColor: t.surface, borderWidth: 1.5 },
         label: {
@@ -627,18 +637,37 @@ function Cursor({
 }) {
   const f = useFormat();
   const month = useTimeCursor((s) => s.month);
+  const periodEnd = useTimeCursor((s) => s.periodEnd);
   const ref = useRef<HTMLDivElement>(null);
   const visible = useMemo(
     () => points.filter((p) => p.month >= scale.start && p.month <= scale.end),
     [points, scale.start, scale.end],
   );
-  const point = month === null ? null : nearestPoint(visible, month);
-  useEffect(() => () => useTimeCursor.setState({ month: null }), []);
+  const point = periodEnd === null ? null : nearestPoint(visible, periodEnd);
+  useEffect(() => () => setCursor(null), []);
 
+  const pointerTarget = (px: number) => {
+    // Use the diamond's horizontal footprint, independent of the time range.
+    let hit: Mark | undefined;
+    let distance = MARK_SIZE / 2;
+    for (const mark of marks) {
+      const dx = Math.abs(scale.x(mark.month) - px);
+      if (dx <= distance) {
+        hit = mark;
+        distance = dx;
+      }
+    }
+    if (hit) {
+      const month = hit.month;
+      const period = visible.find((p) => p.startMonth <= month && month < p.month);
+      if (period) return { month, period };
+    }
+    const period = nearestPoint(visible, scale.monthAt(px));
+    return { month: period?.month ?? null, period };
+  };
   const setFromPointer = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const p = nearestPoint(visible, scale.monthAt(e.clientX - r.left));
-    useTimeCursor.setState({ month: p?.month ?? null });
+    const target = pointerTarget(e.clientX - e.currentTarget.getBoundingClientRect().left);
+    setCursor(target.month, target.period?.month ?? null);
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!visible.length) return;
@@ -660,13 +689,11 @@ function Cursor({
     }[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    useTimeCursor.setState({
-      month: visible[Math.max(0, Math.min(visible.length - 1, to))]!.month,
-    });
+    setCursor(visible[Math.max(0, Math.min(visible.length - 1, to))]!.month);
   };
 
   const text = point ? describePoint(point, tctx, before, marks, (v) => f.money(v, true)) : null;
-  const x = point ? scale.x(point.month) : 0;
+  const x = month === null ? 0 : scale.x(month);
   const flip = x > scale.width - 170;
   return (
     <>
@@ -697,24 +724,25 @@ function Cursor({
           onPick
             ? (e) => {
                 const r = e.currentTarget.getBoundingClientRect();
-                const p = nearestPoint(visible, scale.monthAt(e.clientX - r.left));
-                if (p) onPick(p.index);
+                const { period } = pointerTarget(e.clientX - r.left);
+                if (period) onPick(period.index);
               }
             : undefined
         }
         onPointerLeave={() => {
-          if (document.activeElement !== ref.current) useTimeCursor.setState({ month: null });
+          if (document.activeElement !== ref.current) setCursor(null);
         }}
         onFocus={() => {
-          if (month === null && visible[0]) useTimeCursor.setState({ month: visible[0].month });
+          if (month === null && visible[0]) setCursor(visible[0].month);
         }}
-        onBlur={() => useTimeCursor.setState({ month: null })}
+        onBlur={() => setCursor(null)}
         onKeyDown={onKey}
       />
       {point && text ? (
         <>
           <div
             aria-hidden
+            data-testid="chart-cursor"
             className="pointer-events-none absolute w-px bg-ink/45"
             style={{
               left: scale.gutter + x,
@@ -754,7 +782,7 @@ function describePoint(
     })
     .join(", ");
   const was = before?.find((b) => b.year === p.year);
-  const here = marks.filter((m) => m.month > p.month - 12 && m.month <= p.month).map((m) => m.name);
+  const here = marks.filter((m) => m.month >= p.startMonth && m.month < p.month).map((m) => m.name);
   const head = `End of ${p.year}${ages ? ` · ${ages}` : ""}`;
   const spoken = [
     head,

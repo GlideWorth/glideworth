@@ -11,7 +11,7 @@ import {
 } from "@glideworth/core";
 import { createSampleDocument } from "@glideworth/core/samples";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Timeline } from "../src/features/plan-editor/components/timeline";
@@ -25,6 +25,7 @@ import {
   trackShown,
 } from "../src/features/plan-editor/preview/change-note";
 import {
+  CanvasChart,
   separateMarkLabels,
   useTimeCursor,
   valueAt,
@@ -42,6 +43,8 @@ import { EngineNotes } from "../src/features/plan-editor/preview/preview-panel";
 import { usePreview } from "../src/features/plan-editor/preview/use-live-projection";
 import { timeContext } from "../src/features/plan-editor/state/resolve";
 
+vi.mock("../src/components/charts/echarts", () => ({ Chart: () => null }));
+
 const mutate = vi.fn();
 let stored: Record<string, unknown> = {};
 vi.mock("../src/lib/preferences", () => ({
@@ -53,7 +56,7 @@ afterEach(() => {
   cleanup();
   mutate.mockReset();
   stored = {};
-  useTimeCursor.setState({ month: null });
+  useTimeCursor.setState({ month: null, periodEnd: null });
 });
 
 const doc = createSampleDocument();
@@ -107,6 +110,69 @@ describe("one time axis for the chart and the timeline", () => {
     expect(nearestPoint(pts, full.month + 2)).toBe(full);
     expect(valueAt(pts, full.month)).toBeCloseTo(full.value);
   });
+
+  it.each([
+    ["December", 1],
+    ["January", 12],
+  ] as const)(
+    "aligns both cursors with a %s milestone while keeping the year-end selection",
+    (_, offset) => {
+      const { result } = run(plan);
+      const tctx = timeContext(doc, plan, result);
+      const scale = timeScale(visibleRange(tctx.start, tctx.end, "next-5"), 984);
+      const point = periodPoints(result, "real")[2]!;
+      const eventMonth = point.month - offset;
+      const milestone = plan.milestones.find((m) => m.enabled)!;
+      tctx.milestoneMonth[milestone.id] = eventMonth;
+      const onPick = vi.fn();
+      const { getByRole, getByTestId } = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <CanvasChart
+            plan={plan}
+            tctx={tctx}
+            scale={scale}
+            result={result}
+            change={null}
+            basis="real"
+            height={200}
+            onPick={onPick}
+          />
+          <Timeline
+            plan={plan}
+            tctx={tctx}
+            scale={scale}
+            fx={{ base: doc.household.currency, rates: [] }}
+            showFlowOrder={false}
+            onOpen={() => {}}
+            collapsed={false}
+            onToggle={() => {}}
+          />
+        </QueryClientProvider>,
+      );
+      const slider = getByRole("slider");
+      const expectLines = (month: number) => {
+        const left = scale.gutter + scale.x(month);
+        expect(parseFloat(getByTestId("timeline-cursor").style.left)).toBeCloseTo(left);
+        expect(parseFloat(getByTestId("chart-cursor").style.left)).toBeCloseTo(left);
+      };
+      const clientX = scale.x(eventMonth) + 2;
+      fireEvent.pointerMove(slider, { clientX });
+      expectLines(eventMonth);
+      expect(slider.getAttribute("aria-valuetext")).toContain(`End of ${point.year}`);
+      expect(slider.getAttribute("aria-valuetext")).toContain(milestone.name);
+      fireEvent.click(slider, { clientX });
+      expect(onPick).toHaveBeenCalledWith(point.index);
+      fireEvent.keyDown(slider, { key: "ArrowRight" });
+      expectLines(point.month + 12);
+      fireEvent.pointerMove(slider, { clientX: scale.x(point.month) });
+      expectLines(point.month);
+      fireEvent.keyDown(slider, { key: "ArrowLeft" });
+      expectLines(point.month - 12);
+      expect(slider.getAttribute("aria-valuetext")).not.toContain(milestone.name);
+      fireEvent.keyDown(slider, { key: "Enter" });
+      expect(onPick).toHaveBeenLastCalledWith(point.index - 1);
+    },
+  );
 
   it("draws the chart's year line through the timeline at the same x", () => {
     const { result } = run(plan);

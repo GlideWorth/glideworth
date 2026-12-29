@@ -91,6 +91,7 @@ export interface PeriodPoint {
   /** Index into result.periods. */
   index: number;
   year: number;
+  startMonth: number;
   /** Month index of the period's END: net worth is a year-end balance. */
   month: number;
   value: number;
@@ -102,6 +103,7 @@ export function periodPoints(result: ProjectionResult | null, basis: ValueBasis)
   return (result?.periods ?? []).map((p, index) => ({
     index,
     year: p.year,
+    startMonth: monthIndex(p.startMonth),
     month: monthIndex(p.startMonth) + p.months,
     value: total(p, "netWorth", basis),
     ages: p.ages,

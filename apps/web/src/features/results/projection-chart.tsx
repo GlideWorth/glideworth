@@ -126,7 +126,12 @@ export function ProjectionChart({
         { annualise },
       );
       const money = (v: number) => formatMoney(v, { locale, currency, compact: true });
-      const moneyFull = (v: number) => formatMoney(v, { locale, currency });
+      const moneyFull = (v: number) =>
+        formatMoney(v, {
+          locale,
+          currency,
+          decimals: mode === "netWorth" && v !== 0 && Math.abs(v) < 1 ? 2 : 0,
+        });
       const ax = axisStyle(t);
       const events = compact ? [] : timelineEvents(result, plan);
       const laneTop = 30;
@@ -291,7 +296,11 @@ export function ProjectionChart({
             if (!p) return "";
             const ages = agesLabel(p, index.people);
             const rows = ps
-              .filter((x) => x.seriesIndex < ms.series.length && Math.abs(x.value) > 0.5)
+              .filter(
+                (x) =>
+                  x.seriesIndex < ms.series.length &&
+                  (mode === "netWorth" ? x.value !== 0 : Math.abs(x.value) > 0.5),
+              )
               .sort((a, b) => b.value - a.value)
               .map((x) => tooltipRow(x.color, x.seriesName, moneyFull(x.value)));
             const line = ms.line
@@ -538,13 +547,18 @@ export function ProjectionChart({
   }).current;
 
   // The legend's names do not depend on colours, so neutral ones are enough to size it.
-  const legendExtra = useMemo(() => {
-    if (!(compact && legend && boxWidth)) return 0;
+  const seriesNames = useMemo(() => {
+    if (mode !== "netWorth" && !(compact && legend)) return [];
     const neutral = { theme: "light" as const, surface: "#fff", ink: "#000", negative: "#000" };
     const ms = modeSeries(result, mode, basis, index, neutral, { annualise });
-    const names = [...ms.series.map((x) => x.name), ...(ms.line ? [ms.line.name] : [])];
-    return Math.max(0, legendTop(names, boxWidth) - 30);
-  }, [compact, legend, boxWidth, result, mode, basis, index, annualise]);
+    return [...ms.series.map((x) => x.name), ...(ms.line ? [ms.line.name] : [])];
+  }, [compact, legend, result, mode, basis, index, annualise]);
+  const legendExtra =
+    compact && legend && boxWidth ? Math.max(0, legendTop(seriesNames, boxWidth) - 30) : 0;
+  const description =
+    mode === "netWorth"
+      ? `Series include ${seriesNames.join(", ")}.`
+      : "A table of the same data follows the chart.";
   return (
     <div ref={box}>
       <Chart
@@ -552,7 +566,7 @@ export function ProjectionChart({
         height={height + legendExtra}
         onReady={onReady}
         onEvents={onEvents}
-        ariaLabel={`${MODE_LABEL[mode]} projection by year, ${basis === "real" ? "in today's money" : "in future money"}. A table of the same data follows the chart.`}
+        ariaLabel={`${MODE_LABEL[mode]} projection by year, ${basis === "real" ? "in today's money" : "in future money"}. ${description}`}
       />
     </div>
   );

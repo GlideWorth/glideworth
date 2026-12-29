@@ -152,6 +152,12 @@ year, each person's age, money in, spending, tax and what you have; **Columns** 
 downloads it. Simple and Detailed remember their columns separately. The chart type, series, axis, patterns,
 Annualised and the other zoom ranges are in Detailed.
 
+**Net worth breakdown.** The stacked chart groups balances by account type. Retirement accounts can include
+both traditional and Roth accounts. Savings and investments include brokerage accounts, ISAs and workplace
+savings schemes such as DEWS. Generic accounts with only a tax designation appear under Other accounts.
+These groups say nothing about tax due. Choose **By tax treatment** in Detailed view to see the plan's tax
+classifications.
+
 **The dashboard in Simple view.** The dashboard opens with one sentence from the same figures as Results: when you
 stop working and how long your money lasts ("You can stop working in 2041, and your money lasts to age 94"; for a
 couple, "until Jordan is 94"), or the year the money runs short. Under it are three tiles: **What you have now**

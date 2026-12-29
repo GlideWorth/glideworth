@@ -1,4 +1,7 @@
 import {
+  ACCOUNT_TYPES,
+  ACCOUNT_TYPE_INFO,
+  type AccountType,
   buildSimulationInput,
   MonteCarloSettings,
   type ProjectionResult,
@@ -339,5 +342,120 @@ describe("chance of success", () => {
       pool.close();
     }
     await expect(pool.run(input, settings)).rejects.toThrow(/Cancelled/);
+  });
+});
+
+describe("net worth account groups", () => {
+  function chartFor(types: AccountType[]) {
+    const sample = createSampleDocument();
+    sample.finances.accounts = types.map((type) => ({
+      ...sample.finances.accounts[0]!,
+      id: type,
+      type,
+      taxTreatment: "tax-free",
+    }));
+    // The first account is opened by the plan, the rest come from current finances.
+    const samplePlan = sample.plans[0]!;
+    samplePlan.plannedAccounts = [
+      {
+        ...sample.finances.accounts.shift()!,
+        opensAt: { kind: "milestone", milestoneId: "ms-retire", offsetMonths: 0 },
+      },
+    ];
+    const entities = buildEntityIndex(sample, samplePlan);
+    const period = result.periods[0]!;
+    const accounts = types.map((type) => ({
+      ...period.accounts[0]!,
+      accountId: type,
+      category: ACCOUNT_TYPE_INFO[type].drawdown,
+      closing: 1,
+    }));
+    const projection = {
+      ...result,
+      periods: [
+        {
+          ...period,
+          accounts,
+          totals: {
+            ...period.totals,
+            realAssets: 20,
+            liabilities: 5,
+            assets: types.length + 20,
+            netWorth: types.length + 15,
+          },
+        },
+      ],
+    };
+    return (mode: "netWorth" | "byTreatment", theme: "light" | "dark" = "light") =>
+      modeSeries(projection, mode, "nominal", entities, { ...pal, theme });
+  }
+
+  it("separates mixed purposes even with the same tax override", () => {
+    const chart = chartFor([
+      "taxable",
+      "uk-isa",
+      "uk-lisa",
+      "ca-fhsa",
+      "fr-assurance-vie",
+      "ae-dews",
+      "ae-savings-scheme",
+      "roth-ira",
+      "401k",
+      "uk-sipp",
+      "au-super-pension",
+      "nz-kiwisaver",
+      "generic-tax-deferred",
+      "generic-tax-free",
+      "other",
+    ]);
+    expect(Object.fromEntries(chart("netWorth").series.map((s) => [s.name, s.values[0]]))).toEqual({
+      "Savings & investments": 7,
+      "Retirement accounts": 5,
+      "Other accounts": 3,
+      "Real assets": 20,
+      Liabilities: -5,
+    });
+    expect(chart("byTreatment").series[0]).toMatchObject({ id: "tax-free", values: [15] });
+  });
+
+  it("counts every supported type once with distinct labels and colours", () => {
+    const chart = chartFor([...ACCOUNT_TYPES]);
+    for (const theme of ["light", "dark"] as const) {
+      const { series, line } = chart("netWorth", theme);
+      expect(series.map((s) => s.name)).toEqual([
+        "Cash & deposits",
+        "Savings & investments",
+        "Crypto",
+        "Retirement accounts",
+        "Health savings",
+        "Education",
+        "Other accounts",
+        "Real assets",
+        "Liabilities",
+      ]);
+      expect(new Set(series.map((s) => s.color)).size).toBe(series.length);
+      expect(series.reduce((sum, s) => sum + s.values[0]!, 0)).toBe(line!.values[0]);
+    }
+  });
+
+  it("preserves totals without account metadata or detail in either money basis", () => {
+    for (const projection of [
+      result,
+      { ...result, periods: result.periods.map((p) => ({ ...p, accounts: [] })) },
+    ]) {
+      for (const basis of ["real", "nominal"] as const) {
+        const { series, line } = modeSeries(
+          projection,
+          "netWorth",
+          basis,
+          buildEntityIndex(undefined, undefined),
+          pal,
+        );
+        expect(series.map((s) => s.name).join(" ")).not.toMatch(/tax|retirement|pension/i);
+        projection.periods.forEach((_, i) => {
+          expect(series.reduce((sum, s) => sum + s.values[i]!, 0)).toBeCloseTo(line!.values[i]!, 5);
+        });
+      }
+    }
   });
 });

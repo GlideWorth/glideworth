@@ -7,6 +7,8 @@
 import {
   ACCOUNT_TYPE_INFO,
   periodAge as corePeriodAge,
+  type AccountCategory,
+  type AccountType,
   type DrawdownCategory,
   type GlideworthDocument,
   type PeriodResult,
@@ -21,6 +23,7 @@ import {
   categoryColor,
   type FlowRole,
   roleColor,
+  Slot,
   slotColor,
   type ThemeName,
   treatmentColor,
@@ -72,7 +75,67 @@ export const TREATMENT_LABEL: Record<TaxTreatment, string> = {
 // Entity index
 // ---------------------------------------------------------------------------------------------
 
+type AccountGroup = AccountCategory | "crypto";
+
+// A wrapper's tax treatment doesn't tell us what the money is for.
+function accountGroup(type: AccountType): AccountGroup {
+  switch (type) {
+    case "crypto":
+      return "crypto";
+    case "generic-tax-deferred":
+    case "generic-tax-free":
+      return "other";
+    case "uk-lisa":
+    case "ae-dews":
+    case "ae-savings-scheme":
+      return "investment";
+    default:
+      return ACCOUNT_TYPE_INFO[type].category;
+  }
+}
+
+// Without a definition only some drawdown buckets identify a purpose.
+function fallbackGroup(category: DrawdownCategory): AccountGroup {
+  switch (category) {
+    case "cash":
+    case "crypto":
+    case "education":
+      return category;
+    case "hsa":
+      return "health";
+    default:
+      return "other";
+  }
+}
+
+const ACCOUNT_GROUPS = {
+  cash: { name: "Cash & deposits", slot: Slot.Sky },
+  investment: { name: "Savings & investments", slot: Slot.Slate },
+  crypto: { name: "Crypto", slot: Slot.Plum },
+  retirement: { name: "Retirement accounts", slot: Slot.Ochre },
+  health: { name: "Health savings", slot: Slot.Moss },
+  education: { name: "Education", slot: Slot.Rose },
+  other: { name: "Other accounts", slot: Slot.Spruce },
+} satisfies Record<AccountGroup, { name: string; slot: Slot }>;
+
+function groupBalances(p: PeriodResult, index: EntityIndex) {
+  const balances: Partial<Record<AccountGroup, number>> = {};
+  function add(group: AccountGroup, value: number) {
+    balances[group] = (balances[group] ?? 0) + value;
+  }
+  if (p.accounts.length) {
+    for (const a of p.accounts)
+      add(index.accounts.get(a.accountId)?.group ?? fallbackGroup(a.category), a.closing);
+  } else {
+    // Lean projections omit account rows. Real assets are added separately in both paths.
+    for (const cat of CATEGORY_ORDER)
+      if (cat !== "real-assets") add(fallbackGroup(cat), p.totals.byCategory[cat] ?? 0);
+  }
+  return balances;
+}
+
 export interface AccountMeta {
+  group: AccountGroup;
   id: string;
   name: string;
   category: DrawdownCategory;
@@ -103,6 +166,7 @@ export function buildEntityIndex(
     accounts.set(a.id, {
       id: a.id,
       name: a.name,
+      group: accountGroup(a.type),
       category: info.drawdown,
       treatment: a.taxTreatment ?? info.taxTreatment,
       typeLabel: info.label,
@@ -136,6 +200,7 @@ export function accountMeta(
     index.accounts.get(id) ?? {
       id,
       name: id,
+      group: fallbackGroup(category),
       category,
       treatment: category === "crypto" || category === "real-assets" ? "taxable" : category,
       typeLabel: CATEGORY_LABEL[category],
@@ -232,14 +297,25 @@ export function modeSeries(
 
   switch (mode) {
     case "netWorth": {
-      const series = CATEGORY_ORDER.map((cat) => ({
-        id: cat,
-        name: CATEGORY_LABEL[cat],
-        color: categoryColor(pal.theme, cat),
-        stack: "pos" as const,
-        values: P.map((p) => c(p, p.totals.byCategory[cat] ?? 0)),
-      })).filter((s) => present(s.values));
-      return { series: [...series, liabilities()], line: netWorth };
+      const balances = P.map((p) => groupBalances(p, index));
+      const series: SeriesSpec[] = (Object.keys(ACCOUNT_GROUPS) as AccountGroup[]).map((id) => ({
+        id,
+        name: ACCOUNT_GROUPS[id].name,
+        color: slotColor(pal.theme, ACCOUNT_GROUPS[id].slot),
+        stack: "pos",
+        values: P.map((p, i) => c(p, balances[i]![id] ?? 0)),
+      }));
+      series.push({
+        id: "real-assets",
+        name: "Real assets",
+        color: categoryColor(pal.theme, "real-assets"),
+        stack: "pos",
+        values: P.map((p) => c(p, p.totals.realAssets)),
+      });
+      return {
+        series: [...series.filter((s) => s.values.some((v) => v !== 0)), liabilities()],
+        line: netWorth,
+      };
     }
     case "byTreatment": {
       const byT = TREATMENT_ORDER.map((t) => ({

@@ -22,6 +22,23 @@ type Plan = {
 const getPlan = async (id = "plan-main") => (await h.call<Plan>(`/api/v1/plans/${id}`)).json;
 
 describe("plan CRUD, concurrency, idempotency", () => {
+  it("uses residence for a new plan, preserves explicit flat mode and audits it", async () => {
+    const create = async (tax?: object) =>
+      (
+        await h.call("/api/v1/plans", {
+          method: "POST",
+          body: { householdId: "hh-sample", name: "New", tax },
+        })
+      ).json;
+    expect(await create()).toMatchObject({ tax: { mode: "estimate" } });
+    expect(await create({})).toMatchObject({ tax: { mode: "estimate" } });
+    const flat = await create({ mode: "flat" });
+    expect(flat.tax.mode).toBe("flat");
+    expect(h.services.sim.audit(flat.id).findings).toContainEqual(
+      expect.objectContaining({ code: "FLAT_TAX_WITH_RESIDENCE" }),
+    );
+  });
+
   it("lists, filters and paginates", async () => {
     const all = await h.call<{ items: Plan[]; total: number; nextCursor: string | null }>(
       "/api/v1/plans?limit=1",

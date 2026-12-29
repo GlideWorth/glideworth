@@ -24,6 +24,25 @@ import {
   toCsv,
 } from "../src/index.js";
 
+it("checks the native units of current balance CSV imports", () => {
+  const d = createSampleDocument();
+  const a = d.finances.accounts[0]!;
+  a.currency = "EUR";
+  a.balance = 100;
+  d.finances.fxRates = [{ from: "EUR", to: "USD", rate: 1.2, annualDrift: 0 }];
+  const run = (value: string) =>
+    importCsvInto(
+      d,
+      `Name,Balance\n${a.name},${value}`,
+      { kind: "account-balances" },
+      { dryRun: false },
+    );
+  expect(run("120").issues).toContainEqual(
+    expect.objectContaining({ code: "history.currency.converted" }),
+  );
+  expect(run("£120").document.finances.accounts[0]!.balance).toBe(100);
+});
+
 describe("CSV tokenizer", () => {
   it("handles quotes, escaped quotes, embedded delimiters and newlines", () => {
     const r = parseCsv('a,b,c\n"x, y","he said ""hi""","line1\nline2"\n');
@@ -369,6 +388,7 @@ describe("account balances", () => {
 
   it("applies: updates balances, adds new accounts and debts, moves asOf forward", () => {
     const d = doc();
+    d.finances.accounts[0]!.currency = "GBP";
     const p = parseAccountBalances(csv.replace("Cash Buffer", d.finances.accounts[0]!.name), {
       locale: "en-GB",
     });

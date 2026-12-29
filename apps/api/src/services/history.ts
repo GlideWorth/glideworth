@@ -19,10 +19,14 @@ export const HistoryKey = z
 
 export const HistoryRowBody = z.object({
   date: IsoDay,
+  currencies: z
+    .record(HistoryKey, z.string().regex(/^[A-Z]{3}$/))
+    .optional()
+    .describe("Optional currency per account key. A mismatch blocks the import."),
   values: z
     .record(HistoryKey, z.number().finite().nullable())
     .describe(
-      "Value per key in major units. `null` = a blank cell (no value; Replace clears a saved value). A key left out = not in the file (never cleared). Debts and loans are amounts owed: positive numbers.",
+      "Account balances must be nominal major units in each account's own currency. Only totals are in household currency. `null` = a blank cell (no value; Replace clears a saved value). A key left out = not in the file (never cleared). Debts and loans are amounts owed: positive numbers.",
     ),
   note: z.string().max(500).optional(),
 });

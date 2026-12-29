@@ -1,4 +1,12 @@
-import { Id, OutcomeSummary, PatchOp, Plan, PlanChange, PlanDiff } from "@glideworth/core";
+import {
+  TaxConfig,
+  Id,
+  OutcomeSummary,
+  PatchOp,
+  Plan,
+  PlanChange,
+  PlanDiff,
+} from "@glideworth/core";
 import { z } from "@hono/zod-openapi";
 import { parseIfMatch } from "../middleware.js";
 import type { Services } from "../services.js";
@@ -35,7 +43,10 @@ const PlanCreate = Plan.omit({
   updatedAt: true,
   lineage: true,
 })
-  .extend({ id: Id.optional() })
+  .extend({
+    id: Id.optional(),
+    tax: TaxConfig.extend({ mode: TaxConfig.shape.mode.removeDefault().optional() }).optional(),
+  })
   .meta({ id: "PlanCreate" });
 const PlanUpdate = Plan.omit({
   id: true,

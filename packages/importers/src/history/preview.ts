@@ -2,7 +2,13 @@
  * Cell-level preview of a balance-history file under a column mapping: every date and value is read, checked
  * and flagged, and the clean values are gathered into `HistoryRow`s (one per date) ready to plan an import.
  */
-import { type AmountRead, type DecimalChoice, readAmount, resolveDecimal } from "./amounts.js";
+import {
+  statedCurrency,
+  type AmountRead,
+  type DecimalChoice,
+  readAmount,
+  resolveDecimal,
+} from "./amounts.js";
 import {
   type DateFormatResolution,
   type DateRead,
@@ -19,6 +25,7 @@ import { HISTORY_NOTE, type HistoryTarget, historyKeyLabel, parseHistoryKey } fr
 export interface HistoryRow {
   date: string;
   values: Record<string, number | null>;
+  currencies?: Record<string, string> | undefined;
   note?: string;
 }
 
@@ -240,6 +247,20 @@ export function previewHistory(
               ? "a spreadsheet error or placeholder, not a balance"
               : "not a number this importer can read",
         };
+      }
+      if (t?.kind === "account" && t.baseCurrency) {
+        const expected = t.currency ?? t.baseCurrency;
+        const stated = statedCurrency(raw);
+        if (stated && stated !== expected) {
+          counts.errors++;
+          return {
+            raw,
+            ref,
+            status: "error",
+            code: "history.currency.mismatch",
+            message: `Expected ${expected} for ${t.name}, found ${stated}.`,
+          };
+        }
       }
       let value = read.value;
       let warning: { code: string; message: string } | undefined;

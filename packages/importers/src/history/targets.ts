@@ -30,6 +30,8 @@ export interface HistoryTarget {
   currency?: string;
   /** Base-currency units per unit of `currency`: 1 for base-currency items, 0 when no rate converts it. */
   rate: number;
+  baseCurrency?: string;
+  currentBalance?: number;
   archived: boolean;
 }
 
@@ -77,6 +79,8 @@ export function historyTargets(
       category: ACCOUNT_TYPE_INFO[a.type]?.drawdown ?? "cash",
       ...(a.currency ? { currency: a.currency } : {}),
       rate: rate(a.currency),
+      ...(baseCurrency ? { baseCurrency } : {}),
+      currentBalance: a.balance,
       archived: a.archived ?? false,
     });
   for (const r of finances.realAssets) {

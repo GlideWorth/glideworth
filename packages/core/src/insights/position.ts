@@ -149,6 +149,15 @@ export function financesPosition(
   };
 }
 
+/** A saved quote takes precedence over the household spot rate for legacy points. */
+export function historyBalanceInBase(
+  balance: number,
+  recordedRate: number | undefined,
+  fallbackRate: number,
+): number {
+  return balance * (recordedRate ?? fallbackRate);
+}
+
 /** A progress snapshot of today's balances: the position's totals, and each balance in its own currency. */
 export function snapshotOfFinances(
   finances: Balances,
@@ -165,7 +174,12 @@ export function snapshotOfFinances(
     assets,
     liabilities,
     byCategory,
-    accounts: live(finances.accounts).map((a) => ({ accountId: a.id, balance: a.balance })),
+    accounts: live(finances.accounts).map((a) => ({
+      accountId: a.id,
+      balance: a.balance,
+      currency: a.currency ?? household.currency,
+      rateToBase: fxRateTo(finances.fxRates, a.currency, household.currency) ?? undefined,
+    })),
     realAssets: live(finances.realAssets).map((r) => ({
       assetId: r.id,
       value: r.currentValue,

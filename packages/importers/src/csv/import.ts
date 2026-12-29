@@ -9,11 +9,13 @@
  */
 import {
   ACCOUNT_TYPES,
+  fxRateTo,
   type ExpenseEventInput,
   type GlideworthDocument,
   type ProgressSnapshot,
   type ProgressSnapshotInput,
 } from "@glideworth/core";
+import { looksConverted, statedCurrency } from "../history/amounts.js";
 import type { CsvImportResult, CsvKind, CsvMapping, ImportIssue } from "../types.js";
 import { slug } from "../util/ids.js";
 import { type ColumnMapping, type Field, norm } from "./columns.js";
@@ -46,6 +48,7 @@ export interface BalanceRow {
   /** Whether the row describes an asset account or a debt. */
   entity: "account" | "debt";
   balance: number;
+  currency?: string;
   /** `YYYY-MM-DD`. */
   date?: string;
 }
@@ -136,7 +139,16 @@ export function parseAccountBalances(text: string, options: CsvOptions = {}): Ba
         ),
       );
     }
-    rows.push({ line, name, type: t.type, entity: t.entity, balance, date });
+    const currency = statedCurrency(p.cell(r, "balance"));
+    rows.push({
+      line,
+      name,
+      type: t.type,
+      entity: t.entity,
+      balance,
+      date,
+      ...(currency ? { currency } : {}),
+    });
   });
   return { analysis: p.analysis, rows, issues };
 }
@@ -245,6 +257,28 @@ export function reconcileBalances(
       if (hit) target = byId.get(hit.id);
     }
     if (target) {
+      const currency = target.currency ?? doc.household.currency;
+      if (r.currency && r.currency !== currency) {
+        issues.push(
+          rowIssue(
+            r.line,
+            "error",
+            `Expected ${currency} for ${target.name}.`,
+            "history.currency.mismatch",
+          ),
+        );
+        continue;
+      }
+      const rate = fxRateTo(doc.finances.fxRates, currency, doc.household.currency);
+      if (rate && looksConverted(r.balance, target.balance, rate))
+        issues.push(
+          rowIssue(
+            r.line,
+            "warning",
+            `${target.name} looks already converted. Enter the original ${currency} balance.`,
+            "history.currency.converted",
+          ),
+        );
       const after = target.entity === "debt" ? Math.abs(r.balance) : r.balance;
       matched.push({
         row: r,
@@ -317,6 +351,7 @@ export function applyReconciliation(
         type: "debt",
         owner,
         balance: Math.abs(c.row.balance),
+        ...(c.row.currency ? { currency: c.row.currency } : {}),
         interest: { apr: 0, method: "compound", compounding: "monthly" },
         monthlyPayment: { value: 0, basis: "real" },
         behaviour: {
@@ -333,6 +368,7 @@ export function applyReconciliation(
         type: c.type as (typeof next.finances.accounts)[number]["type"],
         owner,
         balance: c.row.balance,
+        ...(c.row.currency ? { currency: c.row.currency } : {}),
         behaviour: defaultBehaviour() as (typeof next.finances.accounts)[number]["behaviour"],
         archived: false,
       });
@@ -1066,7 +1102,7 @@ export function importCsvInto(
       accountMap: o.accountMap,
       createMissing: o.createMissing,
     });
-    const blocked = parsed.issues.some((i) => i.severity === "error");
+    const blocked = [...parsed.issues, ...rec.issues].some((i) => i.severity === "error");
     return {
       kind: request.kind,
       dryRun,

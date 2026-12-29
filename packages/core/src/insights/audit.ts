@@ -7,6 +7,7 @@
  * (ISA/LISA allowances, pension annual allowance, full new State Pension, State Pension age, US
  * 401(k)/IRA limits) are looked up in the tax data tables (src/tax/data), never hard-coded here.
  */
+import { hasTaxPreset } from "../defaults/country.js";
 import { ageInYears } from "../ages.js";
 import { fxRateTo } from "../currency/item-money.js";
 import { parseMonth } from "../engine/dates.js";
@@ -103,6 +104,21 @@ function finances(input: SimulationInput) {
 export function auditAssumptions(input: SimulationInput, opts: AuditOptions = {}): Finding[] {
   const out: Finding[] = [];
   const { plan, household } = input;
+  if (plan.tax.mode === "flat" && household.location.country !== "XX") {
+    out.push(
+      f(
+        "FLAT_TAX_WITH_RESIDENCE",
+        "warning",
+        "Flat rates ignore tax residence",
+        "Flat rates apply across all taxable income, including investment income and taxable gains, without residence or treaty rules.",
+        {
+          suggestion: hasTaxPreset(household.location.country)
+            ? "Preview Estimate for your location and check the countries on your items."
+            : "Check your rates. No estimate preset is available for this residence.",
+        },
+      ),
+    );
+  }
   const fin = finances(input);
   const cur = household.currency;
   const m = (v: number) => fmtMoney(v, { currency: cur, locale: household.locale });

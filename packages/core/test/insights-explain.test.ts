@@ -265,6 +265,7 @@ describe("auditAssumptions", () => {
         { id: "isa", name: "ISA", type: "uk-isa", owner: "me", balance: 100_000 },
       ],
       plan: {
+        tax: { mode: "estimate" },
         milestones: [
           {
             id: "ret",

@@ -3,6 +3,7 @@ import {
   type Actor,
   type PatchOp,
   Plan,
+  planDefaultsForHousehold,
   type PlanDiff,
   type PlanInput,
   SCHEMA_VERSION,
@@ -214,10 +215,13 @@ export class PlansService {
     actor: Actor,
     message = "created",
   ): Plan {
-    this.households.get(input.householdId);
+    const { household } = this.households.get(input.householdId);
     const ts = nowIso();
     const plan = Plan.parse({
       ...input,
+      tax: input.tax?.mode
+        ? input.tax
+        : { ...planDefaultsForHousehold(household).tax, ...input.tax },
       id: input.id ?? newId("plan"),
       version: 1,
       createdAt: ts,

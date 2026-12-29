@@ -168,7 +168,11 @@ describe("FX rates", () => {
     ).json;
     expect(without.netWorth).toBeCloseTo(before - acct.balance, 0);
     // The snapshot still keeps the balance itself, in its own currency.
-    expect(without.accounts).toContainEqual({ accountId: acct.id, balance: acct.balance });
+    expect(without.accounts).toContainEqual({
+      accountId: acct.id,
+      balance: acct.balance,
+      currency: "GBP",
+    });
   });
 });
 

@@ -5,7 +5,35 @@
 import { buildSimulationInput, simulate } from "@glideworth/core";
 import { createSampleDocument, createUkSampleDocument } from "@glideworth/core/samples";
 import { describe, expect, it } from "vitest";
-import { deflatorFor, snapshotFromFinances } from "../src/features/progress/progress-model";
+import {
+  recordedHistory,
+  deflatorFor,
+  snapshotFromFinances,
+} from "../src/features/progress/progress-model";
+
+it("plots nominal balances across months once per date, at the recorded FX rate", () => {
+  const doc = createUkSampleDocument();
+  const date = "2025-02-10";
+  const point = {
+    ...snapshotFromFinances(doc, date),
+    id: "manual",
+    householdId: doc.household.id,
+    accounts: [
+      { accountId: "local", balance: 2500 },
+      { accountId: "foreign", balance: 200, currency: "EUR", rateToBase: 0.75 },
+    ],
+  };
+  doc.progress = [
+    point,
+    { ...point, id: "auto", source: "auto", accounts: [] },
+    { ...point, id: "older", date: "2025-01-31" },
+  ];
+  expect(recordedHistory(doc).map((s) => s.accounts.map((a) => a.balance))).toEqual([
+    [2500, 150],
+    [2500, 150],
+  ]);
+  expect(point.accounts[1]!.balance).toBe(200);
+});
 
 describe("Progress in today's money", () => {
   for (const make of [createSampleDocument, createUkSampleDocument])

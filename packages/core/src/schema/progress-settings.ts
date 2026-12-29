@@ -26,7 +26,20 @@ export const ProgressSnapshot = z
     byCategory: z
       .partialRecord(z.union([DrawdownCategory, z.enum(["debt", "loans"])]), Money)
       .default({}),
-    accounts: z.array(z.object({ accountId: Id, balance: Money })).default([]),
+    accounts: z
+      .array(
+        z.object({
+          accountId: Id,
+          balance: Money.describe("Nominal balance in the account's own currency."),
+          currency: CurrencyCode.optional(),
+          rateToBase: z
+            .number()
+            .positive()
+            .optional()
+            .describe("Household currency per native unit on this date."),
+        }),
+      )
+      .default([]),
     realAssets: z
       .array(z.object({ assetId: Id, value: Money, loanBalance: Money.default(0) }))
       .default([]),
@@ -37,6 +50,22 @@ export const ProgressSnapshot = z
   .meta({ id: "ProgressSnapshot" });
 export type ProgressSnapshot = z.infer<typeof ProgressSnapshot>;
 export type ProgressSnapshotInput = z.input<typeof ProgressSnapshot>;
+
+/** For a single household, prefer explicit records, then the latest write on each date. */
+export function dailySnapshots(snapshots: readonly ProgressSnapshot[]): ProgressSnapshot[] {
+  const daily = new Map<string, ProgressSnapshot>();
+  for (const s of snapshots) {
+    const previous = daily.get(s.date);
+    if (
+      !previous ||
+      (previous.source === "auto" && s.source !== "auto") ||
+      ((previous.source === "auto") === (s.source === "auto") &&
+        (s.createdAt ?? "") >= (previous.createdAt ?? ""))
+    )
+      daily.set(s.date, s);
+  }
+  return [...daily.values()];
+}
 
 export const UserSettings = z
   .object({

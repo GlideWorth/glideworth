@@ -200,6 +200,17 @@ the item and leaves its amounts as they were; the result's `warnings` names them
 Something a plan still uses cannot be removed: archive it (`update` with `{"archived": true}`) or change the plan
 first.
 
+Enter nominal account balances in the account’s own currency. Use `balance` from `get_household`, never
+`balanceInBase`. Send `currency` with an account update or `currencies` keyed like `values` on a mapped
+history row to check the units. Review any `history.currency.converted` warning before applying an import.
+Totals use household currency. History uses the rate saved on the date, falling back to the household rate
+when no quote was recorded. Each day has one snapshot. Explicit records take priority over automatic ones.
+
+New plans use residence estimates where a preset is available. Flat mode applies across all taxable income,
+including investment income and taxable gains, without residence or treaty rules. Check `audit_plan` and
+use `includeAnnualTax: true` in `preview_changes` or `compare_plans` to see `annualTaxNominal` pairs of
+year and tax in household currency.
+
 When a `run_monte_carlo` result has `returnsAdjustment`, the run used US market history shifted to the plan's own
 assumed returns (the default for new plans outside the US). Its `headline` already ends with the label; if you
 quote the chance of success without the headline, quote `returnsAdjustment.label` with it.

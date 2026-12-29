@@ -223,8 +223,8 @@ describe("snapshotOfFinances", () => {
       liabilities: 300,
       byCategory: { cash: 1_800, debt: 300 },
       accounts: [
-        { accountId: "cash", balance: 1_000 },
-        { accountId: "usd", balance: 1_000 },
+        { accountId: "cash", balance: 1_000, currency: "GBP", rateToBase: 1 },
+        { accountId: "usd", balance: 1_000, currency: "USD", rateToBase: 0.8 },
       ],
       realAssets: [],
       debts: [{ debtId: "card", balance: 300 }],

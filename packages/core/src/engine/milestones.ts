@@ -265,6 +265,7 @@ function averageProjected(
       if (of === "essentialSpending" && e.spendingType !== "essential") continue;
       total += periodAmount(ctx, fake, {
         amount: e.amount,
+        currency: e.currency,
         frequency: e.frequency,
         range: e.range,
         change: e.change,

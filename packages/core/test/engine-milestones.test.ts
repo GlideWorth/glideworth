@@ -147,6 +147,87 @@ describe("milestones", () => {
     expect(month(r, "fi")).toBe("2027-12");
   });
 
+  describe("foreign expenses in average FI targets", () => {
+    function run(
+      of: "expenses" | "spending" | "essentialSpending",
+      currency: "GBP" | "AED",
+      annualDrift = 0,
+      opening = 740_000,
+    ) {
+      return simulate(
+        sim({
+          years: 5,
+          accounts: [acct("c", "cash", opening)],
+          finances: { fxRates: [{ from: "AED", to: "GBP", rate: 0.2, annualDrift }] },
+          plan: {
+            income: [salary(50_000)],
+            expenses: [
+              {
+                id: "living",
+                type: "living",
+                name: "Living",
+                owner: "me",
+                spendingType: "essential",
+                currency,
+                amount: { value: currency === "AED" ? 10_000 : 2_000 },
+                frequency: "monthly",
+                range: always,
+              },
+            ],
+            milestones: [
+              {
+                id: "fi",
+                name: "FI",
+                kind: "financial-independence",
+                criteria: [
+                  {
+                    kind: "metric",
+                    metric: { kind: "netWorth" },
+                    comparator: ">=",
+                    threshold: {
+                      kind: "multipleOf",
+                      multiple: 33,
+                      of,
+                      measurement: "average",
+                      averageYears: 3,
+                    },
+                  },
+                ],
+              },
+              {
+                id: "ret",
+                name: "Retire",
+                kind: "retirement",
+                personId: "me",
+                criteria: [{ kind: "milestone", milestoneId: "fi" }],
+              },
+            ],
+          },
+        }),
+      );
+    }
+
+    it.each(["expenses", "spending", "essentialSpending"] as const)(
+      "reaches 33× average %s and linked retirement at the same £792,000 boundary",
+      (of) => {
+        // £740k + two years of £26k savings = 33 × £24k.
+        for (const currency of ["GBP", "AED"] as const) {
+          const result = run(of, currency);
+          expect(period(result, 2027).totals.expenses).toBe(24_000);
+          expect(month(result, "fi")).toBe("2028-12");
+          expect(month(result, "ret")).toBe("2028-12");
+          expect(month(run(of, currency, 0, 739_999), "fi")).toBe("2029-12");
+        }
+      },
+    );
+
+    it("values each projected year at its own exchange rate", () => {
+      // 33 × (£24,000 + £30,000 + £37,500) / 3 = £1,006,500. Year one saves £26k.
+      expect(month(run("expenses", "AED", 0.25, 980_500), "fi")).toBe("2027-12");
+      expect(month(run("expenses", "AED", 0.25, 980_499), "fi")).not.toBe("2027-12");
+    });
+  });
+
   it("'average' expenses include real-asset running costs and loan payments, loans only until repaid (regression)", () => {
     // Living 20k/yr from an expense event + 10k/yr upkeep on a property (no event) + a 12k/yr
     // loan with 18k outstanding. 'expenses' (the metric the chart shows) includes all three, so

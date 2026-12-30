@@ -4,7 +4,7 @@
  * chart. Months are month indices (year × 12 + month − 1), as in state/resolve.ts.
  */
 import type { ProjectionResult, ValueBasis } from "@glideworth/core";
-import { total } from "../../../lib/money";
+import { type BalanceMetric, total, withdrawableCash } from "../../../lib/money";
 import { monthIndex } from "../state/finance-math";
 
 export type TimeRange = "next-5" | "next-10" | "next-15" | "whole";
@@ -95,19 +95,43 @@ export interface PeriodPoint {
   /** Month index of the period's END: net worth is a year-end balance. */
   month: number;
   value: number;
+  balances: Record<BalanceMetric, number>;
+  shortfall: number;
+  openingCash?: number;
   ages: Record<string, number>;
 }
 
 /** One point per projected period, placed at the period's end. */
-export function periodPoints(result: ProjectionResult | null, basis: ValueBasis): PeriodPoint[] {
-  return (result?.periods ?? []).map((p, index) => ({
-    index,
-    year: p.year,
-    startMonth: monthIndex(p.startMonth),
-    month: monthIndex(p.startMonth) + p.months,
-    value: total(p, "netWorth", basis),
-    ages: p.ages,
-  }));
+export function periodPoints(
+  result: ProjectionResult | null,
+  basis: ValueBasis,
+  metric: BalanceMetric = "netWorth",
+): PeriodPoint[] {
+  return (result?.periods ?? []).map((p, index) => {
+    const balances = {
+      netWorth: total(p, "netWorth", basis),
+      liquidNetWorth: total(p, "liquidNetWorth", basis),
+      withdrawableCash: withdrawableCash(p, basis),
+    };
+    return {
+      index,
+      year: p.year,
+      startMonth: monthIndex(p.startMonth),
+      month: monthIndex(p.startMonth) + p.months,
+      balances,
+      value: balances[metric],
+      shortfall: total(p, "shortfall", basis),
+      ...(index === 0
+        ? {
+            openingCash: p.accounts.reduce(
+              (sum, a) => (a.category === "cash" ? sum + a.opening : sum),
+              0,
+            ),
+          }
+        : {}),
+      ages: p.ages,
+    };
+  });
 }
 
 /** The point nearest a month, or null when there are none. */

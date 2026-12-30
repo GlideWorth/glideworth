@@ -264,6 +264,11 @@ export function AccountBehaviourEditor({
       {group(
         "access",
         <>
+          <p className="text-[12px] text-ink-2">
+            To keep a reserve, set withdrawals to Never. Its balance and growth still count toward
+            net worth. The plan can report a shortfall even while money remains here. Choose
+            separately whether it counts as liquid.
+          </p>
           <WithdrawalRuleEditor value={value.withdrawals} onChange={(w) => set("withdrawals", w)} />
           <EnumField
             label="Counts as liquid"

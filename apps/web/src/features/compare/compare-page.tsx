@@ -28,7 +28,7 @@ import { Select } from "../../components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
 import { cn } from "../../lib/cn";
 import { formatPoints, formatSigned } from "../../lib/format";
-import { conv } from "../../lib/money";
+import { type BalanceMetric, conv, withdrawableCash } from "../../lib/money";
 import { useResolvedTheme } from "../../lib/theme";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
@@ -91,9 +91,10 @@ function candidates(doc: GlideworthDocument, scenarios: SessionScenario[]): Cand
   return out;
 }
 
-type Metric = "netWorth" | "liquidNetWorth" | "spending" | "income" | "taxes";
+type Metric = BalanceMetric | "spending" | "income" | "taxes";
 const METRIC_LABEL: Record<Metric, string> = {
   netWorth: "Net worth",
+  withdrawableCash: "Withdrawable cash",
   liquidNetWorth: "Liquid net worth",
   spending: "Spending",
   income: "Income",
@@ -134,7 +135,9 @@ export function CompareView() {
   const mark = useHouseholdMark();
   const all = useMemo(() => (doc ? candidates(doc, scenarios) : []), [doc, scenarios]);
   const [ids, setIds] = useState<string[]>([]);
-  const [metric, setMetric] = useState<Metric>("netWorth");
+  const balance = useUi((s) => s.balanceMetric);
+  const setBalance = useUi((s) => s.setBalanceMetric);
+  const [metric, setMetric] = useState<Metric>(balance);
   const [exampleDiffs, setExampleDiffs] = useState(false);
 
   useEffect(() => {
@@ -184,6 +187,7 @@ export function CompareView() {
     allYears.map((y) => {
       const p = r?.periods.find((x) => x.year === y);
       if (!p) return null;
+      if (metric === "withdrawableCash") return withdrawableCash(p, basis);
       const v = p.totals[metric];
       return conv(p, v, basis, metric);
     });
@@ -330,7 +334,15 @@ export function CompareView() {
                   <Select
                     aria-label="Metric"
                     value={metric}
-                    onValueChange={setMetric}
+                    onValueChange={(value) => {
+                      setMetric(value);
+                      if (
+                        value === "netWorth" ||
+                        value === "withdrawableCash" ||
+                        value === "liquidNetWorth"
+                      )
+                        setBalance(value);
+                    }}
                     options={(Object.keys(METRIC_LABEL) as Metric[]).map((m) => ({
                       value: m,
                       label: METRIC_LABEL[m],

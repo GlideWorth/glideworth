@@ -135,6 +135,37 @@ export interface Occurrence {
   scale: number;
 }
 
+/** Months between starts. One-offs repeat from their date, rates after the active window. */
+export function repeatIntervalMonths(
+  frequency: Frequency,
+  months: number,
+  yearsBetween: number,
+): number {
+  return (frequency === "once" ? 0 : months) + Math.round(yearsBetween * 12);
+}
+
+/** Scheduled starts before an exclusive cut-off. This describes the schedule before owner or plan cut-offs. */
+export function repeatSchedule(
+  start: number,
+  months: number,
+  frequency: Frequency,
+  yearsBetween: number,
+  until: number,
+) {
+  const intervalMonths = repeatIntervalMonths(frequency, months, yearsBetween);
+  const occurrences =
+    months <= 0
+      ? 0
+      : intervalMonths > 0
+        ? Math.max(1, Math.ceil((until - start) / intervalMonths))
+        : 1;
+  return {
+    intervalMonths,
+    occurrences,
+    lastStart: occurrences ? start + (occurrences - 1) * intervalMonths : null,
+  };
+}
+
 /** Expand a window with an optional recurrence into occurrences overlapping [from, to). */
 export function occurrences(
   ctx: EngineContext,
@@ -150,7 +181,7 @@ export function occurrences(
   const untilM = typeof until === "number" ? until : Number.POSITIVE_INFINITY;
   const duration = frequency === "once" ? 0 : w.end - w.start;
   if (!Number.isFinite(duration)) return [{ start: w.start, end: w.end, k: 0, scale: 1 }];
-  const step = duration + Math.round(recurrence.yearsBetween * 12);
+  const step = repeatIntervalMonths(frequency, duration, recurrence.yearsBetween);
   if (step <= 0) return [{ start: w.start, end: w.end, k: 0, scale: 1 }];
   const out: Occurrence[] = [];
   // Jump straight to the first occurrence that can overlap the period.
@@ -248,6 +279,6 @@ export function periodAmount(ctx: EngineContext, ps: PeriodState, a: PeriodAmoun
 }
 
 /** Real amount -> nominal at the start of this period (for flows/payments without a change rule). */
-export function nominalAtPeriod(ps: PeriodState, amount: Amount): number {
+export function nominalAtPeriod(ps: Pick<PeriodState, "piStart">, amount: Amount): number {
   return amount.basis === "real" ? amount.value * ps.piStart : amount.value;
 }

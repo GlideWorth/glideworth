@@ -3,7 +3,7 @@
  * (engine: realAssets.ts loanPayments converts the payment with the asset's FX rate), so every
  * money field and hint for the loan must show that currency, not the household's.
  */
-import type { Debt, GlideworthDocument, RealAsset } from "@glideworth/core";
+import { type Debt, type GlideworthDocument, RealAsset } from "@glideworth/core";
 import { createUkSampleDocument } from "@glideworth/core/samples";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -129,4 +129,26 @@ describe("a foreign-currency debt in a GBP household", () => {
     expect(prefixOf("Monthly payment")).toBe("€");
     expect(screen.getByText(/Payment doesn’t cover interest/).textContent).toMatch(/€50/);
   });
+});
+
+it("shows annual automatic costs and rent in the asset currency before opening more options", () => {
+  const asset = doc.finances.realAssets.find((a) => a.id === FLAT.id)!;
+  const rental = {
+    enabled: true,
+    income: { kind: "percentOfValue", rate: 0.04 },
+    occupancy: 0.8,
+    rentedShare: 0.5,
+    management: { kind: "percentOfValue", rate: 0.1 },
+  };
+  const { behaviour } = RealAsset.parse({ ...asset, behaviour: { ...asset.behaviour, rental } });
+  loadDocument(
+    { ...doc, finances: { ...doc.finances, realAssets: [{ ...asset, behaviour }] } },
+    "sample",
+  );
+  withWorkspace(<AssetSheet id={FLAT.id} onClose={() => {}} />);
+  const summary = screen.getByLabelText("Automatic annual cash flows");
+  expect(summary.textContent).toMatch(/Maintenance.*6,000/);
+  expect(summary.textContent).toMatch(/Rent.*24,000/);
+  expect(summary.textContent).toMatch(/Management.*2,400/);
+  expect(summary.textContent).not.toContain("£");
 });

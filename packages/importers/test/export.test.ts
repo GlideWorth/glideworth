@@ -207,6 +207,11 @@ describe("projection CSV tables", () => {
 describe("printable report data", () => {
   const doc = createSampleDocument();
   const result = sim(doc);
+  it("labels annual funding and the monthly cash limitation in reports", () => {
+    expect(report.keyFigures.find((k) => k.id === "success")?.label).toMatch(
+      /all years funded.*month/i,
+    );
+  });
   const report = buildReportData(doc, doc.plans[0]!.id, result, { tableEvery: 10 });
 
   it("is plain JSON data (survives a JSON round trip unchanged)", () => {

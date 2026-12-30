@@ -697,3 +697,65 @@ describe("MCP endpoint auth", () => {
     expect(r.status).toBe(401);
   });
 });
+
+it("helps a connected client refresh retired names without treating argument errors as missing tools", async () => {
+  h = setup({ realEngine: true });
+  for (const c of [await httpClient(READ_KEY), await stdioLikeClient(false)]) {
+    const tools = (await c.listTools()).tools;
+    expect(tools.find((t) => t.name === "explain_year")?.inputSchema.required ?? []).not.toContain(
+      "year",
+    );
+    for (const [name, replacement] of [
+      ["explain_years", "explain_year"],
+      ["solve_max_spending", "max-spending"],
+      ["goal_seek", "goal-seek"],
+    ] as const) {
+      expect(tools.some((t) => t.name === name)).toBe(false);
+      const out = await c.callTool({ name, arguments: { planId: "plan-main" } });
+      expect(out.isError).toBe(true);
+      expect(out.structuredContent).toMatchObject({
+        error: {
+          code: "TOOL_UNAVAILABLE",
+          message: expect.stringContaining(`Tool ${name} not found`),
+          hint: expect.stringContaining(replacement),
+        },
+      });
+    }
+    const invalid = await c.callTool({ name: "explain_year", arguments: { year: "wrong" } });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.structuredContent).toBeUndefined();
+    const range = await call(c, "explain_year", { fromYear: 2027, toYear: 2028, everyNYears: 1 });
+    expect(range.years).toHaveLength(2);
+  }
+});
+
+it("forwards the requested trial budget to goal-seek through solve", async () => {
+  let trials: number | undefined;
+  h = setup({
+    deps: {
+      goalSeek: async (_input, request) => {
+        trials = request.monteCarlo?.trials;
+        return {
+          converged: true,
+          value: 1,
+          achieved: 0.9,
+          evaluations: [],
+          sensitivity: [],
+          explanation: "ok",
+        } as never;
+      },
+    },
+  });
+  const c = await httpClient(READ_KEY);
+  const result = await call(c, "solve", {
+    kind: "goal-seek",
+    planId: "plan-main",
+    trials: 100,
+    variable: { kind: "spendingScale" },
+    objective: { kind: "successRate", target: 0.9 },
+    direction: "maximize",
+    bounds: { min: 0.5, max: 1.2 },
+  });
+  expect(result.status).toBe("succeeded");
+  expect(trials).toBe(100);
+});

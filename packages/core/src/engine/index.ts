@@ -1,5 +1,11 @@
 export { UK_LUMP_SUM_ALLOWANCE, ukPensionAccessMonth } from "./accounts.js";
-export { activeMonths, changedValue, periodAmount, resolveWindow } from "./amounts.js";
+export {
+  activeMonths,
+  changedValue,
+  periodAmount,
+  repeatSchedule,
+  resolveWindow,
+} from "./amounts.js";
 export { isDependentInPeriod } from "./dependents.js";
 export { buildPeriods, formatMonth, monthAtAge, type PeriodBounds, parseMonth } from "./dates.js";
 export {
@@ -31,3 +37,4 @@ export {
 export * from "./milestone-facts.js";
 export * from "./types.js";
 export { warningText } from "./warnings.js";
+export { annualAssetFlows } from "./realAssets.js";

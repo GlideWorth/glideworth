@@ -193,6 +193,102 @@ describe("compact outputs", () => {
     expect(JSON.stringify(out).length).toBeLessThan(700);
   });
 
+  it("summarises repeat dates separately from a one-off's hidden end", async () => {
+    h = setup({ realEngine: true });
+    const doc = createUkSampleDocument();
+    const plan = doc.plans[0]!;
+    Object.assign(plan.income[0]!, {
+      frequency: "once",
+      amount: { value: 1200, basis: "nominal" },
+      change: { kind: "none" },
+      range: {
+        start: { kind: "date", date: "2027-01", offsetMonths: 0 },
+        end: { kind: "date", date: "2027-01", offsetMonths: 0 },
+        endInclusive: false,
+      },
+      recurrence: {
+        yearsBetween: 1,
+        until: { kind: "date", date: "2037-01", offsetMonths: 0 },
+        scalingRate: 0,
+        keepLast: false,
+      },
+    });
+    h.services.households.importDocument(doc, { kind: "system", label: "test" });
+    const c = await connect(false);
+    const view = await call(c, "get_plan", { planId: plan.id });
+    expect(view.income[0]).toMatchObject({
+      enabled: true,
+      from: "2027-01",
+      months: 1,
+      recurrence: { intervalMonths: 12, occurrences: 10, lastStart: "2036-01" },
+    });
+  });
+
+  it("accounts for every failed trial beyond twelve years and distinguishes floor misses", () => {
+    const hist = Array.from({ length: 14 }, (_, i) => ({ year: 2030 + i, count: i < 12 ? 1 : 20 }));
+    const base = {
+      method: "historical-random-restart",
+      seed: 42,
+      trials: 100,
+      successRate: 0.48,
+      outcomeCounts: {},
+      percentiles: [],
+      milestoneTiming: [],
+      trialSummaries: [],
+      successDefinition: { kind: "end-floor", metric: "netWorth", floor: 1000 },
+      failureYearHistogram: hist,
+    };
+    const out = compactMonteCarlo(base as never) as Json;
+    expect(out.failureAnalysis.firstFailureYears).toEqual(hist.map((h) => [h.year, h.count]));
+    expect(out.failureAnalysis).toMatchObject({
+      failedTrials: 52,
+      unknownFailureYearTrials: 0,
+      medianFirstFailureYear: 2042,
+      mostFrequentFailureYear: 2042,
+    });
+    expect(out.successDefinition).toEqual(base.successDefinition);
+    expect(out.headline).not.toMatch(/ran short/);
+    const partial = compactMonteCarlo({
+      ...base,
+      failureYearHistogram: hist.slice(0, 12),
+    } as never) as Json;
+    expect(partial.failureAnalysis.unknownFailureYearTrials).toBe(40);
+    expect(partial.failureAnalysis.medianFirstFailureYear).toBeUndefined();
+    const ok = compactMonteCarlo({
+      ...base,
+      successRate: 1,
+      failureYearHistogram: [],
+    } as never) as Json;
+    expect(ok.headline).not.toMatch(/ran short/);
+  });
+
+  it("discloses annual pooling on the plan and projection and keeps the selected job detail", async () => {
+    h = setup({ realEngine: true });
+    const c = await connect(false);
+    const summary = await call(c, "get_plan_summary");
+    expect(summary.outcome.fundingCheck).toMatch(/annual.*month/i);
+    const projection = await call(c, "simulate_plan");
+    expect(projection.meta.fundingCheck).toBe(summary.outcome.fundingCheck);
+    const immediate = await call(c, "run_monte_carlo", { trials: 100, wait: 30 });
+    expect(immediate.fundingCheck).toBe(summary.outcome.fundingCheck);
+    h.services.plans.patch(
+      summary.plan.id,
+      [{ op: "replace", path: "/name", value: "Later edit" }],
+      undefined,
+      { kind: "user", label: "test" },
+    );
+    const full = await call(c, "get_job", { jobId: immediate.jobId, detail: "full" });
+    expect(full.householdVersion).toBe(h.services.households.get(summary.plan.householdId).version);
+    expect(full.engineVersion).toBe(projection.meta.engineVersion);
+    expect(full.stale).toBe(true);
+    expect(full.percentilesNominal.length).toBeGreaterThan(0);
+    expect(full.planVersion).toBe(summary.plan.version);
+    expect(full.planId).toBe(summary.plan.id);
+    const polled = await call(c, "get_job", { jobId: immediate.jobId, detail: "summary" });
+    expect(polled.headline).toBe(immediate.headline);
+    expect(polled.trialSummaries).toBeUndefined();
+  });
+
   it("adds a headline and failure analysis to a Monte Carlo result that can fail", () => {
     const base = {
       method: "historical-random-restart",
@@ -370,6 +466,12 @@ describe("named scenarios", () => {
       month: summary.outcome.financialIndependence.month,
       via: summary.outcome.financialIndependence.via,
     });
+    expect(batch.baseline.cashWindow).toMatchObject({
+      fromMonth: "2026-11",
+      throughMonth: "2027-10",
+      observations: 1,
+    });
+    expect(batch.baseline.endingLiquidNetWorthReal).toBeTypeOf("number");
     expect(batch.baseline.minimumPeriodEndCash.month).toBe("2026-12");
     expect(batch.baseline.milestones).toContainEqual(
       expect.objectContaining({

@@ -1,4 +1,5 @@
 import {
+  annualAssetFlows,
   REAL_ASSET_TYPES,
   RealAsset,
   type RealAssetBehaviour,
@@ -100,6 +101,20 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
   const equity = asset.currentValue - (asset.loan?.balance ?? 0);
   const crossBorder = isCrossBorder(doc, plan);
   const m = (v: number) => (asset.currency ? f.moneyIn(v, asset.currency) : f.money(v));
+  const flows = annualAssetFlows(asset);
+  const labels = {
+    maintenance: "Maintenance",
+    insurance: "Insurance",
+    improvements: "Improvements",
+    hoa: "Service charge",
+    propertyTax: "Property tax",
+    rent: "Rent after vacancy",
+    management: "Management",
+  };
+  const active = (Object.keys(labels) as (keyof typeof labels)[]).filter((k) => flows[k] > 0);
+  const overrides = doc.plans
+    .filter((p) => p.startingConditions.kind === "live" && p.realAssetSettings[id])
+    .map((p) => p.name);
   const more = (
     <>
       <FormSection title="Value over time">
@@ -336,6 +351,34 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
         ) : null}
       </FormSection>
 
+      {active.length || overrides.length ? (
+        <section
+          aria-label="Automatic annual cash flows"
+          className="rounded-lg bg-surface-2 p-3 text-[12.5px]"
+        >
+          <h3 className="font-semibold">Household amounts per year at today’s value</h3>
+          <dl className="my-2 grid grid-cols-[1fr_auto] gap-x-3">
+            {active.map((k) => (
+              <div key={k} className="contents">
+                <dt>{labels[k]} per year</dt>
+                <dd className="num text-right">
+                  {k === "rent" ? "+" : "−"}
+                  {m(flows[k])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            Plans using current finances include these amounts automatically. Check for rent or
+            costs already in your budget. Loan payments and income tax are separate.
+          </p>
+          {overrides.length ? (
+            <p className="mt-1">
+              Plans with their own settings for this asset · {overrides.join(", ")}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       {simple ? <MoreOptions changed={changed.length}>{more}</MoreOptions> : more}
     </SheetContent>
   );

@@ -1,4 +1,5 @@
 import type { ValueBasis } from "@glideworth/core";
+import type { BalanceMetric } from "../lib/money";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { demoAwareStorage } from "../lib/demo";
@@ -10,6 +11,8 @@ export type Density = "comfortable" | "compact";
 interface UiState {
   theme: ThemePref;
   basis: ValueBasis;
+  balanceMetric: BalanceMetric;
+  setBalanceMetric: (metric: BalanceMetric) => void;
   /** Show a partial first/last plan year scaled to a full year (single-year views only). */
   annualisePartial: boolean;
   activePlanId: string | null;
@@ -55,6 +58,8 @@ export const useUi = create<UiState>()(
     (set) => ({
       theme: "system",
       basis: "real",
+      balanceMetric: "netWorth",
+      setBalanceMetric: (balanceMetric) => set({ balanceMetric }),
       annualisePartial: false,
       activePlanId: null,
       sidebarCollapsed: false,

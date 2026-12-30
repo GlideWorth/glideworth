@@ -13,6 +13,8 @@ import {
   hiddenHasError,
   sameValue,
 } from "../src/features/plan-editor/components/more-options";
+import { ScopeProvider } from "../src/features/plan-editor/components/form";
+import { timeContext } from "../src/features/plan-editor/state/resolve";
 import { PlanIdContext } from "../src/features/plan-editor/components/plan-context";
 import { EventSheet } from "../src/features/plan-editor/sections/events";
 import { FlowSheet } from "../src/features/plan-editor/sections/flows";
@@ -225,5 +227,49 @@ describe("what counts as changed", () => {
     const issues = (path: string) => ({ ...NO_ISSUES, all: [{ path, message: "x" }], count: 1 });
     expect(hiddenHasError(issues("amount.value"), ["amount"])).toBe(false);
     expect(hiddenHasError(issues("recurrence.yearsBetween"), ["amount"])).toBe(true);
+  });
+});
+
+it("previews a fixed yearly lump sum without resetting the amount or its basis", () => {
+  view = "simple";
+  const id = addExpense((e) => ({
+    ...e,
+    amount: { value: 1250, basis: "nominal" },
+    change: { kind: "none" },
+    range: {
+      start: { kind: "date", date: "2027-01", offsetMonths: 0 },
+      end: { kind: "date", date: "2027-02", offsetMonths: 0 },
+      endInclusive: false,
+    },
+    frequency: "yearly",
+  }));
+  show(
+    <ScopeProvider
+      value={{
+        people: draft().household.people,
+        accounts: [],
+        milestones: plan().milestones,
+        tctx: timeContext(draft(), plan()),
+      }}
+    >
+      <EventSheet kind="expense" id={id} onClose={() => {}} />
+    </ScopeProvider>,
+  );
+  expect(screen.getByText(/prorated/i)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Yearly lump sum" }));
+  const event = plan().expenses.find((e) => e.id === id)!;
+  expect(event).toMatchObject({
+    frequency: "once",
+    amount: { value: 1250, basis: "nominal" },
+    recurrence: { yearsBetween: 1 },
+  });
+  const count = screen.getByLabelText("Number of payments");
+  fireEvent.change(count, { target: { value: "10" } });
+  fireEvent.blur(count);
+  expect(screen.getByText(/Next payment.*2028.*Final payment.*2036/)).toBeTruthy();
+  expect(plan().expenses.find((e) => e.id === id)?.recurrence?.until).toEqual({
+    kind: "date",
+    date: "2027-01",
+    offsetMonths: 120,
   });
 });

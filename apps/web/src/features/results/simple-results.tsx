@@ -11,7 +11,12 @@ import { Card, CardHeader } from "../../components/ui/card";
 import { Segmented } from "../../components/ui/segmented";
 import { cn } from "../../lib/cn";
 import { useMediaQuery } from "../../lib/use-media";
-import { CanvasChart, RANGE_OPTIONS } from "../plan-editor/preview/plan-canvas";
+import {
+  BalanceSelector,
+  CanvasChart,
+  FundingNote,
+  RANGE_OPTIONS,
+} from "../plan-editor/preview/plan-canvas";
 import {
   CARD_PAD,
   type TimeRange,
@@ -106,6 +111,7 @@ export function SimpleProjectionCard({
         }
         actions={
           <>
+            {!breakdown && <BalanceSelector />}
             <Segmented
               size="sm"
               aria-label="Time shown"
@@ -159,6 +165,7 @@ export function SimpleProjectionCard({
             <SimpleLegend />
           </>
         )}
+        <FundingNote result={result} />
         <p className="mt-1.5 text-[11.5px] text-ink-3">
           {breakdown
             ? "What you have, split by type of account. Select any year to open it."

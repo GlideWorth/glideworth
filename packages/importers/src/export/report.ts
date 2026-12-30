@@ -138,7 +138,7 @@ export function buildReportData(
   const keyFigures: ReportKeyFigure[] = [
     {
       id: "success",
-      label: "Plan funds all expenses",
+      label: "All years funded (monthly cash gaps are not checked)",
       value: result.summary.success ? "Yes" : "No",
       format: "text",
     },

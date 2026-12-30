@@ -21,7 +21,7 @@ import { cn } from "../../../lib/cn";
 import { useFormat } from "../../../lib/workspace";
 import { monthFromIndex, timelineYearAge } from "../state/finance-math";
 import { amountUnit } from "../state/labels";
-import { formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
+import { eventWindow, formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
 import { annual, eventCurrency, eventFigureRejected } from "../sections/events";
 import { useTimeCursor } from "../preview/plan-canvas";
 import { AXIS_RIGHT, CARD_PAD, type TimeScale, yearTicks } from "../preview/time-axis";
@@ -145,12 +145,13 @@ export function Timeline({
   const amountLabel = (
     e: Plan["income"][number] | Plan["expenses"][number],
     kind: "income" | "expense",
+    omitUnit = false,
   ) => {
     if (eventFigureRejected(kind, e)) return "Invalid";
     const yr = annual(e, plan.income);
     if (e.type === "bonus" && "percentOfSalary" in e && e.percentOfSalary && yr !== null)
       return `≈ ${money(yr, eventCurrency(e, plan.income))}/yr`;
-    return `${money(e.amount.value, e.currency)}${amountUnit(e)}`;
+    return `${money(e.amount.value, e.currency)}${omitUnit ? "" : amountUnit(e)}`;
   };
 
   const eventItems = (
@@ -158,32 +159,42 @@ export function Timeline({
     kind: "income" | "expense",
   ): Item[] =>
     items.flatMap((e) => {
-      const s = resolveRef(e.range.start, tctx);
-      if (s === null) return [];
+      const window = eventWindow(e, tctx);
+      if (!window) return [];
+      const { start: s, end: en, repeat } = window;
+      if (en !== null && en <= s) return [];
       const once = e.frequency === "once";
-      const en = once ? s + 1 : resolveRef(e.range.end, tctx);
-      const amount = amountLabel(e, kind);
-      return [
-        {
-          id: e.id,
-          name: e.name || "Untitled",
-          kind,
-          start: s,
-          end: en === null ? planEnd : en,
-          open: en === null,
-          once,
-          enabled: e.enabled,
-          amount,
-          yearly: toBaseYearly(once ? e.amount.value : annual(e, plan.income), e.currency),
-          key: `${kind}|${e.name}|${amount}|${e.enabled}`,
-        },
-      ];
+      const count = repeat?.occurrences ?? 1;
+      const interval = repeat?.intervalMonths ?? 0;
+      const singleMonth = en === s + 1 && e.frequency === "monthly";
+      const amount = amountLabel(e, kind, singleMonth);
+      // Dense schedules use one labelled span instead of hundreds of overlapping dots.
+      const dense = count > 12;
+      const label =
+        count > 1 ? `${amount} × ${count}` : once || singleMonth ? `${amount} once` : amount;
+      return Array.from({ length: dense ? 1 : count }, (_, i) => ({
+        id: e.id,
+        name: e.name || "Untitled",
+        kind,
+        start: s + i * interval,
+        end: en === null ? planEnd : en + (dense ? count - 1 : i) * interval,
+        open: en === null,
+        once: !dense && (once || singleMonth),
+        enabled: e.enabled,
+        amount: dense ? label : count > 1 ? `${amount} (${i + 1}/${count})` : label,
+        yearly: toBaseYearly(
+          once || singleMonth ? e.amount.value : annual(e, plan.income),
+          e.currency,
+        ),
+        key: count > 1 ? `${kind}|${e.id}|${i}` : `${kind}|${e.name}|${amount}|${e.enabled}`,
+      }));
     });
 
   const flowItems: Item[] = plan.flows.flatMap((fl, i) => {
     const s = resolveRef(fl.range.start, tctx);
     if (s === null) return [];
-    const en = resolveRef(fl.range.end, tctx);
+    const rawEnd = resolveRef(fl.range.end, tctx);
+    const en = rawEnd === null ? null : rawEnd + Number(fl.range.endInclusive);
     const a = flowAmount(fl);
     const amount = a
       ? `${money(a.value, undefined)}${amountUnit({ type: "flow", frequency: a.frequency })}`
@@ -292,7 +303,7 @@ export function Timeline({
   );
 
   const when = (b: { start: number; end: number; once: boolean; open: boolean }) =>
-    `${formatMonthIndex(b.start, f.locale)}${b.once ? "" : ` to ${b.open ? "the end of the plan" : formatMonthIndex(b.end, f.locale)}`}`;
+    `${formatMonthIndex(b.start, f.locale)}${b.once ? "" : ` to ${b.open ? "the end of the plan" : formatMonthIndex(b.end - 1, f.locale)}`}`;
 
   const open =
     (kind: TimelineTarget["kind"], b: DrawnBar) => (e: MouseEvent<HTMLButtonElement>) => {
@@ -336,7 +347,7 @@ export function Timeline({
               const top = tops[li]! + (heights[li]! - b.h) / 2;
               const merged = b.parts.length > 1 ? ` (${b.parts.length} items back to back)` : "";
               return (
-                <div key={b.id}>
+                <div key={`${b.kind}-${b.id}-${b.start}`}>
                   <button
                     type="button"
                     data-testid="timeline-bar"
@@ -405,7 +416,7 @@ export function Timeline({
             const color = ROW_COLOR[b.kind];
             return (
               <button
-                key={b.id}
+                key={`${b.kind}-${b.id}-${b.start}`}
                 type="button"
                 data-testid="timeline-dot"
                 data-line={dotLines.line[k]}

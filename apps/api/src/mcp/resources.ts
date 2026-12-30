@@ -31,7 +31,8 @@ export const GLOSSARY = `# Glideworth glossary
 - **Milestone**: a named point in time, resolved from ages/dates/metrics (e.g. "Retirement" at age 60). Events can start or end at a milestone.
 - **Flow**: the ordered savings waterfall applied to each period's surplus (contributions, debt paydown, transfers). Index 0 has the highest priority.
 - **Real vs nominal**: *real* = today's money (inflation removed); *nominal* = actual future currency. User-entered amounts carry a basis; engine results are nominal with a per-period \`priceIndex\`; compact tool outputs default to real.
-- **Success rate**: share of Monte Carlo / historical trials in which every period's expenses were fully funded (unless the plan defines a liquid-floor success definition).
+- **Success rate**: share of trials meeting the selected success definition. All years funded uses annual totals. Later income or sale proceeds can mask an earlier monthly cash gap.
+- **Sales** move value from an asset into cash. An asset-sale inflow is excluded from recurring income. Do not add it again.
 - **Shortfall**: expenses the plan could not fund in a period. Any shortfall means the deterministic plan failed that year.
 - **Change set**: a proposed list of edits (RFC 6902 patch ops) with a diff and before/after preview. Apply only after the user agrees.
 - **Progress snapshot**: recorded actuals (net worth etc.) at a date, to compare against the plan.

@@ -85,8 +85,8 @@ export function yearByYearTable(result: ProjectionResult, opts: TableOptions = {
     { key: "withdrawals", label: "Withdrawals", format: "money" },
     { key: "savingsRate", label: "Savings rate", format: "percent" },
     { key: "withdrawalRate", label: "Withdrawal rate", format: "percent" },
-    { key: "shortfall", label: "Shortfall", format: "money" },
-    { key: "status", label: "Status", format: "text" },
+    { key: "shortfall", label: "Shortfall (annual totals only)", format: "money" },
+    { key: "status", label: "Annual status (monthly gaps unchecked)", format: "text" },
   ];
   const rows = result.periods.map((p) => {
     const t = p.totals;
@@ -149,7 +149,7 @@ export function cashFlowTable(result: ProjectionResult, opts: TableOptions = {})
     { key: "contributions", label: "Contributions", format: "money" },
     { key: "withdrawals", label: "Withdrawals", format: "money" },
     { key: "net", label: "Income less expenses and taxes", format: "money" },
-    { key: "shortfall", label: "Unfunded shortfall", format: "money" },
+    { key: "shortfall", label: "Unfunded shortfall (annual totals only)", format: "money" },
   ];
   const rows = result.periods.map((p) => {
     const inc = new Map<string, number>();

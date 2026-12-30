@@ -483,6 +483,23 @@ export function simulate(
   }
   finalizeMilestones(ctx);
 
+  // Only resolved dates are conclusive. A one-off pays on its start regardless of a stored end.
+  if (!options.lean) {
+    for (const event of [...plan.income, ...plan.expenses]) {
+      if (!event.enabled || event.frequency === "once") continue;
+      const w = resolveWindow(ctx, event.range);
+      if (w.start !== null && w.end <= w.start) {
+        warnOnce(ctx, `empty-range:${event.id}`, {
+          code: "ASSUMPTION",
+          severity: "warning",
+          periodIndex: null,
+          refs: [event.id],
+          message: `"${event.name}" has no active months. Review its start, end and whether the end month is included.`,
+        });
+      }
+    }
+  }
+
   // --- Assemble result.
   const periods = ctx.results;
   const last = periods[periods.length - 1];

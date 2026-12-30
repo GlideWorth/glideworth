@@ -3,6 +3,7 @@
  * Uses the live projection's milestone resolutions when available; otherwise resolves time-only
  * milestones locally (metric milestones are unknown until simulated).
  */
+import { repeatSchedule } from "@glideworth/core";
 import type {
   DateRef,
   Dependent,
@@ -127,4 +128,31 @@ export function describeMonth(i: number, ctx: TimeContext, locale: string): stri
     .map((p) => `${p.name} ${Math.floor((i - monthIndex(p.birthMonth)) / 12)}`)
     .join(", ");
   return `${formatMonthIndex(i, locale)} · ${ages}`;
+}
+
+/** Calendar window for the editor. The end is exclusive, including for a one-off's single month. */
+export function eventWindow(
+  e: Plan["income"][number] | Plan["expenses"][number],
+  ctx: TimeContext,
+) {
+  const start = resolveRef(e.range.start, ctx);
+  if (start === null) return null;
+  const rawEnd = resolveRef(e.range.end, ctx);
+  const end =
+    e.frequency === "once"
+      ? start + 1
+      : rawEnd === null
+        ? null
+        : rawEnd + Number(e.range.endInclusive);
+  const repeat =
+    e.recurrence && end !== null && start < ctx.end
+      ? repeatSchedule(
+          start,
+          end - start,
+          e.frequency,
+          e.recurrence.yearsBetween,
+          Math.min(ctx.end, resolveRef(e.recurrence.until, ctx) ?? ctx.end),
+        )
+      : null;
+  return { start, end, repeat };
 }

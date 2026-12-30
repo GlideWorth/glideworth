@@ -12,7 +12,13 @@ import type { ServiceCtx } from "./context.js";
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export const TERMINAL: JobStatus[] = ["succeeded", "failed", "cancelled"];
 
+export interface JobProvenance {
+  householdVersion: number;
+  engineVersion: string;
+}
+
 export interface JobView {
+  provenance?: JobProvenance;
   id: string;
   kind: string;
   planId: string;
@@ -28,6 +34,7 @@ export interface JobView {
 }
 
 export interface SubmitArgs {
+  provenance?: JobProvenance;
   kind: JobKind;
   planId: string;
   planVersion: number;
@@ -177,7 +184,10 @@ export class JobsService {
   }
 
   private view(r: Row): JobView {
+    // Jobs submitted before version metadata was recorded have only the plan version.
+    const { provenance, ...params } = (r.params ?? {}) as { provenance?: JobProvenance };
     return {
+      ...(provenance ? { provenance } : {}),
       id: r.id,
       kind: r.kind,
       planId: r.planId,
@@ -189,7 +199,7 @@ export class JobsService {
       startedAt: r.startedAt,
       finishedAt: r.finishedAt,
       error: (r.error as JobView["error"]) ?? null,
-      params: summarizeParams(r.params),
+      params: summarizeParams(params),
     };
   }
 
@@ -234,7 +244,9 @@ export class JobsService {
       kind: args.kind,
       planId: args.planId,
       planVersion: args.planVersion,
-      params: args.params as never,
+      params: args.provenance
+        ? { ...(args.params as object), provenance: args.provenance }
+        : args.params,
       createdBy: args.actor as never,
       createdAt: ts,
     };

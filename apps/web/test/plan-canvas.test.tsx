@@ -102,6 +102,26 @@ describe("one time axis for the chart and the timeline", () => {
       expect(phone.x(ticks[i]! * 12) - phone.x(ticks[i - 1]! * 12)).toBeGreaterThanOrEqual(44);
   });
 
+  it("plots only open, withdrawable cash and keeps liquid and total wealth separate", () => {
+    const { result } = run(plan);
+    const p = result.periods[0]!;
+    const cash = {
+      ...p.accounts[0]!,
+      category: "cash" as const,
+      open: true,
+      withdrawable: true,
+      closing: 1200,
+    };
+    p.accounts = [cash, { ...cash, withdrawable: false }, { ...cash, open: false }];
+    p.priceIndex = 1.2;
+    expect(periodPoints(result, "real")[0]?.openingCash).toBe(cash.opening * 3);
+    expect(periodPoints(result, "real", "withdrawableCash")[0]?.value).toBeCloseTo(1000);
+    expect(periodPoints(result, "nominal", "liquidNetWorth")[0]?.value).toBe(
+      p.totals.liquidNetWorth,
+    );
+    expect(periodPoints(result, "nominal")[0]?.value).toBe(p.totals.netWorth);
+  });
+
   it("places each year's balance at the end of that year", () => {
     const { result } = run(plan);
     const pts = periodPoints(result, "real");
@@ -158,6 +178,10 @@ describe("one time axis for the chart and the timeline", () => {
       const clientX = scale.x(eventMonth) + 2;
       fireEvent.pointerMove(slider, { clientX });
       expectLines(eventMonth);
+      expect(slider.getAttribute("aria-valuetext")).toMatch(
+        /total net worth.*liquid net worth.*withdrawable cash/i,
+      );
+      expect(slider.getAttribute("aria-valuetext")).toMatch(/ages? at/i);
       expect(slider.getAttribute("aria-valuetext")).toContain(`End of ${point.year}`);
       expect(slider.getAttribute("aria-valuetext")).toContain(milestone.name);
       fireEvent.click(slider, { clientX });

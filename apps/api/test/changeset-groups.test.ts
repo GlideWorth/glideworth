@@ -543,3 +543,52 @@ describe("the MCP tools", () => {
     });
   });
 });
+
+it("lists pins and applies one recurring receipt across six selected plans after a conflict, preserving the control", async () => {
+  const plans = h.services.plans;
+  const main = plans.createBranch("plan-main", { name: "Selected" }, actor);
+  plans.setMain(main.id, undefined, actor);
+  const pins = Array.from("ABCDE", (name) =>
+    plans.createBranch(main.id, { name, pinParentVersion: true }, actor),
+  );
+  const ids = [main.id, ...pins.map((p) => p.id)];
+  const control = plans.get("plan-main");
+  await connect();
+  const list = await tool("list_plans", { householdId: HH });
+  for (const plan of [main, ...pins]) {
+    const full = await tool("get_plan", { planId: plan.id, detail: "full" });
+    expect(list.find((p: any) => p.id === plan.id)).toMatchObject({
+      isMain: plan.id === main.id,
+      branchOf: full.lineage.parentPlanId,
+      parentVersion: full.lineage.parentVersion,
+      startingConditions: "live",
+    });
+  }
+  const receipt = {
+    ...REFUND,
+    value: {
+      ...REFUND.value,
+      change: { kind: "none" },
+      recurrence: { yearsBetween: 1, until: { kind: "date", date: "2037-01" } },
+    },
+  };
+  const propose = async () => (await proposeRest({ planIds: ids, ops: [receipt] })).json.groupId;
+  const apply = (id: string) => h.call(`/api/v1/change-set-groups/${id}/apply`, { method: "POST" });
+  const group = await propose();
+  plans.patch(
+    pins[3]!.id,
+    [{ op: "replace", path: "/name", value: "Concurrent edit" }],
+    undefined,
+    actor,
+  );
+  const before = snapshot();
+  expect((await apply(group)).status).toBe(409);
+  expect(snapshot()).toBe(before);
+  const fresh = await propose();
+  expect((await apply(fresh)).status).toBe(200);
+  expect((await apply(fresh)).json.error.code).toBe("CHANGESET_NOT_PROPOSED");
+  expect(plans.get("plan-main")).toEqual(control);
+  expect(plans.get(pins[3]!.id).name).toBe("Concurrent edit");
+  for (const id of ids)
+    expect(plans.get(id).income.filter((i) => i.id === receipt.value.id)).toHaveLength(1);
+});

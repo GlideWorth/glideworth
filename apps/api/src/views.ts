@@ -13,6 +13,7 @@ import {
   type OptimisePlanResult,
   type OutcomeSummary,
   parseMonth,
+  repeatSchedule,
   type Plan,
   type ProjectionResult,
   type RothConversionPlan,
@@ -26,6 +27,9 @@ import {
 import type { z } from "zod";
 import { inBasis, totalInBasis } from "./money.js";
 import type { ProjectionView, Series } from "./schemas.js";
+
+export const FUNDING_CHECK =
+  "Annual totals pool income and spending. A funded year can still have a monthly cash gap.";
 
 const RATE_SERIES = new Set<Series>(["savingsRate", "withdrawalRate"]);
 const DEFAULT_SERIES: Series[] = [
@@ -110,6 +114,7 @@ export function compactProjection(
       startMonth: result.meta.startMonth,
       endMonth: result.meta.endMonth,
       engineVersion: result.meta.engineVersion,
+      fundingCheck: FUNDING_CHECK,
       cached,
     },
     ...(include.has("summary") ? { summary: result.summary } : {}),
@@ -155,6 +160,8 @@ export function scenarioOutcome(
 ) {
   const start = parseMonth(result.meta.startMonth);
   let minimum: { month: string; valueReal: number } | null = null;
+  const last = result.periods.at(-1);
+  let observations = 0;
   let totalShortfall = 0;
   let firstShortfallReal: number | null = null;
   for (const period of result.periods) {
@@ -163,6 +170,7 @@ export function scenarioOutcome(
     if (period.status === "shortfall") firstShortfallReal ??= shortfall;
     const end = parseMonth(period.startMonth) + period.months - 1;
     if (end >= start + 12 * cashYears) continue;
+    observations++;
     const cash = inBasis(period.totals.cash, period, "real", "stock");
     if (!minimum || cash < minimum.valueReal)
       minimum = { month: formatMonth(end), valueReal: cash };
@@ -217,7 +225,19 @@ export function scenarioOutcome(
     firstShortfallReal,
     totalShortfallReal: totalShortfall,
     cashYears,
+    fundingCheck: FUNDING_CHECK,
+    cashWindow: {
+      fromMonth: result.meta.startMonth,
+      throughMonth: formatMonth(
+        Math.min(parseMonth(result.meta.endMonth), start + 12 * cashYears - 1),
+      ),
+      observations,
+    },
     minimumPeriodEndCash: minimum,
+    endingMonth: result.meta.endMonth,
+    endingLiquidNetWorthReal: last
+      ? inBasis(last.totals.liquidNetWorth, last, "real", "stock")
+      : null,
   };
 }
 
@@ -241,6 +261,9 @@ export function compactMonteCarlo(result: MonteCarloResult, o: McViewOptions = {
   const every = o.everyNYears ?? 5;
   return {
     headline: mcHeadline(result),
+    fundingCheck: FUNDING_CHECK,
+    successDefinition: result.successDefinition,
+    successfulTrials: Math.round(result.trials * result.successRate),
     method: result.method,
     trials: result.trials,
     seed: result.seed,
@@ -271,6 +294,14 @@ export function compactMonteCarlo(result: MonteCarloResult, o: McViewOptions = {
   };
 }
 
+/** Bins are chronological. On a tie report the earliest mode. */
+function peakFailure(hist: NonNullable<MonteCarloResult["failureYearHistogram"]>) {
+  return hist.reduce<(typeof hist)[number] | undefined>(
+    (peak, h) => (!peak || h.count > peak.count ? h : peak),
+    undefined,
+  );
+}
+
 /**
  * What an agent can quote: the chance of success and, when it can fail, when; then, for history
  * adjusted to the plan's own returns, the label that must go with the figure.
@@ -281,12 +312,15 @@ export function mcHeadline(r: MonteCarloResult): string {
   const years = r.failureYearHistogram ?? [];
   const basis = r.returnsAdjustment ? ` ${r.returnsAdjustment.label}` : "";
   const count = (n: number) => n.toLocaleString("en-US");
+  const funding = !r.successDefinition || r.successDefinition.kind === "all-funded";
+  if (!funding && !failed)
+    return `${pct} chance of success: all ${count(r.trials)} trials met the selected target.${basis}`;
   if (!failed)
     return `${pct} chance of success: none of the ${count(r.trials)} trials ran short of money.${basis}`;
   const first = years[0];
-  const peak = [...years].sort((a, b) => b.count - a.count)[0];
+  const peak = peakFailure(years);
   return (
-    `${pct} chance of success: ${count(failed)} of ${count(r.trials)} trials ran short` +
+    `${pct} chance of success: ${count(failed)} of ${count(r.trials)} trials ${funding ? "ran short" : "missed the selected target"}` +
     (first && peak ? ` (earliest in ${first.year}, most often in ${peak.year}).` : ".") +
     basis
   );
@@ -301,6 +335,8 @@ function failureAnalysis(r: MonteCarloResult) {
   const failed = r.trials - Math.round(r.successRate * r.trials);
   if (!failed) return {};
   const hist = r.failureYearHistogram ?? [];
+  const unknown = failed - hist.reduce((sum, h) => sum + h.count, 0);
+  const peak = peakFailure(hist);
   let cum = 0;
   const median = hist.find((h) => {
     cum += h.count;
@@ -311,11 +347,13 @@ function failureAnalysis(r: MonteCarloResult) {
   return {
     failureAnalysis: {
       failedTrials: failed,
+      unknownFailureYearTrials: unknown,
+      firstFailureYears: hist.map((h) => [h.year, h.count]),
       ...(hist.length
         ? {
-            firstFailureYears: hist.slice(0, 12).map((h) => [h.year, h.count]),
+            mostFrequentFailureYear: peak?.year,
             earliestFailureYear: hist[0]?.year,
-            medianFirstFailureYear: median,
+            medianFirstFailureYear: unknown ? undefined : median,
           }
         : {}),
       ...(sr
@@ -432,28 +470,53 @@ function describeRange(r: Range | undefined, ctx: PlanViewContext) {
   };
 }
 
-type Evt = {
-  currency?: string;
-  id: string;
-  name: string;
-  type?: string;
-  owner?: string;
-  amount?: { value: number; basis: string };
-  frequency?: string;
-  range?: Range;
-  enabled?: boolean;
-};
+type Evt = Plan["income"][number] | Plan["expenses"][number];
+
+function eventTiming(e: Evt, ctx: PlanViewContext) {
+  const start = fixedMonth(e.range.start, ctx);
+  const range = describeRange(e.range, ctx);
+  const once = e.frequency === "once";
+  const months = once ? 1 : range.months;
+  const timing = once
+    ? { from: range.from, months: 1 }
+    : {
+        ...range,
+        ...(start !== null && months ? { lastActiveMonth: formatMonth(start + months - 1) } : {}),
+        ...(months === 0 && e.enabled ? { warning: "No active months. Review the end date." } : {}),
+      };
+  if (!e.recurrence) return timing;
+  const { yearsBetween, until, scalingRate } = e.recurrence;
+  const stop = fixedMonth(until, ctx);
+  const schedule =
+    start !== null && months !== undefined && stop !== null
+      ? repeatSchedule(start, months, e.frequency, yearsBetween, stop)
+      : null;
+  return {
+    ...timing,
+    recurrence: {
+      gapMonths: Math.round(yearsBetween * 12),
+      untilExclusive: describeDate(until, ctx),
+      scalingRate,
+      ...(schedule
+        ? {
+            ...schedule,
+            lastStart: schedule.lastStart === null ? null : formatMonth(schedule.lastStart),
+          }
+        : {}),
+    },
+  };
+}
 
 const evt = (ctx: PlanViewContext) => (e: Evt) => ({
   currency: e.currency ?? ctx.currency,
   id: e.id,
   name: e.name,
-  ...(e.type ? { type: e.type } : {}),
+  type: e.type,
   owner: e.owner,
-  amount: e.amount
-    ? `${e.currency ? e.currency + " " : ""}${e.amount.value} ${e.amount.basis}/${e.frequency}`
-    : undefined,
-  ...describeRange(e.range, ctx),
+  amount: `${e.currency ? e.currency + " " : ""}${e.amount.value} ${e.amount.basis}/${e.frequency}`,
+  enabled: e.enabled,
+  ...(e.recurrence ? { change: e.change, growFromToday: e.growFromToday } : {}),
+  ...eventTiming(e, ctx),
   ...(e.enabled === false ? { disabled: true } : {}),
 });
 
@@ -554,8 +617,8 @@ export function compactPlan(plan: Plan, ctx: PlanViewContext = {}) {
       ...(m.personId ? { personId: m.personId } : {}),
       criteria: m.criteria.length,
     })),
-    income: (plan.income as unknown as Evt[]).map(evt(extra)),
-    expenses: (plan.expenses as unknown as Evt[]).map(evt(extra)),
+    income: plan.income.map(evt(extra)),
+    expenses: plan.expenses.map(evt(extra)),
     // In waterfall order: priority 1 is funded first.
     flows: plan.flows.map((f, i) => flowView(f, i + 1, extra)),
     leftover:
@@ -600,6 +663,12 @@ export function compactYearNarrative(n: YearNarrative, detail: Detail = "summary
     basis: n.basis,
     sentences: n.sentences,
     inflows: top(n.inflows),
+    ...(n.inflows.some((l) => l.kind === "asset-sale")
+      ? {
+          saleNote:
+            "Asset sales transfer value into cash. These proceeds are excluded from income totals.",
+        }
+      : {}),
     outflows: top(n.outflows),
     withdrawals: top(n.withdrawals),
     contributions: top(n.contributions),

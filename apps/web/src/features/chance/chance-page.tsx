@@ -373,7 +373,7 @@ function SettingsPanel({
               })
             }
             options={[
-              { value: "all-funded", label: "Every year funded" },
+              { value: "all-funded", label: "All years funded" },
               { value: "liquid-floor", label: "Savings above a floor" },
             ]}
           />
@@ -752,8 +752,8 @@ export function ChanceView() {
               <HelpTip label="How is this worked out?">
                 Glideworth replays your plan many times (each replay is a &ldquo;trial&rdquo;), each
                 with a different run of good and bad years for markets and prices. This is called a
-                Monte Carlo simulation. The chance of success is the share of trials in which every
-                year&rsquo;s spending is paid for. It shows how sturdy the plan is, not a forecast.
+                Monte Carlo simulation. The chance of success is the share of trials that meet the
+                selected goal. It shows how sturdy the plan is, not a forecast.
               </HelpTip>
             </>
           ) : (
@@ -920,6 +920,14 @@ export function ChanceView() {
                         color: outcomeColor(theme, c.id, c.kind, i),
                       }))}
                     />
+                    <p className="mt-2 max-w-[220px] text-center text-[12px] text-ink-2">
+                      {Math.round(rate * mc.trials).toLocaleString(f.locale)} of{" "}
+                      {mc.trials.toLocaleString(f.locale)} trials
+                      {mc.successDefinition?.kind === "all-funded"
+                        ? " had all years funded."
+                        : " met the selected goal."}{" "}
+                      Annual checks can miss monthly cash gaps.
+                    </p>
                     <ReturnsBasisNote result={mc} className="mt-2 max-w-[220px] text-center" />
                   </div>
                   <div className="flex flex-col gap-1">

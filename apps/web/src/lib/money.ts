@@ -15,6 +15,7 @@ import {
   type MoneyMeasure,
   PERIOD_TOTALS_MEASURE,
   type PeriodTotals,
+  type ProjectionResult,
   toBasis,
   type ValueBasis,
 } from "@glideworth/core";
@@ -106,4 +107,19 @@ export function factor(period: DeflatablePeriod, basis: ValueBasis, measure: Mon
 export function firstFullYear(result: { periods: readonly { months: number }[] }): number | null {
   const i = result.periods.findIndex((p) => p.months === 12);
   return i < 0 ? (result.periods.length ? 0 : null) : i;
+}
+
+export type BalanceMetric = "netWorth" | "liquidNetWorth" | "withdrawableCash";
+
+/** Closing balances of open cash accounts whose withdrawal rules permit access in this period. */
+export function withdrawableCash(
+  p: ProjectionResult["periods"][number],
+  basis: ValueBasis,
+): number {
+  const cash = p.accounts.reduce(
+    (sum, a) =>
+      a.category === "cash" && a.open !== false && a.withdrawable ? sum + a.closing : sum,
+    0,
+  );
+  return conv(p, cash, basis, "stock");
 }

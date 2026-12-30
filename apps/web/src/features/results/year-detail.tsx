@@ -169,6 +169,10 @@ function YearDetailBody({
   // The balances table converts every column at the year-end price level, so each row adds up.
   const mb = (v: number) => f.money(conv(p, v, basis, "stock"));
   const plain = (v: number) => f.money(v);
+  const otherBasis = (v: number) =>
+    basis === "real"
+      ? `Actual payment ${f.money(v)}`
+      : `Purchasing power in ${result.meta.referenceMonth} · ${f.money(conv(p, v, "real", "flow"))}`;
   const recon = useMemo((): YearReconciliation | null => {
     try {
       return reconcileYear(result, p.index, { basis });
@@ -428,13 +432,27 @@ function YearDetailBody({
             </Table>
           </Section>
 
-          <Section title="Income">
+          <Section
+            title="Income"
+            aside={
+              basis === "real"
+                ? `Purchasing power in ${result.meta.referenceMonth}`
+                : "Actual payments"
+            }
+          >
+            {p.income.some((l) => l.sourceKind === "asset-sale") ? (
+              <p className="text-[12px] text-ink-2">
+                Sale proceeds move value from an asset into cash. They are excluded from annual
+                income.
+              </p>
+            ) : null}
             <Rows
               rows={p.income.map((l) => [
                 l.label,
                 conv(p, l.amount, basis, "flow"),
                 [
                   index.ownerName(l.owner),
+                  otherBasis(l.amount),
                   bonusBasis.get(l.sourceId),
                   l.currency && l.amountOriginal !== undefined
                     ? f.moneyIn(l.amountOriginal, l.currency)
@@ -446,14 +464,24 @@ function YearDetailBody({
               money={plain}
             />
           </Section>
-          <Section title="Expenses" aside="Funded">
+          <Section
+            title="Expenses"
+            aside={
+              basis === "real"
+                ? `Funded · purchasing power in ${result.meta.referenceMonth}`
+                : "Funded · actual payments"
+            }
+          >
             <Rows
               rows={p.expenses.map((l) => [
                 l.label,
                 conv(p, l.funded, basis, "flow"),
-                l.requested - l.funded > 0.5
-                  ? `${m(l.requested - l.funded)} unfunded`
-                  : l.spendingType,
+                [
+                  l.requested - l.funded > 0.5
+                    ? `${m(l.requested - l.funded)} unfunded`
+                    : l.spendingType,
+                  otherBasis(l.funded),
+                ].join(" · "),
               ])}
               money={plain}
             />

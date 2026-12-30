@@ -135,6 +135,7 @@ export class SimulationService {
       kind,
       planId,
       planVersion: plan.version,
+      provenance: { householdVersion, engineVersion: ENGINE_VERSION },
       input: monteCarlo ? { ...input, plan: { ...input.plan, monteCarlo } } : input,
       params,
       cache: cacheable

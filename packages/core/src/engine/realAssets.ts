@@ -12,7 +12,7 @@
  * Auto-liquidation (`liquidateIfNeeded`) happens in drawdown order (see drawdown.ts) through
  * `sellAsset`.
  */
-import type { AssetCost } from "../schema/assets-debts.js";
+import type { AssetCost, RealAsset, RealAssetBehaviour } from "../schema/assets-debts.js";
 import { accountNode, deposit } from "./accounts.js";
 import { changedValue, nominalAtPeriod } from "./amounts.js";
 import {
@@ -76,7 +76,7 @@ export function amortise(
 export function assetCost(
   cost: AssetCost | undefined,
   base: number,
-  ps: PeriodState,
+  ps: Pick<PeriodState, "piStart">,
   months: number,
   /** Base-currency units per unit of the asset's currency (foreign-currency assets). */
   fx = 1,
@@ -437,6 +437,39 @@ function costLines(ctx: EngineContext, ps: PeriodState, r: AssetState, months: n
   if (b.rental?.enabled) rental(ctx, ps, r, months, rentalCosts);
 }
 
+function grossRent(
+  rs: NonNullable<RealAssetBehaviour["rental"]>,
+  value: number,
+  ps: Pick<PeriodState, "piStart">,
+  months: number,
+  fx: number,
+) {
+  const income = assetCost(rs.income, value, ps, months, fx);
+  return income * (rs.income.kind === "percentOfValue" ? rs.rentedShare : 1) * rs.occupancy;
+}
+
+/** Full year at current values in the asset currency, before any plan overrides, loans or income tax. */
+export function annualAssetFlows(asset: RealAsset) {
+  const b = asset.behaviour;
+  const today = { piStart: 1 };
+  const cost = (c: AssetCost | undefined, base = asset.currentValue) =>
+    assetCost(c, base, today, 12);
+  const assessed = b.propertyTax?.assessedValue;
+  const rent = b.rental?.enabled ? grossRent(b.rental, asset.currentValue, today, 12, 1) : 0;
+  return {
+    maintenance: cost(b.maintenance),
+    insurance: cost(b.insurance),
+    improvements: cost(b.improvements),
+    hoa: cost(b.hoa),
+    propertyTax: cost(
+      b.propertyTax?.cost,
+      assessed?.kind === "specific" ? assessed.amount : asset.currentValue,
+    ),
+    rent,
+    management: rent > 0 ? cost(b.rental?.management, rent) : 0,
+  };
+}
+
 function rental(
   ctx: EngineContext,
   ps: PeriodState,
@@ -445,15 +478,7 @@ function rental(
   rentalCosts: number,
 ): void {
   const rs = r.behaviour.rental!;
-  const inc = rs.income;
-  let gross =
-    inc.kind === "percentOfValue"
-      ? (r.value * inc.rate * months) / 12
-      : inc.kind === "amountPerYear"
-        ? (nominalAtPeriod(ps, inc.amount) * assetFx(ctx, ps, r) * months) / 12
-        : nominalAtPeriod(ps, inc.amount) * assetFx(ctx, ps, r) * months;
-  if (inc.kind === "percentOfValue") gross *= rs.rentedShare;
-  gross *= rs.occupancy;
+  const gross = grossRent(rs, r.value, ps, months, assetFx(ctx, ps, r));
   if (!(gross > 0)) return;
   r.p.rentalIncome += gross;
   const character = rs.taxSettings.selfEmployment ? "self-employment" : "rental";

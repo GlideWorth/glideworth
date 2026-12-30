@@ -109,7 +109,13 @@ import {
   incomeTypeOptions,
   type TypeMeta,
 } from "../state/labels";
-import { describeMonth, formatMonthIndex, resolveRef, type TimeContext } from "../state/resolve";
+import {
+  eventWindow,
+  describeMonth,
+  formatMonthIndex,
+  resolveRef,
+  type TimeContext,
+} from "../state/resolve";
 import { type Issues, useIssues, validate } from "../state/validation";
 import { InflationCategorySelect } from "./assumption-extras";
 import { changedHidden, hiddenHasError, MoreOptions } from "../components/more-options";
@@ -329,7 +335,10 @@ export function eventsTotalNow(
     if (!e.enabled) continue;
     const st = resolveRef(e.range.start, tctx);
     const en = resolveRef(e.range.end, tctx);
-    const active = st !== null && st <= tctx.start && (en === null || en > tctx.start);
+    const active =
+      st !== null &&
+      st <= tctx.start &&
+      (en === null || en + Number(e.range.endInclusive) > tctx.start);
     if (!active || eventFigureRejected(kind, e)) continue;
     const yearly = annual(e, income) ?? 0;
     const currency = eventCurrency(e, income);
@@ -456,13 +465,16 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
   const when = (e: AnyEvent) => {
     if (!tctx) return "";
     const s = resolveRef(e.range.start, tctx);
-    const en = resolveRef(e.range.end, tctx);
+    const window = eventWindow(e, tctx);
+    const en = window?.end ?? null;
+    if (window?.repeat?.lastStart && window.repeat.occurrences > 1)
+      return `${formatMonthIndex(window.start, f.locale)} – ${formatMonthIndex(window.repeat.lastStart, f.locale)} · × ${window.repeat.occurrences}`;
     const fmt = (m: number | null) => (m === null ? "—" : String(Math.floor(m / 12)));
     return e.frequency === "once"
       ? s === null
         ? "Never"
         : formatMonthIndex(s, f.locale)
-      : `${fmt(s)}–${en === null ? "end" : fmt(en)}`;
+      : `${fmt(s)}–${en === null ? "end" : fmt(en - 1)}`;
   };
   const rates = finances ? mergeFxRates(finances.fxRates, plan.assumptions.fxRates) : [];
   const { total: totalNow, unconverted } = tctx
@@ -578,7 +590,9 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
                   <div className="num text-[11px] text-ink-3">
                     {rejected
                       ? "Not counted"
-                      : yr !== null && (pb || e.frequency !== "yearly" || e.type === "hourly")
+                      : !e.recurrence &&
+                          yr !== null &&
+                          (pb || e.frequency !== "yearly" || e.type === "hourly")
                         ? `${pb ? "≈ " : ""}${f.moneyIn(yr, eventCurrency(e, plan.income) ?? base, true)}/yr`
                         : e.amount.basis === "nominal"
                           ? "future money"
@@ -790,6 +804,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
   const ctx = useCtx();
   const f = useFormat();
   const { tctx } = useScope();
+  const preview = usePreview((s) => (s.running || s.invalid || s.error ? null : s.result));
   const draftCurrency = useEditorStore((s) => s.draft?.household.currency) ?? f.currency;
   const simple = useViewMode().mode === "simple";
   const event = (kind === "income" ? plan?.income : plan?.expenses)?.find((e) => e.id === id) as
@@ -846,19 +861,42 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
   const pb = percentBonus(event);
   const rejected = eventFigureRejected(kind, event);
   const once = event.frequency === "once";
-  const start = tctx ? resolveRef(event.range.start, tctx) : null;
-  const end = tctx ? resolveRef(event.range.end, tctx) : null;
+  const window = tctx ? eventWindow(event, tctx) : null;
+  const start = window?.start ?? null;
+  const end = window?.end ?? null;
+  const repeat = window?.repeat;
+  const months = start !== null && end !== null ? end - start : null;
+  const nominalTotal =
+    event.recurrence && preview?.meta.planId === plan.id
+      ? preview.periods.reduce(
+          (sum, p) =>
+            sum +
+            (kind === "income"
+              ? p.income.filter((l) => l.sourceId === event.id).reduce((s, l) => s + l.amount, 0)
+              : p.expenses
+                  .filter((l) => l.sourceId === event.id)
+                  .reduce((s, l) => s + l.requested, 0)),
+          0,
+        )
+      : null;
   const typeOptions: { value: string; label: string; hint?: string }[] =
     kind === "income"
       ? incomeTypeOptions(ctx.household.location.country, event as IncomeEvent)
       : EXPENSE_TYPES.map((t) => ({ value: t.value, label: t.label }));
-  const rangeEnd = end === null ? "never ends" : formatMonthIndex(end, f.locale);
+  const rangeEnd = end === null ? "never ends" : formatMonthIndex(end - 1, f.locale);
   const yrCurrency = eventCurrency(event, plan.income) ?? f.currency;
-  const figure = rejected ? " · Invalid" : yr ? ` · ${f.moneyIn(yr, yrCurrency)} a year` : "";
+  const figure =
+    event.recurrence || (months !== null && months < 12)
+      ? ""
+      : rejected
+        ? " · Invalid"
+        : yr
+          ? ` · ${f.moneyIn(yr, yrCurrency)} a year`
+          : "";
   const timing =
     start !== null && tctx
       ? once
-        ? `Once, ${describeMonth(start, tctx, f.locale)}`
+        ? `${event.recurrence ? "First payment" : "Once"}, ${describeMonth(start, tctx, f.locale)}`
         : `${formatMonthIndex(start, f.locale)} → ${rangeEnd}${figure}`
       : "Timing resolves when simulated";
   const careRise = isCareExpense(kind, event.type);
@@ -986,7 +1024,11 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
               : undefined)
           }
           hint={
-            !rejected && yr !== null && (event.frequency !== "yearly" || event.type === "hourly")
+            !rejected &&
+            !event.recurrence &&
+            (months === null || months >= 12) &&
+            yr !== null &&
+            (event.frequency !== "yearly" || event.type === "hourly")
               ? `≈ ${f.moneyIn(yr, yrCurrency)} a year`
               : undefined
           }
@@ -1174,10 +1216,106 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
       />
     </>
   );
-  const fWarning = (
+  const fTimingDetails = (
     <>
-      {start !== null && end !== null && end <= start && !once ? (
-        <p className="text-[12px] text-warning">Ends before it starts, so it never runs.</p>
+      {months !== null && months <= 0 ? (
+        <p role="alert" className="text-[12px] text-warning">
+          No active months. Move the end later or include the end month.
+        </p>
+      ) : months !== null && months < 12 && event.frequency === "yearly" ? (
+        <p role="alert" className="text-[12px] text-warning">
+          This yearly rate is prorated for {months} of 12 months. Choose Once for the full amount.
+        </p>
+      ) : !once && end !== null ? (
+        <p className="text-[12px] text-ink-3">
+          Last active month{event.recurrence ? " of the first period" : ""} · {rangeEnd}
+        </p>
+      ) : null}
+      {event.type !== "hourly" && !pb && !(once && event.recurrence?.yearsBetween === 1) ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() =>
+            patch(
+              {
+                frequency: "once",
+                range: { ...event.range, end: { kind: "never" }, endInclusive: false },
+                recurrence: {
+                  yearsBetween: 1,
+                  scalingRate: event.recurrence?.scalingRate ?? 0,
+                  keepLast: false,
+                  until:
+                    event.recurrence?.until ??
+                    (event.range.end.kind === "never" || once || months === null || months <= 12
+                      ? { kind: "planEnd", offsetMonths: 0 }
+                      : event.range.end),
+                },
+              },
+              "Set yearly lump sum",
+            )
+          }
+        >
+          Yearly lump sum
+        </Button>
+      ) : null}
+      {repeat && start !== null && repeat.lastStart !== null ? (
+        <div className="text-[12px] text-ink-2">
+          {once && event.recurrence?.yearsBetween === 1 && event.range.start.kind !== "never" ? (
+            <FormField label="Number of payments">
+              {(fid) => (
+                <NumberInput
+                  id={fid}
+                  decimals={0}
+                  value={repeat.occurrences}
+                  onValueChange={(n) => {
+                    const ref = event.range.start;
+                    if (
+                      n === null ||
+                      n < 1 ||
+                      !Number.isInteger(n) ||
+                      ref.kind === "never" ||
+                      !event.recurrence ||
+                      ref.offsetMonths + n * 12 > 1200
+                    )
+                      return;
+                    patch(
+                      {
+                        recurrence: {
+                          ...event.recurrence,
+                          until: { ...ref, offsetMonths: ref.offsetMonths + n * 12 },
+                        },
+                      },
+                      "Edit payment count",
+                      "count",
+                    );
+                  }}
+                />
+              )}
+            </FormField>
+          ) : null}
+          <p>
+            {repeat.occurrences} scheduled {once ? "payments" : "periods"} · {repeat.intervalMonths}{" "}
+            months between starts
+          </p>
+          {repeat.occurrences > 1 ? (
+            <p>
+              Next payment {formatMonthIndex(start + repeat.intervalMonths, f.locale)} · Final{" "}
+              {once ? "payment" : "start"} {formatMonthIndex(repeat.lastStart, f.locale)}
+            </p>
+          ) : null}
+          {nominalTotal !== null ? (
+            <p>
+              Projected {kind === "income" ? "receipts" : "costs"} in future money ·{" "}
+              {f.moneyIn(nominalTotal, draftCurrency)}
+            </p>
+          ) : null}
+          {event.amount.basis === "real" && !event.growFromToday ? (
+            <p>
+              Each repeat converts today’s amount at that date’s prices, even with no annual growth.
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </>
   );
@@ -1187,7 +1325,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
         <SpendingSection event={event as ExpenseEvent} patch={patch} issues={issues} />
       ) : null}
 
-      {!once ? (
+      {!once || event.recurrence ? (
         <FormSection title="Change over time">
           <ChangeEditor
             help={HELP.change}
@@ -1237,7 +1375,15 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
         {event.recurrence ? (
           <>
             <FieldGrid>
-              <FormField label="Years between" error={issues.get("recurrence.yearsBetween")}>
+              <FormField
+                label="Years between"
+                help={
+                  once
+                    ? "Time from one payment to the next."
+                    : "Gap after one period ends and before the next begins."
+                }
+                error={issues.get("recurrence.yearsBetween")}
+              >
                 {(fid) => (
                   <NumberInput
                     id={fid}
@@ -1275,6 +1421,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
             </FieldGrid>
             <DateRefField
               label="Repeat until"
+              help="No new payment starts in or after this month."
               value={event.recurrence.until}
               onChange={(until) =>
                 patch({ recurrence: { ...event.recurrence!, until } }, "Edit repeat")
@@ -1364,7 +1511,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
             {pb ? null : <FieldGrid>{fCurrency}</FieldGrid>}
             {fStart}
             {!once ? fEnd : null}
-            {fWarning}
+            {fTimingDetails}
           </FormSection>
           <MoreOptions changed={changed.length} forceOpen={hiddenHasError(issues, shown)}>
             <FormSection title="Type and owner">
@@ -1421,7 +1568,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
                 {fEndInclusive}
               </>
             ) : null}
-            {fWarning}
+            {fTimingDetails}
           </FormSection>
 
           {fRest}

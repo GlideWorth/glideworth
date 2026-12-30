@@ -10,6 +10,7 @@
  */
 import {
   type Actor,
+  ENGINE_VERSION,
   financesPosition,
   type FinancesPosition,
   financialIndependence,
@@ -19,7 +20,7 @@ import {
   type ProjectionResult,
   PatchOp,
 } from "@glideworth/core";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { allows, type Principal, type Scope } from "../auth.js";
 import { ApiError, describeError } from "../errors.js";
@@ -40,10 +41,12 @@ import {
   compactProjection,
   compactYearNarrative,
   type Detail,
+  FUNDING_CHECK,
   outcomeOf,
   planViewContext,
   roundMoney,
 } from "../views.js";
+import { GlideworthMcpServer } from "./tool-errors.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
 import {
@@ -182,7 +185,7 @@ type Extra = {
 export function createMcpServer(ctx: McpContext): McpServer {
   const { services } = ctx;
   const actor: Actor = ctx.actor ?? { kind: "mcp", label: "mcp" };
-  const server = new McpServer(
+  const server = new GlideworthMcpServer(
     { name: "glideworth", version: "1.1.0" },
     { instructions: SERVER_INSTRUCTIONS },
   );
@@ -514,8 +517,23 @@ export function createMcpServer(ctx: McpContext): McpServer {
       >;
       // A solver result has its own `status` (converged / max-evaluations...): keep it, as `solverStatus`.
       const { status: solverStatus, ...rest } = body;
+      const current = services.plans.tryGet(job.planId);
+      const stale =
+        !current ||
+        current.version !== job.planVersion ||
+        (job.provenance
+          ? job.provenance.engineVersion !== ENGINE_VERSION ||
+            job.provenance.householdVersion !== services.households.get(current.householdId).version
+          : null);
       return {
         ...rest,
+        planId: job.planId,
+        planVersion: job.planVersion,
+        ...job.provenance,
+        stale,
+        ...(job.kind === "monte-carlo" || job.kind === "historical"
+          ? { fundingCheck: FUNDING_CHECK }
+          : {}),
         jobId: job.id,
         status: job.status,
         cached: job.cached,
@@ -708,7 +726,10 @@ export function createMcpServer(ctx: McpContext): McpServer {
           version: p.version,
           isMain: p.isMain,
           status: p.status,
-          ...(p.lineage ? { branchOf: p.lineage.parentPlanId } : {}),
+          startingConditions: p.startingConditions.kind,
+          ...(p.lineage
+            ? { branchOf: p.lineage.parentPlanId, parentVersion: p.lineage.parentVersion }
+            : {}),
           ...(p.description ? { description: p.description } : {}),
         })),
     );
@@ -978,6 +999,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
           outcome = {
             ...outcomeOf(run.result),
             success: run.result.summary.success,
+            fundingCheck: FUNDING_CHECK,
             financialIndependence: {
               year: fi.year,
               month: fi.byYear ? null : fi.month,
@@ -1395,8 +1417,8 @@ export function createMcpServer(ctx: McpContext): McpServer {
             body.accountIds = accountIds;
           if (kind === "safe-withdrawal-rate" && years !== undefined) body.years = years;
           for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
-          if (trials) body.monteCarlo = { trials };
         }
+        if (trials) body.monteCarlo = { trials };
         const job = services.sim.startSolver(kind, planId, body as never, actor);
         const done = await awaitJob(job, wait, extra);
         const text = jobOut(done, detail);

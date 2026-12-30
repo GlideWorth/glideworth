@@ -218,6 +218,38 @@ describe("the timeline with the sample households", () => {
     expect(h("Tiny")).toBe(MIN_BAR);
   });
 
+  it.each(["once", "monthly"] as const)(
+    "draws ten annual receipts for %s and opens the same event",
+    (frequency) => {
+      const doc = createSampleDocument();
+      const plan = doc.plans.find((p) => p.isMain)!;
+      const e = plan.income[0]!;
+      const date = (date: string) => ({ kind: "date" as const, date, offsetMonths: 0 });
+      Object.assign(e, {
+        name: "Receipts",
+        frequency,
+        amount: { value: 1200, basis: "nominal" },
+        change: { kind: "none" },
+        range: { start: date("2027-01"), end: date("2027-02"), endInclusive: false },
+        recurrence: {
+          yearsBetween: frequency === "once" ? 1 : 11 / 12,
+          scalingRate: 0,
+          until: date("2037-01"),
+          keepLast: false,
+        },
+      });
+      const { onOpen } = renderTimeline(doc);
+      const dots = screen
+        .getAllByTestId("timeline-dot")
+        .filter((d) => d.textContent?.includes("Receipts"));
+      expect(dots).toHaveLength(10);
+      expect(dots[9]!.getAttribute("aria-label")).toContain("2036");
+      expect(dots[0]!.textContent).not.toContain("/mo");
+      fireEvent.click(dots[9]!);
+      expect(onOpen).toHaveBeenCalledWith({ kind: "income", id: e.id });
+    },
+  );
+
   it("shows one-off items as labelled dots that open their form", () => {
     const { plan, onOpen } = renderTimeline(createSampleDocument());
     const once = plan.expenses.find((e) => e.frequency === "once")!;

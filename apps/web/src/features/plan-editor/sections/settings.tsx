@@ -183,7 +183,7 @@ export function AssumptionsSection() {
             </FormField>
             <FormField
               label="Benefit increases vs inflation"
-              help="Government benefits (State Pension, Social Security) rise with inflation plus this. Negative models less generous uprating."
+              help="Adds to the rate above inflation for benefits set to grow with inflation. It has no effect on flat amounts or pensions with triple lock."
             >
               {(id) => (
                 <PercentInput

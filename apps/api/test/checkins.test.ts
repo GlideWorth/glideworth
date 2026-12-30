@@ -60,7 +60,10 @@ function make(extra: Parameters<typeof setup>[0] = {}) {
   return h;
 }
 // the fake clock is injected through the service options after construction
-const useClock = () => {
+// fakeSimulate projects 2026, then skips to 2036. Keep comparisons within a projected year.
+const projectionDate = Date.UTC(2026, 10, 1);
+const useClock = (start = clock) => {
+  clock = start;
   (h.services.checkins as any).opts.now = () => clock;
 };
 const edit = (value: number) =>
@@ -85,7 +88,7 @@ const checkin = async () => {
 describe("a check-in", () => {
   it("stores the success rate, FI year and net worth versus plan as a time series", async () => {
     make();
-    useClock();
+    useClock(projectionDate);
     const a = await checkin();
     expect(a.previous).toBeNull();
     expect(a.changes).toEqual([]); // no baseline yet: nothing to compare
@@ -199,7 +202,7 @@ describe("a check-in", () => {
 
   it("flags net worth that is behind what the last check-in projected", async () => {
     make();
-    useClock();
+    useClock(projectionDate);
     await checkin();
     // the household loses most of its balances
     h.ctx.sqlite

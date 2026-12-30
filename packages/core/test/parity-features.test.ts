@@ -91,6 +91,75 @@ describe("multi-currency", () => {
     expect(d.closingOriginal).toBeCloseTo(1_000, 6);
   });
 
+  it("keeps a fixed foreign pension flat in source currency across mid-year starts and FX drift", () => {
+    const input = sim({
+      location: { country: "IE" },
+      births: ["1960-05", "1961-09"],
+      inflation: 0.08,
+      finances: { fxRates: [{ from: "GBP", to: "EUR", rate: 1.2, annualDrift: 0.04 }] },
+      plan: {
+        income: ["a", "b"].map((owner, i) => ({
+          id: owner + "-pension",
+          owner,
+          name: "Pension",
+          type: "state-pension",
+          country: "GB",
+          currency: "GBP",
+          amount: { value: 500 + i * 100, basis: "nominal" },
+          frequency: "monthly",
+          change: { kind: "none" },
+          growFromToday: false,
+          deferral: { kind: "none" },
+          range: { start: { kind: "date", date: i ? "2027-09" : "2027-05" }, end: always.end },
+        })),
+      },
+    });
+    input.household.currency = "EUR";
+    const result = simulate(input);
+    for (const [i, p] of result.periods.entries()) {
+      for (const [owner, monthly, offset] of [
+        ["a", 500, 4],
+        ["b", 600, 8],
+      ] as const) {
+        const line = p.income.find((l) => l.sourceId === owner + "-pension")!;
+        const months = i === 0 ? 12 - offset : 12;
+        const euros = monthly * months * 1.2 * 1.04 ** (i || offset / 12);
+        expect(line.amount).toBeCloseTo(euros, 6);
+        expect(toBasis(line.amount, p, "real", "flow")).toBeCloseTo(euros / 1.08 ** i, 6);
+        expect(line.currency).toBe("GBP");
+        expect(line.amountOriginal).toBeCloseTo(monthly * months, 6);
+      }
+    }
+  });
+
+  it("totals foreign receipts at their own rates when two occurrences fall in one year", () => {
+    const result = simulate(
+      sim({
+        years: 1,
+        finances: { fxRates: fx },
+        plan: {
+          income: [
+            {
+              id: "gift",
+              name: "Gift",
+              owner: "me",
+              type: "other",
+              frequency: "once",
+              amount: { value: 100, basis: "nominal" },
+              currency: "USD",
+              change: { kind: "none" },
+              range: always,
+              recurrence: { yearsBetween: 0.5, scalingRate: 0.1, until: always.end },
+            },
+          ],
+        },
+      }),
+    );
+    const line = result.periods[0]!.income[0]!;
+    expect(line.amount).toBeCloseTo(100 * 0.8 + 110 * 0.8 * Math.sqrt(0.9), 6);
+    expect(line.amountOriginal).toBeCloseTo(210, 6);
+  });
+
   it("a currency without an FX rate is a scenario error", () => {
     expect(() =>
       simulate(

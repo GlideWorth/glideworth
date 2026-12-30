@@ -6,6 +6,16 @@ import type { UserSettings } from "../schema/progress-settings.js";
 import type { ValueBasis } from "../schema/primitives.js";
 import { type PeriodResult, type ProjectionResult, toBasis } from "./types.js";
 
+/** Closing balances of open cash accounts whose withdrawal rules permit access in this period. */
+export function withdrawableCash(p: PeriodResult, basis: ValueBasis): number {
+  const cash = p.accounts.reduce(
+    (sum, a) =>
+      a.category === "cash" && a.open !== false && a.withdrawable ? sum + a.closing : sum,
+    0,
+  );
+  return toBasis(cash, p, basis, "stock");
+}
+
 // ------------------------------------------------------------------------------------ spending
 
 /** Which items count as spending (UserSettings.spending / SimulationOptions.spendingDefinition). */

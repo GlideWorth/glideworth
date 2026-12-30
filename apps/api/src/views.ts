@@ -22,6 +22,7 @@ import {
   type StrategyMetricsMatrix,
   type ValueBasis,
   warningText,
+  withdrawableCash,
   type YearNarrative,
 } from "@glideworth/core";
 import type { z } from "zod";
@@ -151,6 +152,40 @@ export function outcomeOf(
   };
 }
 
+/** Summary traces distinguish liquidation from scheduled sales, even at zero net proceeds.
+ * A recurring asset can be sold and bought again, so report final ownership independently. */
+function endingRealAssets(result: ProjectionResult) {
+  const sales = new Map<
+    string,
+    { reason: string; periodStartMonth: string; periodEndMonth: string }
+  >();
+  for (const entry of result.trace) {
+    if (entry.code !== "ASSET_SOLD" && entry.code !== "ASSET_LIQUIDATED") continue;
+    const assetId = entry.refs[0];
+    const period = result.periods[entry.periodIndex];
+    if (!assetId || !period) continue;
+    sales.set(assetId, {
+      reason:
+        entry.code === "ASSET_LIQUIDATED"
+          ? "liquidation"
+          : entry.data?.reason === "recurrence"
+            ? "recurrence"
+            : "scheduled",
+      periodStartMonth: period.startMonth,
+      periodEndMonth: formatMonth(parseMonth(period.startMonth) + period.months - 1),
+    });
+  }
+  const last = result.periods.at(-1);
+  return last
+    ? last.realAssets.map(({ assetId, owned, equity }) => ({
+        assetId,
+        owned,
+        equityReal: inBasis(equity, last, "real", "stock"),
+        lastSale: sales.get(assetId) ?? null,
+      }))
+    : [];
+}
+
 /** Deterministic observations only. Metric triggers and cash are measured at period end. */
 export function scenarioOutcome(
   plan: Plan,
@@ -224,6 +259,9 @@ export function scenarioOutcome(
     firstShortfallYear: result.summary.firstShortfallYear,
     firstShortfallReal,
     totalShortfallReal: totalShortfall,
+    basis: "real",
+    resolution: result.meta.resolution,
+    cashIncludesRestricted: true,
     cashYears,
     fundingCheck: FUNDING_CHECK,
     cashWindow: {
@@ -235,6 +273,9 @@ export function scenarioOutcome(
     },
     minimumPeriodEndCash: minimum,
     endingMonth: result.meta.endMonth,
+    endingCashReal: last ? inBasis(last.totals.cash, last, "real", "stock") : null,
+    endingWithdrawableCashReal: last ? withdrawableCash(last, "real") : null,
+    endingRealAssets: endingRealAssets(result),
     endingLiquidNetWorthReal: last
       ? inBasis(last.totals.liquidNetWorth, last, "real", "stock")
       : null,
@@ -391,6 +432,7 @@ type DateLike = { kind: string; [k: string]: unknown };
 
 /** What a summary needs to name things and resolve dates: people's birth months, finance names by id. */
 export interface PlanViewContext {
+  country?: string;
   currency?: string;
   people?: readonly { id: string; birthMonth: string }[];
   /** Account / real asset / debt names by id (core `financeNames`). */
@@ -399,10 +441,15 @@ export interface PlanViewContext {
 
 /** The summary context of a household record: its currency, people and finance names. */
 export function planViewContext(rec: {
-  household: { currency: string; people: readonly { id: string; birthMonth: string }[] };
+  household: {
+    location: Household["location"];
+    currency: string;
+    people: readonly { id: string; birthMonth: string }[];
+  };
   finances: Parameters<typeof financeNames>[0];
 }): PlanViewContext {
   return {
+    country: rec.household.location.country,
     currency: rec.household.currency,
     people: rec.household.people,
     names: financeNames(rec.finances),
@@ -507,7 +554,18 @@ function eventTiming(e: Evt, ctx: PlanViewContext) {
   };
 }
 
-const evt = (ctx: PlanViewContext) => (e: Evt) => ({
+// Keep compact reads small by stating common real-event defaults once. Always show the
+// full pair on state pensions, nominal quotes and repeats, even when both are defaults.
+function eventGrowth(e: Evt) {
+  if (e.type === "state-pension" || e.recurrence || e.amount.basis === "nominal")
+    return { change: e.change, growFromToday: e.growFromToday };
+  return {
+    change: e.change.kind === "inflation" && e.change.plus === 0 ? undefined : e.change,
+    growFromToday: e.growFromToday ? undefined : false,
+  };
+}
+
+const evt = (ctx: PlanViewContext, benefitColaModifier: number) => (e: Evt) => ({
   currency: e.currency ?? ctx.currency,
   id: e.id,
   name: e.name,
@@ -515,7 +573,27 @@ const evt = (ctx: PlanViewContext) => (e: Evt) => ({
   owner: e.owner,
   amount: `${e.currency ? e.currency + " " : ""}${e.amount.value} ${e.amount.basis}/${e.frequency}`,
   enabled: e.enabled,
-  ...(e.recurrence ? { change: e.change, growFromToday: e.growFromToday } : {}),
+  ...eventGrowth(e),
+  changeLimit: e.changeLimit,
+  inflationCategory: e.inflationCategory,
+  ...("partTime" in e && e.partTime
+    ? { partTime: { share: e.partTime.share, ...describeRange(e.partTime.range, ctx) } }
+    : {}),
+  ...("survivorShare" in e ? { survivorShare: e.survivorShare } : {}),
+  ...("country" in e ? { country: e.country } : {}),
+  ...(e.type === "state-pension"
+    ? {
+        country: e.country ?? ctx.country,
+        countrySource: e.country ? "event" : "household",
+        deferral: e.deferral ?? { kind: "auto" },
+        tripleLock: e.tripleLock ?? null,
+        uprating: e.tripleLock
+          ? "tripleLock"
+          : e.change.kind === "inflation" && benefitColaModifier !== 0
+            ? "change+benefitColaModifier"
+            : "change",
+      }
+    : {}),
   ...eventTiming(e, ctx),
   ...(e.enabled === false ? { disabled: true } : {}),
 });
@@ -598,6 +676,7 @@ export function compactPlan(plan: Plan, ctx: PlanViewContext = {}) {
       ...ctx.names,
     },
   };
+  const eventView = evt(extra, plan.assumptions.benefitColaModifier);
   return {
     id: plan.id,
     name: plan.name,
@@ -617,8 +696,9 @@ export function compactPlan(plan: Plan, ctx: PlanViewContext = {}) {
       ...(m.personId ? { personId: m.personId } : {}),
       criteria: m.criteria.length,
     })),
-    income: plan.income.map(evt(extra)),
-    expenses: plan.expenses.map(evt(extra)),
+    eventDefaults: { change: { kind: "inflation", plus: 0 }, growFromToday: true },
+    income: plan.income.map(eventView),
+    expenses: plan.expenses.map(eventView),
     // In waterfall order: priority 1 is funded first.
     flows: plan.flows.map((f, i) => flowView(f, i + 1, extra)),
     leftover:
@@ -627,6 +707,15 @@ export function compactPlan(plan: Plan, ctx: PlanViewContext = {}) {
         : `save to ${plan.leftover.accountId ? (extra.names?.[plan.leftover.accountId] ?? plan.leftover.accountId) : "the first cash account"}`,
     assumptions: {
       inflation: plan.assumptions.inflation,
+      benefitColaModifier: plan.assumptions.benefitColaModifier || undefined,
+      yearAlignment:
+        plan.assumptions.yearAlignment.kind === "calendar"
+          ? undefined
+          : plan.assumptions.yearAlignment,
+      fxRates: plan.assumptions.fxRates,
+      inflationCategories: plan.assumptions.inflationCategories?.length
+        ? plan.assumptions.inflationCategories
+        : undefined,
       end: plan.assumptions.end,
     },
     monteCarlo: {

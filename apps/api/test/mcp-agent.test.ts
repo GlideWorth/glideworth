@@ -3,6 +3,7 @@
  * to recover, compact solver and Monte Carlo outputs (with failure analysis), guards against mixing
  * households, and the six end-to-end tasks an agent is expected to complete using tools alone.
  */
+import { GlideworthDocument, SCHEMA_VERSION } from "@glideworth/core";
 import { createUkSampleDocument } from "@glideworth/core/samples";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -82,6 +83,229 @@ describe("foreign currency", () => {
         (f: Json) => f.code === "FREQUENCY_SUSPICIOUS" && f.refs.includes(salary.id),
       ),
     ).toBe(false);
+  });
+});
+
+describe("state pension assumptions", () => {
+  const date = (date: string) => ({ kind: "date" as const, date });
+  const pension = (owner: string, start: string, value: number) => ({
+    id: "pension-" + owner,
+    name: "Pension " + owner,
+    owner,
+    type: "state-pension",
+    country: "GB",
+    amount: { value, basis: "nominal" },
+    currency: "GBP",
+    frequency: "monthly",
+    change: { kind: "none" },
+    growFromToday: false,
+    range: { start: date(start), end: { kind: "planEnd" } },
+  });
+
+  async function pensions(indexed = false) {
+    h = setup({ realEngine: true, seed: false });
+    const doc = GlideworthDocument.parse({
+      app: "glideworth",
+      schemaVersion: SCHEMA_VERSION,
+      household: {
+        id: "pair",
+        name: "Sample pair",
+        planningMode: "couple",
+        location: { country: "IE" },
+        currency: "EUR",
+        locale: "en-IE",
+        people: [
+          { id: "a", role: "primary", name: "A", birthMonth: "1961-05" },
+          { id: "b", role: "partner", name: "B", birthMonth: "1961-09" },
+        ],
+      },
+      finances: {
+        asOf: "2027-01",
+        accounts: [{ id: "cash", name: "Cash", owner: "joint", type: "cash", balance: 0 }],
+        realAssets: [
+          {
+            id: "flat",
+            name: "Flat",
+            type: "rental-property",
+            owner: "joint",
+            currentValue: 50000,
+            behaviour: {
+              appreciation: { kind: "none" },
+              sale: { at: date("2028-07"), brokerFeeRate: 0 },
+              rental: {
+                enabled: true,
+                income: { kind: "amountPerMonth", amount: { value: 200, basis: "nominal" } },
+              },
+            },
+          },
+        ],
+      },
+      plans: [
+        {
+          id: "pair-plan",
+          name: "Pensions",
+          householdId: "pair",
+          isMain: true,
+          tax: { mode: "flat", flat: { ordinary: 0, capitalGains: 0, dividends: 0, local: 0 } },
+          assumptions: {
+            end: { kind: "ref", ref: date("2031-01") },
+            inflation: { kind: "fixed", rate: 0 },
+            cashReturn: { kind: "fixed", rate: 0 },
+            benefitColaModifier: 0.02,
+            fxRates: [{ from: "GBP", to: "EUR", rate: 1.2 }],
+          },
+          income: [
+            {
+              ...pension("a", "2028-05", 500),
+              ...(indexed
+                ? {
+                    change: { kind: "inflation", plus: 0.01 },
+                    growFromToday: true,
+                    changeLimit: { max: 900, basis: "nominal" },
+                  }
+                : {}),
+            },
+            {
+              ...pension("b", "2028-09", 600),
+              deferral: { kind: "none" },
+              ...(indexed
+                ? {
+                    country: undefined,
+                    change: { kind: "inflation", plus: 0.01 },
+                    tripleLock: { earningsPremium: 0.04, floor: 0.05 },
+                  }
+                : {}),
+            },
+            {
+              id: "support",
+              name: "Support",
+              type: "other",
+              owner: "joint",
+              frequency: "monthly",
+              amount: { value: 100, basis: "nominal" },
+              change: { kind: "none" },
+              range: { start: { kind: "planStart" }, end: date("2028-04") },
+            },
+          ],
+        },
+      ],
+    });
+    h.services.households.importDocument(doc, { kind: "system", label: "test" });
+    return connect(false);
+  }
+
+  it("shows the actual monthly settings in both compact reads and preserves the saved assumptions across delays", async () => {
+    const c = await pensions();
+    const saved = await call(c, "get_plan", { detail: "full" });
+    const summary = await call(c, "get_plan_summary");
+    const compact = await call(c, "get_plan");
+    expect(compact.income).toEqual(summary.plan.income);
+    expect(compact.income[0]).toMatchObject({
+      owner: "a",
+      amount: "GBP 500 nominal/monthly",
+      currency: "GBP",
+      from: "2028-05",
+      change: { kind: "none" },
+      growFromToday: false,
+      country: "GB",
+      countrySource: "event",
+      deferral: { kind: "auto" },
+      tripleLock: null,
+      uprating: "change",
+    });
+    expect(compact.income[1]).toMatchObject({ from: "2028-09", deferral: { kind: "none" } });
+    expect(compact.income[2]).toMatchObject({
+      currency: "EUR",
+      change: { kind: "none" },
+      growFromToday: true,
+    });
+    expect(saved.income[0].deferral).toBeUndefined();
+    const later = {
+      op: "replace",
+      path: "/income/[id=pension-a]/range/start/date",
+      value: "2029-05",
+    };
+    const batch = await call(c, "preview_scenarios", {
+      scenarios: [
+        {
+          name: "Policy delay",
+          ops: [
+            later,
+            { op: "add", path: "/income/[id=pension-a]/deferral", value: { kind: "none" } },
+          ],
+        },
+        { name: "Voluntary deferral", ops: [later] },
+      ],
+    });
+    expect(batch.baseline.endNetWorthReal).toBeCloseTo(summary.outcome.endNetWorthReal);
+    // Twelve missing GBP payments, no growth or tax. Voluntary deferral uses the existing country hook.
+    expect(batch.scenarios[0].deltaEndNetWorthReal).toBeCloseTo(-12 * 500 * 1.2);
+    expect(batch.scenarios[1].endNetWorthReal).toBeGreaterThan(batch.scenarios[0].endNetWorthReal);
+    expect(await call(c, "get_plan", { detail: "full" })).toEqual(saved);
+  });
+
+  it("reports the benefit modifier and triple lock precedence, including growth before or only after start", async () => {
+    const c = await pensions(true);
+    const { plan } = await call(c, "get_plan_summary");
+    expect(plan.assumptions).toMatchObject({
+      benefitColaModifier: 0.02,
+      fxRates: [{ from: "GBP", to: "EUR", rate: 1.2, annualDrift: 0 }],
+    });
+    expect(plan.income[0]).toMatchObject({
+      change: { kind: "inflation", plus: 0.01 },
+      growFromToday: true,
+      changeLimit: { max: 900, basis: "nominal" },
+      uprating: "change+benefitColaModifier",
+    });
+    expect(plan.income[1]).toMatchObject({
+      country: "IE",
+      countrySource: "household",
+      growFromToday: false,
+      change: { kind: "inflation", plus: 0.01 },
+      tripleLock: { earningsPremium: 0.04, floor: 0.05 },
+      uprating: "tripleLock",
+    });
+    for (const year of [2028, 2029]) {
+      const { inflows } = await call(c, "explain_year", { year, basis: "nominal", detail: "full" });
+      const amount = (id: string) => inflows.find((l: Json) => l.refId === id).amount;
+      expect(amount("pension-a")).toBeCloseTo(
+        500 * 1.2 * (year === 2028 ? 8 * 1.03 ** (16 / 12) : 12 * 1.03 ** 2),
+      );
+      expect(amount("pension-b")).toBeCloseTo(
+        600 * 1.2 * (year === 2028 ? 4 : 12 * 1.05 ** (4 / 12)),
+      );
+    }
+  });
+
+  it("ends support before either pension and rent at sale, even within the same annual period", async () => {
+    const c = await pensions();
+    const table = await call(c, "simulate_plan", { basis: "nominal", series: ["income"] });
+    expect(table.meta).toMatchObject({ currency: "EUR", basis: "nominal" });
+    const partial = (8 * 500 + 4 * 600) * 1.2;
+    const full = 12 * (500 + 600) * 1.2;
+    expect(table.years.map((p: Json) => p.income)).toEqual([
+      3600,
+      300 + 1200 + partial,
+      full,
+      full,
+    ]);
+    for (const year of [2027, 2028, 2029]) {
+      const { inflows } = await call(c, "explain_year", { year, basis: "nominal", detail: "full" });
+      const amounts = Object.fromEntries(inflows.map((l: Json) => [l.refId, l.amount]));
+      expect(amounts).toEqual(
+        year === 2027
+          ? { support: 1200, "rental:flat": 2400 }
+          : year === 2028
+            ? {
+                support: 300,
+                "rental:flat": 1200,
+                "asset-sale:flat": 50000,
+                "pension-a": 4800,
+                "pension-b": 2880,
+              }
+            : { "pension-a": 7200, "pension-b": 8640 },
+      );
+    }
   });
 });
 
@@ -344,6 +568,11 @@ describe("the six agent tasks, using tools alone", () => {
     const s = await call(c, "get_plan_summary");
     expect(Object.keys(s)).toEqual(expect.arrayContaining(["plan", "finances", "outcome"]));
     expect(JSON.stringify(s).length).toBeLessThan(7000);
+    expect(s.plan.eventDefaults).toEqual({
+      change: { kind: "inflation", plus: 0 },
+      growFromToday: true,
+    });
+    expect(s.plan.income[0].change).toEqual({ kind: "inflation", plus: 0.01 });
     expect(s.outcome.years.length).toBeGreaterThan(3);
   });
 
@@ -439,6 +668,143 @@ describe("the six agent tasks, using tools alone", () => {
 });
 
 describe("named scenarios", () => {
+  it("distinguishes locked cash, investments and actual property sales across read-only previews", async () => {
+    h = setup({ realEngine: true, seed: false });
+    const date = (date: string) => ({ kind: "date", date });
+    const zero = { kind: "fixed", rate: 0 };
+    const doc = GlideworthDocument.parse({
+      app: "glideworth",
+      schemaVersion: SCHEMA_VERSION,
+      household: {
+        id: "sample",
+        name: "Sample",
+        planningMode: "individual",
+        location: { country: "IE" },
+        currency: "EUR",
+        locale: "en-IE",
+        people: [{ id: "a", role: "primary", name: "A", birthMonth: "1980-01" }],
+      },
+      finances: {
+        asOf: "2027-01",
+        accounts: [
+          { id: "cash", name: "Cash", owner: "a", type: "cash", balance: 1000 },
+          {
+            id: "reserve",
+            name: "Reserve",
+            owner: "a",
+            type: "cash",
+            balance: 4000,
+            behaviour: { withdrawals: { kind: "never" } },
+          },
+          { id: "shares", name: "Shares", owner: "a", type: "taxable", balance: 3000 },
+        ],
+        realAssets: [
+          {
+            id: "home",
+            name: "House",
+            type: "house",
+            owner: "a",
+            currentValue: 20000,
+            behaviour: { appreciation: { kind: "none" }, liquidateIfNeeded: true },
+          },
+        ],
+      },
+      plans: [
+        {
+          id: "home-plan",
+          name: "Home",
+          householdId: "sample",
+          isMain: true,
+          tax: { mode: "flat", flat: { ordinary: 0, capitalGains: 0, dividends: 0, local: 0 } },
+          assumptions: {
+            end: { kind: "ref", ref: date("2028-07") },
+            inflation: { kind: "fixed", rate: 0.1 },
+            cashReturn: zero,
+            stockReturn: zero,
+            dividendYield: zero,
+          },
+          realAssetSettings: { home: { sale: { at: date("2028-03"), brokerFeeRate: 0 } } },
+          expenses: [
+            {
+              id: "bill",
+              type: "living",
+              name: "Bill",
+              owner: "a",
+              frequency: "once",
+              change: { kind: "none" },
+              amount: { value: 100, basis: "nominal" },
+              range: { start: date("2028-02"), end: { kind: "planEnd" } },
+            },
+          ],
+        },
+      ],
+    });
+    h.services.households.importDocument(doc, { kind: "system", label: "test" });
+    const c = await connect(false);
+    const saved = await call(c, "get_plan", { detail: "full" });
+    const removeSale = { op: "remove", path: "/realAssetSettings/home/sale" };
+    const scenarios = [
+      { name: "Keep house", ops: [removeSale] },
+      {
+        name: "Need cash",
+        ops: [removeSale, { op: "replace", path: "/expenses/0/amount/value", value: 5000 }],
+      },
+    ];
+    const {
+      baseline,
+      scenarios: [held, forced],
+    } = await call(c, "preview_scenarios", { cashYears: 1, scenarios });
+    const index = 1.1 ** 1.5;
+    expect(baseline).toMatchObject({
+      currency: "EUR",
+      basis: "real",
+      resolution: "annual",
+      endingMonth: "2028-06",
+      cashWindow: { throughMonth: "2027-12", observations: 1 },
+      cashIncludesRestricted: true,
+      endingRealAssets: [
+        {
+          assetId: "home",
+          owned: false,
+          equityReal: 0,
+          lastSale: { reason: "scheduled", periodStartMonth: "2028-01", periodEndMonth: "2028-06" },
+        },
+      ],
+    });
+    expect(baseline.minimumPeriodEndCash.valueReal).toBeCloseTo(5000 / 1.1);
+    expect(baseline.endingCashReal).toBeCloseTo(24900 / index);
+    expect(baseline.endingWithdrawableCashReal).toBeCloseTo(20900 / index);
+    expect(held.endingCashReal).toBeCloseTo(4900 / index);
+    expect(held.endingWithdrawableCashReal).toBeCloseTo(900 / index);
+    expect(held.endingLiquidNetWorthReal).toBeCloseTo(3900 / index);
+    expect(held.endNetWorthReal).toBeCloseTo(27900 / index);
+    expect(held.deltaEndNetWorthReal).toBeCloseTo(0);
+    expect(held.endingRealAssets).toEqual([
+      { assetId: "home", owned: true, equityReal: expect.closeTo(20000 / index), lastSale: null },
+    ]);
+    expect(forced.endingRealAssets).toEqual([
+      {
+        assetId: "home",
+        owned: false,
+        equityReal: 0,
+        lastSale: { reason: "liquidation", periodStartMonth: "2028-01", periodEndMonth: "2028-06" },
+      },
+    ]);
+    for (const [i, scenario] of scenarios.entries()) {
+      const single = await call(c, "preview_changes", { cashYears: 1, ops: scenario.ops });
+      expect(single.preview.before).toEqual(baseline);
+      expect([held, forced][i]).toMatchObject(single.preview.after);
+    }
+    const template = await call(c, "preview_changes", {
+      cashYears: 1,
+      templateId: "market-crash",
+      params: { year: 2027 },
+    });
+    expect(template.before).toEqual(baseline);
+    expect(template.after.endingRealAssets).toEqual(baseline.endingRealAssets);
+    expect(await call(c, "get_plan", { detail: "full" })).toEqual(saved);
+  });
+
   it("matches each separate preview from a single unchanged baseline and labels FI scope", async () => {
     h = setup({ realEngine: true });
     const c = await connect(false);

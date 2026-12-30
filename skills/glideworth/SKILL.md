@@ -50,12 +50,53 @@ benefits can carry spending the pot alone would not); when `year` is null, `notR
   call `list_households` or `list_plans` and pass the id.
 - Errors come back as `{ "error": { "code", "message", "hint" } }`. Follow the `hint`.
 
+## Check income and pension assumptions
+
+Separate each person’s accrued entitlement from a conditional maximum that requires future contributions.
+Ask which amount to use for planning. A saved event is an assumption. Never derive an entitlement from
+qualifying years alone or infer uprating or a freeze from residence. Keep the forecast’s date, currency,
+frequency and price basis. State any conversion convention. Glideworth annualises weekly amounts with
+52 weeks. Dividing that annual figure by 12 gives a monthly average, which can differ from a forecast
+using calendar days.
+
+- Check `change` even without `recurrence`. Read omitted growth settings from `eventDefaults`.
+  With `growFromToday` on, growth starts at plan start.
+  Off, it starts at the event start (or plan start if already active). A real amount still converts
+  at the anchor’s prices. Avoid applying growth twice to a future quote.
+- For a fixed future pension in its own currency, use nominal money, `change.kind="none"`, no
+  triple lock and no deferral uplift. Check limits, shares and repeat scaling. The amount can
+  still change in household currency or today’s money. Check plan FX overrides and the starting
+  finances, including any snapshot, with `get_plan` and `detail="full"`.
+- Check `uprating`. Triple lock replaces the change rule. Otherwise `benefitColaModifier` adds to
+  `change.plus` only for inflation-linked state pensions. `countrySource` shows whether the paying
+  country was set on the event or defaulted from the household. Automatic deferral can raise a
+  later claim where modelled. For a policy delay with no bonus, move the start and explicitly set
+  `deferral` to `{"kind":"none"}`. Compare voluntary deferral separately.
+- Before quoting combined income, check enabled streams, owners, start and end months, the sale
+  and rental settings, and the plan’s year alignment. Use `explain_year` with `detail="full"` to
+  match inflows by `refId` in the transition and following years. Use the same period, currency
+  and basis. Support can end before pensions start in the same year. Exclude sale proceeds,
+  never sum non-overlapping monthly rates and never extrapolate a partial year as a full year.
+  Report each person’s income separately from the saved household baseline, temporary scenario
+  outcome and its delta. A preview saves nothing.
+
 ## Compare and present
 
 Use `preview_scenarios` for up to ten named alternatives. Each item in `scenarios` has a distinct `name` and
 an `ops` array applied independently to the original plan. Read FI and retirement by milestone ID and check
 the criteria. Total net worth includes home equity. The FI result can also come from funded years after work stops. A year-only result has no precise month or age. Metric triggers and cash minima use annual period ends.
 The cash window starts at plan start and defaults to five years. Quote the dates in `cashWindow`.
+`minimumPeriodEndCash` includes restricted cash and only samples period ends within that window.
+
+For `preview_scenarios` and `preview_changes`, report the saved household baseline, unsaved alternative
+and difference separately. Quote `endingMonth`, household `currency` and `basis`. `endingCashReal` includes
+restricted balances. `endingWithdrawableCashReal` counts only open cash accounts whose rules permit
+withdrawals that period. `endingLiquidNetWorthReal` can include investments and subtract debts.
+`endNetWorthReal` also reflects property equity. Check `endingRealAssets` by ID and `owned` before
+saying a house was kept. Removing a planned sale can still allow automatic liquidation. `lastSale`
+gives the reason and annual period bounds, never an exact sale date. A recurring purchase can follow
+a sale. An absent asset or an unowned future purchase alone does not establish a sale.
+
 Annual funding pools the year's income and expenses. A late sale or pension can mask an earlier
 unpaid bill. Never promise that cash lasts each month from an annual result. Cash includes restricted
 accounts. Check withdrawal rules before calling a balance spendable. An asset sale transfers value

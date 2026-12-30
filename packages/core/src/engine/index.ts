@@ -19,6 +19,7 @@ export {
   savingsRateOver,
   savingsRateWhileWorking,
   spendingIn,
+  withdrawableCash,
   withdrawalRateOf,
 } from "./metrics.js";
 export { type Phase, PIPELINE } from "./phases.js";

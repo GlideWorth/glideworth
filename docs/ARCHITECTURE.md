@@ -144,7 +144,9 @@ household rows drop the removed person fields when parsed. No SQL migration was 
   foreign holdings (reported inside account `growth` as `fxGain`, inside debt `interest`, and in
   asset value/loan); event amounts convert at the month they are valued. Results are in the base
   currency, with the original-currency detail kept (`closingOriginal`, `valueOriginal`,
-  `requestedOriginal`, `amountOriginal`, `currency`, `fxRate`) and `meta.fxRates`. A table holds one
+  `requestedOriginal`, `amountOriginal`, `currency`, `fxRate`) and `meta.fxRates`. For income events, `amountOriginal` sums the
+  prorated amounts before conversion. Each occurrence uses the exchange rate at its first active
+  month in the period. A table holds one
   rate per currency pair in either direction (`fxPairKey`, `fxRateIssues`); a plan pair replaces the
   household's pair whichever way it is quoted. Display currency
   and locale come from the household, overridable in `UserSettings`. All formatting goes through

@@ -1166,7 +1166,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
   );
   const fGrow = (
     <>
-      {event.amount.basis === "real" ? (
+      {event.amount.basis === "real" || event.type === "state-pension" ? (
         <SwitchField
           label="Grow from today"
           hint={HELP.growFromToday}
@@ -2289,11 +2289,11 @@ function IncomeSpecific({
       <FormSection
         key="sp"
         title="State Pension"
-        description="The UK full new State Pension is £230.25 a week in 2025/26 (£11,973 a year). Check your own forecast on GOV.UK."
+        description="Use your own pension forecast. Check which amount you’ve earned and which depends on future contributions. Choose No uplift for a policy delay or if the amount already includes deferral."
       >
         <SwitchField
           label="Triple lock"
-          hint="Rises each year by the highest of inflation, earnings growth or a floor. Overrides “Change over time”."
+          hint="Uses the highest of plan inflation, earnings growth or a floor. Overrides Change over time and the benefit inflation adjustment. Living abroad does not switch this off."
           checked={!!event.tripleLock}
           onCheckedChange={(on) =>
             s(
@@ -2305,7 +2305,7 @@ function IncomeSpecific({
         <FieldGrid>
           <EnumField<"auto" | "none" | "rate">
             label="If it starts after State Pension age"
-            help="Deferring the new State Pension raises it by 1% for every 9 weeks (about 5.8% a year), if deferred at least 9 weeks. Enter the full amount you would get at State Pension age."
+            help="Automatic uses the paying country’s rules where modelled, defaulting to the household country when unset. Enter the amount before any uplift. Pensions already in payment at plan start receive no extra uplift."
             value={event.deferral?.kind ?? "auto"}
             onChange={(k) =>
               s(
@@ -2325,7 +2325,7 @@ function IncomeSpecific({
               )
             }
             options={[
-              { value: "auto", label: "UK deferral uplift (automatic)" },
+              { value: "auto", label: "Automatic where modelled" },
               { value: "none", label: "No uplift" },
               { value: "rate", label: "My own uplift per year" },
             ]}

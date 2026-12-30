@@ -273,3 +273,18 @@ it("previews a fixed yearly lump sum without resetting the amount or its basis",
     offsetMonths: 120,
   });
 });
+
+it("shows the growth anchor and country-dependent deferral for a nominal state pension", () => {
+  view = "detailed";
+  const pension = {
+    ...newIncome("state-pension", ctx()),
+    country: "DE",
+    amount: { value: 500, basis: "nominal" as const },
+  };
+  editPlan(plan().id, (p) => ({ ...p, income: [...p.income, pension] }), "Add pension");
+  show(<EventSheet kind="income" id={pension.id} onClose={() => {}} />);
+  expect(screen.getByText("Grow from today")).toBeTruthy();
+  expect(screen.getByText(/Automatic where modelled/)).toBeTruthy();
+  expect(screen.queryByText(/UK deferral|2025\/26/)).toBeNull();
+  expect(screen.getByText(/No uplift.*policy delay/)).toBeTruthy();
+});

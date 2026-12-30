@@ -18,6 +18,7 @@ import {
   nominalAtPeriod,
   type PeriodAmountArgs,
   periodAmount,
+  periodAmounts,
   resolveWindow,
   type Window,
 } from "./amounts.js";
@@ -41,7 +42,7 @@ import {
   parseMonth,
   yearOf,
 } from "./dates.js";
-import { fxAt, isForeign } from "./indices.js";
+import { isForeign } from "./indices.js";
 import { annualLimit } from "./limits.js";
 import { countryRules } from "./rules.js";
 import { resolvePoints } from "./schedule.js";
@@ -73,6 +74,7 @@ export function bookIncome(
     label: string;
     owner: string;
     amount: number;
+    foreign?: { currency: string; amountOriginal: number };
     character: ResolvedTaxCharacter;
     sourceKind: IncomeLine["sourceKind"];
     exemptIn?: string[];
@@ -93,6 +95,7 @@ export function bookIncome(
     owner: args.owner,
     amount,
     taxCharacter: args.character,
+    ...args.foreign,
   });
   if (args.character !== "tax-free") {
     ps.taxIncome.push({
@@ -224,17 +227,23 @@ function eventAmounts(
     };
   }
   const cutoff = ownerCutoff(ctx, e.owner);
-  const own = periodAmount(ctx, ps, { ...base, cutoff });
-  let survivor = 0;
+  const own = periodAmounts(ctx, ps, { ...base, cutoff });
+  let survivor;
   if (e.survivorShare && Number.isFinite(cutoff) && cutoff < ps.bounds.end) {
     const share = e.survivorShare;
     const prior = base.monthShare;
-    survivor = periodAmount(ctx, ps, {
+    survivor = periodAmounts(ctx, ps, {
       ...base,
       monthShare: (m) => (m >= cutoff ? share * (prior?.(m) ?? 1) : 0),
     });
   }
-  return { own, survivor, cutoff };
+  return {
+    own: own.amount,
+    ownOriginal: own.original,
+    survivor: survivor?.amount ?? 0,
+    survivorOriginal: survivor?.original ?? 0,
+    cutoff,
+  };
 }
 
 export { UK_STATE_PENSION_DEFERRAL } from "../tax/data/uk.js";
@@ -305,7 +314,12 @@ export function runIncome(ctx: EngineContext, ps: PeriodState): void {
       continue;
     }
     const character = resolvedCharacter(e.tax.character, incomeDefaultCharacter(ps, e));
-    const { own, survivor, cutoff } = eventAmounts(ctx, ps, e, bonusOverrides(ctx, ps, e));
+    const { own, ownOriginal, survivor, survivorOriginal, cutoff } = eventAmounts(
+      ctx,
+      ps,
+      e,
+      bonusOverrides(ctx, ps, e),
+    );
     const routing = e.sendTo.kind === "accounts" ? e.sendTo.accountIds : undefined;
     const common = {
       refId: e.id,
@@ -320,8 +334,17 @@ export function runIncome(ctx: EngineContext, ps: PeriodState): void {
         ? { preventOverflow: true }
         : {}),
     };
-    const before = ps.incomeLines.length;
-    bookIncome(ctx, ps, { ...common, sourceId: e.id, owner: e.owner, amount: own });
+    const currency =
+      isForeign(ctx, e.currency) && !(e.type === "bonus" && e.percentOfSalary)
+        ? e.currency
+        : undefined;
+    bookIncome(ctx, ps, {
+      ...common,
+      sourceId: e.id,
+      owner: e.owner,
+      amount: own,
+      ...(currency ? { foreign: { currency, amountOriginal: ownOriginal } } : {}),
+    });
     if (survivor > 0) {
       const to = survivorOf(ctx, e.owner) ?? "joint";
       bookIncome(ctx, ps, {
@@ -329,17 +352,9 @@ export function runIncome(ctx: EngineContext, ps: PeriodState): void {
         sourceId: `${e.id}:survivor`,
         owner: to,
         amount: survivor,
+        ...(currency ? { foreign: { currency, amountOriginal: survivorOriginal } } : {}),
         label: `${e.name} (survivor)`,
       });
-    }
-    if (isForeign(ctx, e.currency) && !(e.type === "bonus" && e.percentOfSalary)) {
-      // Original-currency detail at the period's opening rate (amounts are valued then).
-      const rate = fxAt(ctx, e.currency, ps.bounds.start);
-      for (let k = before; k < ps.incomeLines.length; k++) {
-        const l = ps.incomeLines[k]!;
-        l.currency = e.currency;
-        l.amountOriginal = l.amount / rate;
-      }
     }
     if ((e.type === "salary" || e.type === "hourly") && e.pension)
       definedBenefit(ctx, ps, e, own, cutoff);

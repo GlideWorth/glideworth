@@ -399,8 +399,8 @@ export const HELP = {
   basis:
     "“Today” amounts are in today's money and rise with inflation automatically. “Future” amounts are exactly what you'll see on the day.",
   growFromToday:
-    "On: the amount you enter is today’s value and grows from now even if the event starts later. Off: it starts at exactly this amount.",
-  change: "How the amount evolves each year after it starts.",
+    "Apply growth from plan start. Turn off to start growth when payments begin. With growth off until then, today’s money still converts at start-date prices.",
+  change: "How the amount changes each year. Grow from today controls when growth starts.",
   frequency: "How often this amount is paid. Yearly totals are computed for you.",
   endExclusive:
     "The event stops at the start of this month. Tick “through” to include the end month.",

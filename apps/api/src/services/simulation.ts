@@ -695,7 +695,7 @@ export class SimulationService {
     scenarios: { name: string; ops: PatchOp[] }[],
     cashYears: number,
   ) {
-    const { plan, result } = this.projection(planId, { trace: "off" });
+    const { plan, result } = this.projection(planId, { trace: "summary" });
     const people = this.households.get(plan.householdId).household.people;
     const baseline = scenarioOutcome(plan, result, cashYears, people);
     return {
@@ -703,7 +703,7 @@ export class SimulationService {
       baseline,
       scenarios: scenarios.map(({ name, ops }) => {
         const patched = this.deps.applyPlanPatch(plan, ops);
-        const { input } = this.inputFor(planId, { trace: "off" }, patched);
+        const { input } = this.inputFor(planId, { trace: "summary" }, patched);
         const outcome = scenarioOutcome(patched, this.deps.simulate(input), cashYears, people);
         return {
           name,
@@ -728,8 +728,10 @@ export class SimulationService {
       this.households.diffNames(plan.householdId),
     );
     if (!withOutcome) return { plan, patched, diff, preview: undefined, results: undefined };
-    const beforeResult = this.projection(planId, { trace: "off" }).result;
-    const { input } = this.inputFor(planId, { trace: "off" }, patched);
+    // Detailed scenario outcomes use the engine's sale reasons. Basic change-set previews stay lean.
+    const trace = cashYears === undefined ? "off" : "summary";
+    const beforeResult = this.projection(planId, { trace }).result;
+    const { input } = this.inputFor(planId, { trace }, patched);
     const afterResult = this.deps.simulate(input);
     return {
       plan,

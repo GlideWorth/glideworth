@@ -220,7 +220,7 @@ export interface PeriodAmountArgs {
   currency?: string | undefined;
 }
 
-function valueAtMonth(
+function sourceValueAtMonth(
   ctx: EngineContext,
   a: PeriodAmountArgs,
   occ: Occurrence,
@@ -236,7 +236,7 @@ function valueAtMonth(
         : a.amount.value;
     v = base * pathFactor(ctx, anchor, m, a.uprate);
   } else v = changedValue(ctx, a.amount, a.change, anchor, m, cat);
-  return clampLimit(ctx, v * occ.scale, m, a.changeLimit, cat) * fxAt(ctx, a.currency, m);
+  return clampLimit(ctx, v * occ.scale, m, a.changeLimit, cat);
 }
 
 /**
@@ -247,23 +247,33 @@ function valueAtMonth(
 export function eventValueAt(ctx: EngineContext, a: PeriodAmountArgs, m: MonthIndex): number {
   const w = a.window ?? resolveWindow(ctx, a.range);
   const start = w.start ?? ctx.start;
-  return valueAtMonth(ctx, a, { start, end: w.end, k: 0, scale: 1 }, m);
+  return (
+    sourceValueAtMonth(ctx, a, { start, end: w.end, k: 0, scale: 1 }, m) * fxAt(ctx, a.currency, m)
+  );
 }
 
 /** Total nominal amount an event contributes in this period. */
 export function periodAmount(ctx: EngineContext, ps: PeriodState, a: PeriodAmountArgs): number {
+  return periodAmounts(ctx, ps, a).amount;
+}
+
+/** Each occurrence converts at its first active month. Keep its source value before applying FX. */
+export function periodAmounts(ctx: EngineContext, ps: PeriodState, a: PeriodAmountArgs) {
+  const totals = { amount: 0, original: 0 };
   const w0 = a.window ?? resolveWindow(ctx, a.range);
-  if (w0.start === null) return 0;
+  if (w0.start === null) return totals;
   const cutoff = a.cutoff ?? Number.POSITIVE_INFINITY;
   const ps0 = ps.bounds.start;
   const ps1 = Math.min(ps.bounds.end, cutoff);
-  if (ps1 <= ps0) return 0;
-  let total = 0;
+  if (ps1 <= ps0) return totals;
   for (const occ of occurrences(ctx, w0, a.frequency, a.recurrence, ps0, ps1)) {
     if (a.frequency === "once") {
       // Events dated before the plan starts are treated as already happened.
       if (occ.start < ps0 || occ.start >= ps1) continue;
-      total += valueAtMonth(ctx, a, occ, occ.start) * (a.monthShare?.(occ.start) ?? 1);
+      const value = sourceValueAtMonth(ctx, a, occ, occ.start);
+      const share = a.monthShare?.(occ.start) ?? 1;
+      totals.original += value * share;
+      totals.amount += value * fxAt(ctx, a.currency, occ.start) * share;
       continue;
     }
     const lo = Math.max(occ.start, ps0);
@@ -273,9 +283,11 @@ export function periodAmount(ctx: EngineContext, ps: PeriodState, a: PeriodAmoun
     let shareMonths = 0;
     if (a.monthShare) for (let m = lo; m < hi; m++) shareMonths += a.monthShare(m);
     else shareMonths = hi - lo;
-    total += (valueAtMonth(ctx, a, occ, lo) * perYear * shareMonths) / 12;
+    const value = sourceValueAtMonth(ctx, a, occ, lo);
+    totals.original += (value * perYear * shareMonths) / 12;
+    totals.amount += (value * fxAt(ctx, a.currency, lo) * perYear * shareMonths) / 12;
   }
-  return total;
+  return totals;
 }
 
 /** Real amount -> nominal at the start of this period (for flows/payments without a change rule). */

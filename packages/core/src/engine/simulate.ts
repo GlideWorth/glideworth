@@ -69,8 +69,9 @@ import {
  * 0.8.0: one definition per headline metric (engine/metrics.ts): `spending` counts loan and debt
  * payments in full by default; `withdrawalRate` leaves cash accounts out of the numerator as it
  * already did the denominator; `summary.retirementMonth`.
+ * 0.8.1: preserve original-currency income across mid-period FX changes. Base amounts are unchanged.
  */
-export const ENGINE_VERSION = "0.8.0";
+export const ENGINE_VERSION = "0.8.1";
 
 export interface SimulateDeps {
   /** Tax registry; defaults to createDefaultTaxRegistry(). Inject to add/replace jurisdictions. */

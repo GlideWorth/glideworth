@@ -739,7 +739,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Get plan",
         description:
-          "A plan's inputs, no outcome (with outcome: get_plan_summary). 'summary' (default): milestones, income, expenses and flows with ids, amounts (value basis/frequency or a share), date ranges (fixed dates resolved, with months when both ends are fixed) and, for flows, priority, target account or debt and whether mandatory. 'full' = the complete JSON (very large).",
+          "A plan's inputs, no outcome (with outcome: get_plan_summary). 'summary' (default): milestones, income, expenses and flows with ids, amounts (basis/frequency or share), growth, pension uprating and deferral, date ranges (fixed dates resolved, with months when both ends are fixed) and, for flows, priority, target account or debt and whether mandatory. 'full' = the complete JSON (very large).",
         input: { planId, detail },
         hint: { readOnly: true },
       },
@@ -971,7 +971,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Plan summary with outcome",
         description:
-          "Best first call: the compact plan (ids, amounts, dates), net-worth totals and the deterministic outcome (success, end net worth, first shortfall, financial independence, milestones, warnings, 5-yearly net worth) in today's money. financialIndependence is when work becomes optional: the earlier of the plan's FI milestone (via 'target') and the date earned income stops with no shortfall after it (via 'work-stops'); a funded plan always has one. Item balances and FX: get_household; chance of success: run_monte_carlo.",
+          "Best first call: the compact plan (ids, amounts, dates, growth and state pension assumptions), net-worth totals and the deterministic outcome (success, end net worth, first shortfall, financial independence, milestones, warnings, 5-yearly net worth) in today's money. financialIndependence is when work becomes optional: the earlier of the plan's FI milestone (via 'target') and the date earned income stops with no shortfall after it (via 'work-stops'); a funded plan always has one. Item balances and FX: get_household; chance of success: run_monte_carlo.",
         input: { planId, basis: z.enum(["real", "nominal"]).default("real") },
         hint: { readOnly: true },
       },
@@ -1569,7 +1569,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Compare named what-ifs",
         description:
-          "Independent patches against one baseline. FI, retirement, real shortfalls and minimum period-end cash. Saves nothing.",
+          "Independent patches against one saved household baseline. Annual FI, retirement, real shortfalls, minimum period-end cash, ending cash (all and withdrawable), liquid and total wealth, and real asset ownership with last sale period. Saves nothing.",
         input: {
           planId,
           cashYears,
@@ -1596,7 +1596,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Preview changes (what-if)",
         description:
-          "What-if, stored nowhere: plan edits you write (RFC 6902 ops) or a ready-made template (templateId and params from list_whatif_templates), applied in memory, with the readable changes (and the template's ops) and before/after outcomes. Then propose_change_set with the ops, or create_branch with the same templateId. Household items: preview_household_change.",
+          "What-if, stored nowhere: plan edits you write (RFC 6902 ops) or a ready-made template (templateId and params from list_whatif_templates), applied in memory, with the readable changes (and the template's ops) and before/after household outcomes including ending cash (all and withdrawable), wealth and real asset ownership at annual resolution. Then propose_change_set with the ops, or create_branch with the same templateId. Household items: preview_household_change.",
         input: {
           planId,
           cashYears,

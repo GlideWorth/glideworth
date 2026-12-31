@@ -1,4 +1,5 @@
 /** Month arithmetic. A "month index" is year * 12 + (month - 1); comparisons are integer. */
+import type { Assumptions } from "../schema/assumptions.js";
 import { ScenarioError } from "../errors.js";
 import type { MonthDate } from "../schema/primitives.js";
 
@@ -36,6 +37,14 @@ export function ageAt(birth: MonthIndex, at: MonthIndex): number {
 /** Number of months of [aStart, aEnd) that fall in [bStart, bEnd). */
 export function overlapMonths(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
   return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+}
+
+export function alignmentMonth(start: MonthIndex, align: Assumptions["yearAlignment"]): number {
+  return align.kind === "calendar"
+    ? 0
+    : align.kind === "fiscal"
+      ? align.startMonth - 1
+      : monthOfYear(start);
 }
 
 export interface PeriodBounds {

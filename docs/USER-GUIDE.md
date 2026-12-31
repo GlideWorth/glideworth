@@ -215,6 +215,17 @@ them ("$106,080 a year today, including $34,680 of loan payments"), using the pl
 one; an item the plan leaves out is shown but not counted. Amounts are in the loan's own currency and converted
 with your exchange rates for the yearly figure. The timeline does not draw them.
 
+**Income dates and source.** When you switch Starts or Ends to Age, the picker initially selects the
+income owner if that is one person. You can still choose someone else. Set Source country separately
+from Currency. The income form shows the entered amount in household currency at the plan-start rate.
+Rates saved in Current finances apply to plans using live finances unless the plan overrides that pair
+in Assumptions. A missing source-country tax line does not establish a tax exemption.
+
+**UK pension withdrawals.** Under Access & withdrawals, check the rule and first eligible period.
+The projection checks access at each period start. With the penalty off, the penalty age has no effect.
+For a later lock, select From a date or milestone → Specific month. This replaces the age test, so check
+the chosen date against your scheme. An eligible period only means the plan can draw if needed.
+
 **Items in another currency.** An income, expense, account, property or debt in its own currency is shown in
 that currency everywhere it is listed ("€9,000 /yr", "Taxable brokerage · £164,000"). The Income and Expenses
 figures at the top convert each such item to your household currency with your exchange rates, the way the

@@ -3,7 +3,12 @@
  * household lives), government-service pensions (taxed by the paying country under most
  * treaties), and the UAE end-of-service gratuity on a salary.
  */
-import { AE_GRATUITY, type IncomeEvent, JOINT } from "@glideworth/core";
+import {
+  explainCrossBorderTreatment,
+  AE_GRATUITY,
+  type IncomeEvent,
+  JOINT,
+} from "@glideworth/core";
 import { Input } from "../../components/ui/input";
 import { PercentInput } from "../../components/ui/number-input";
 import { Select } from "../../components/ui/select";
@@ -31,7 +36,7 @@ function planCountries(home: string, plan: ReturnType<typeof usePlan>): Set<stri
   return out;
 }
 
-export function IncomeCrossBorder({
+export function IncomeSource({
   event,
   patch,
   onUseCurrency,
@@ -41,54 +46,46 @@ export function IncomeCrossBorder({
   /** Change the currency, asking first whether to convert the amount (`useCurrencyChange`). */
   onUseCurrency: (currency: string) => void;
 }) {
-  const editing = usePlan();
-  const reference = useReferencePlan();
-  const plan = editing ?? reference;
   const doc = useEditorStore((s) => s.draft);
   if (!doc) return null;
   const home = doc.household.location.country;
-  const earned = EARNED.has(event.type);
-  const relevant = isCrossBorder(doc, plan);
-  const countries = planCountries(home, plan);
-  const pensionLike = event.type === "pension" || event.type === "annuity";
-  const gratuityRelevant =
-    event.type === "salary" &&
-    (countries.has("AE") || event.country === "AE" || !!event.endOfService);
-  const sal = event.type === "salary" ? (event as Extract<IncomeEvent, { type: "salary" }>) : null;
-  const eos = sal?.endOfService;
   const country = event.country;
-  const fallback = `${countryLabel(home)} (household)`;
-
+  const earned = EARNED.has(event.type);
+  const fallback = earned ? "Where the owner lives" : countryLabel(home) + " (household)";
+  const foreign = country && country !== home;
+  const privatePension =
+    (event.type === "pension" || event.type === "annuity") && !event.governmentService;
+  const treatment =
+    foreign && privatePension
+      ? explainCrossBorderTreatment({
+          residence: home,
+          source: country,
+          category: "private-pension",
+        })
+      : null;
   return (
-    <FormSection
-      title="Where it comes from"
-      description={
-        relevant
-          ? "The country an income comes from may tax it even when you live elsewhere; the country you live in taxes it too, with a credit for double tax."
-          : undefined
-      }
-    >
-      <FieldGrid>
-        <FormField
-          label="Country"
-          help={
-            earned
-              ? "Pay is taxed where the work is done: leave this for work done where you live, or set it for work done in another country."
-              : "The paying country: a foreign pension, rent or other income from abroad."
-          }
-        >
-          {(id) => (
-            <Select
-              id={id}
-              value={country ?? SAME}
-              onValueChange={(v) =>
-                patch({ country: v === SAME ? undefined : v }, "Change income country")
-              }
-              options={[{ value: SAME, label: `Not set: ${fallback}` }, ...COUNTRIES]}
-            />
-          )}
-        </FormField>
-      </FieldGrid>
+    <>
+      <FormField
+        label="Source country"
+        hint="Choosing a currency does not change the source country or tax residence."
+        help={
+          earned
+            ? "Choose where the work is done. Leave the default if you work where you live."
+            : "The paying country: a foreign pension, rent or other income from abroad."
+        }
+      >
+        {(id) => (
+          <Select
+            id={id}
+            value={country ?? SAME}
+            onValueChange={(v) =>
+              patch({ country: v === SAME ? undefined : v }, "Change income country")
+            }
+            options={[{ value: SAME, label: fallback }, ...COUNTRIES]}
+          />
+        )}
+      </FormField>
+
       {country ? (
         <CurrencyPrompt
           what="This income"
@@ -98,10 +95,50 @@ export function IncomeCrossBorder({
           onUseCurrency={onUseCurrency}
         />
       ) : null}
+
+      {foreign ? (
+        <p className="text-[12px] text-ink-2 sm:col-span-2">
+          {treatment && !treatment.sourceTaxes
+            ? `Assuming ${countryLabel(home)} residence, the model applies ${treatment.treaty?.name ?? "its non-resident assumptions"} to this private pension. ${treatment.residenceTaxes ? "It assigns tax to the country of residence, so there is" : "It shows"} no separate ${countryLabel(country)} tax line for this payment.`
+            : `A separate ${countryLabel(country)} line may be absent if the model applies no source tax to this income or calculates no tax due.`}{" "}
+          Residence, citizenship and treaty coverage can change the result. A missing line does not
+          confirm an exemption.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export function IncomeCrossBorder({
+  event,
+  patch,
+}: {
+  event: IncomeEvent;
+  patch: (v: Record<string, unknown>, label: string, key?: string) => void;
+}) {
+  const editing = usePlan();
+  const reference = useReferencePlan();
+  const plan = editing ?? reference;
+  const doc = useEditorStore((s) => s.draft);
+  if (!doc) return null;
+  const home = doc.household.location.country;
+
+  const relevant = isCrossBorder(doc, plan);
+  const countries = planCountries(home, plan);
+  const pensionLike = event.type === "pension" || event.type === "annuity";
+  const gratuityRelevant =
+    event.type === "salary" &&
+    (countries.has("AE") || event.country === "AE" || !!event.endOfService);
+  const sal = event.type === "salary" ? (event as Extract<IncomeEvent, { type: "salary" }>) : null;
+  const eos = sal?.endOfService;
+
+  if (!(pensionLike && (relevant || event.governmentService)) && !gratuityRelevant) return null;
+  return (
+    <FormSection title="Employment and pension details">
       {pensionLike && (relevant || event.governmentService) ? (
         <SwitchField
           label="Government or public-service pension"
-          hint="Civil service, armed forces, local government… Most treaties let only the paying country tax it (unless you are a citizen of, and live in, the other country)."
+          hint="Civil service, armed forces or local government. This can change how the model applies a treaty."
           checked={!!event.governmentService}
           onCheckedChange={(v) =>
             patch({ governmentService: v || undefined }, "Government pension")

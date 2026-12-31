@@ -294,6 +294,7 @@ function OverrideSheet({ id, onClose }: { id: string | null; onClose: () => void
         }
       >
         <AccountBehaviourEditor
+          account={account}
           type={account.type}
           value={effective}
           patch={patch}
@@ -442,6 +443,7 @@ function PlannedAccountSheet({ id, onClose }: { id: string | null; onClose: () =
           />
         </FormSection>
         <AccountBehaviourEditor
+          account={pa}
           type={pa.type}
           value={pa.behaviour}
           inheritGrowth={inherit.growth}

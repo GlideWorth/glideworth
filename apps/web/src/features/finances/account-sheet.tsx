@@ -474,6 +474,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
               </FieldGrid>
             </FormSection>
             <AccountBehaviourEditor
+              account={account}
               type={account.type}
               value={account.behaviour}
               issues={issues}
@@ -717,6 +718,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
           {contributions}
 
           <AccountBehaviourEditor
+            account={account}
             type={account.type}
             value={account.behaviour}
             issues={issues}

@@ -5,6 +5,11 @@
  */
 import {
   ACCOUNT_TYPE_INFO,
+  type Account,
+  type PlannedAccount,
+  withdrawalAccess,
+  ukPensionAccessMonth,
+  parseMonth,
   type AccountBehaviour,
   type AccountBehaviourPatch,
   type AccountType,
@@ -27,6 +32,10 @@ import {
   SchedulePointsEditor,
   useScope,
 } from "../plan-editor/components/form";
+import { useFormat } from "../../lib/workspace";
+import { usePlan } from "../plan-editor/components/plan-context";
+import { formatMonthIndex } from "../plan-editor/state/resolve";
+import { useDraftDoc, useReferencePlan } from "./use-finances";
 import { HELP } from "../plan-editor/state/labels";
 import type { Issues } from "../plan-editor/state/validation";
 
@@ -52,6 +61,7 @@ const NO_LOANS: { id: string; name: string }[] = [];
 
 export function AccountBehaviourEditor({
   type,
+  account,
   value,
   onChange,
   patch,
@@ -62,6 +72,7 @@ export function AccountBehaviourEditor({
   loans = NO_LOANS,
 }: {
   type: AccountType;
+  account?: Account | PlannedAccount;
   /** Effective behaviour (account default merged with any plan patch). */
   value: AccountBehaviour;
   onChange: (next: AccountBehaviour, changed: Key[]) => void;
@@ -269,7 +280,14 @@ export function AccountBehaviourEditor({
             net worth. The plan can report a shortfall even while money remains here. Choose
             separately whether it counts as liquid.
           </p>
-          <WithdrawalRuleEditor value={value.withdrawals} onChange={(w) => set("withdrawals", w)} />
+          <WithdrawalRuleEditor
+            ukLocked={isUkPension && !value.earlyWithdrawal.enabled}
+            value={value.withdrawals}
+            onChange={(w) => set("withdrawals", w)}
+          />
+          {isUkPension && account ? (
+            <PensionAccess account={{ ...account, behaviour: value }} />
+          ) : null}
           <EnumField
             label="Counts as liquid"
             help={HELP.liquid}
@@ -292,7 +310,7 @@ export function AccountBehaviourEditor({
           />
           <FieldGrid>
             <FormField
-              label="Qualifying age"
+              label="Penalty qualifying age"
               help={HELP.qualifiedAge}
               error={err("earlyWithdrawal.qualifiedAge")}
             >
@@ -301,6 +319,7 @@ export function AccountBehaviourEditor({
                   id={id}
                   decimals={1}
                   suffix="yrs"
+                  disabled={!value.earlyWithdrawal.enabled}
                   value={value.earlyWithdrawal.qualifiedAge}
                   onValueChange={(v) =>
                     set("earlyWithdrawal", { ...value.earlyWithdrawal, qualifiedAge: v ?? 0 })
@@ -484,10 +503,73 @@ function BondAllocationEditor({
   );
 }
 
+function PensionAccess({ account }: { account: Account | PlannedAccount }) {
+  const doc = useDraftDoc();
+  const editing = usePlan();
+  const reference = useReferencePlan();
+  const plan = editing ?? reference;
+  const { tctx } = useScope();
+  const { locale } = useFormat();
+  if (!doc || !plan || !tctx || tctx.end <= tctx.start) return null;
+  const owner =
+    tctx.people.find((p) => p.id === account.owner) ??
+    tctx.people.find((p) => p.role === "primary");
+  if (!owner) return null;
+  const { withdrawals: rule, earlyWithdrawal: penalty } = account.behaviour;
+  const date = (m: number) => formatMonthIndex(m, locale);
+  const birth = parseMonth(owner.birthMonth);
+  const minimum = ukPensionAccessMonth(birth);
+  if (!Number.isFinite(minimum)) return null;
+  const standard = `${owner.name} first reaches the UK minimum pension age of ${(minimum - birth) / 12} in ${date(minimum)}.`;
+  let message: string;
+  if (rule.kind === "never") message = "No withdrawals allowed.";
+  else {
+    const { boundary, first, paused, resumed } = withdrawalAccess(
+      doc.household,
+      account,
+      plan.assumptions,
+      tctx,
+    );
+    if ("ref" in rule) {
+      const when =
+        typeof boundary === "number" && Number.isFinite(boundary) ? date(boundary) : null;
+      message = !when
+        ? "The selected date is unresolved. Check the date or milestone."
+        : `Selected date replaces the UK age rule. Withdrawals allowed ${rule.kind === "from" ? "from" : "before"} ${when}. ${standard}`;
+    } else if (!penalty.enabled)
+      message = standard + " For a later lock, choose From a date or milestone → Specific month.";
+    else
+      message =
+        rule.kind === "always"
+          ? "Any time, with the early penalty enabled."
+          : `Penalty qualifying age controls access (${penalty.qualifiedAge} years).`;
+    if (typeof boundary === "number" && Number.isFinite(boundary))
+      message +=
+        first === null
+          ? " No eligible period in this plan."
+          : ` First eligible period starts ${date(first)}.`;
+    if (paused !== null)
+      message += ` Access pauses in ${date(paused)}${resumed === null ? "" : ` and resumes in ${date(resumed)}`}.`;
+  }
+  return (
+    <p className="text-[12px] text-ink-2" role="status">
+      {editing ? null : `Account default using ${plan.name}’s dates. `}
+      {message}
+      {!editing &&
+      (plan.accountSettings[account.id]?.withdrawals ||
+        plan.accountSettings[account.id]?.earlyWithdrawal)
+        ? ` ${plan.name} overrides these settings. Check access in the plan’s Accounts section.`
+        : null}
+    </p>
+  );
+}
+
 function WithdrawalRuleEditor({
+  ukLocked,
   value,
   onChange,
 }: {
+  ukLocked: boolean;
   value: AccountBehaviour["withdrawals"];
   onChange: (v: AccountBehaviour["withdrawals"]) => void;
 }) {
@@ -508,7 +590,7 @@ function WithdrawalRuleEditor({
           )
         }
         options={[
-          { value: "always", label: "Any time" },
+          { value: "always", label: ukLocked ? "Any time after UK access opens" : "Any time" },
           { value: "afterQualifiedAge", label: "From the qualifying age" },
           { value: "from", label: "From a date or milestone" },
           { value: "until", label: "Until a date or milestone" },

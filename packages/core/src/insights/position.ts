@@ -10,11 +10,18 @@
  *   - what counts as liquid is the engine's rule (`isLiquid`) at the as-of month.
  */
 import { fxRateTo } from "../currency/item-money.js";
-import { type AccessContext, isLiquid } from "../engine/accounts.js";
+import {
+  type AccessContext,
+  isLiquid,
+  isWithdrawable,
+  qualifiedMonth,
+} from "../engine/accounts.js";
 import { accountInfo } from "../engine/context.js";
-import { parseMonth } from "../engine/dates.js";
-import type { DrawdownCategory } from "../schema/accounts.js";
-import { type FxRate, mergeFxRates } from "../schema/assumptions.js";
+import type { DateRef } from "../schema/time.js";
+import { resolveRef } from "../engine/milestones.js";
+import { alignmentMonth, buildPeriods, parseMonth } from "../engine/dates.js";
+import type { Account, PlannedAccount, DrawdownCategory } from "../schema/accounts.js";
+import { type Assumptions, type FxRate, mergeFxRates } from "../schema/assumptions.js";
 import type { Household } from "../schema/household.js";
 import type { CurrentFinances } from "../schema/plan.js";
 import type { ProgressSnapshot } from "../schema/progress-settings.js";
@@ -68,6 +75,64 @@ function accessToday(household: Owners, asOf: number): AccessContext {
     deceased: new Set(),
     milestones: { get: () => ({ def: { enabled: true }, month: undefined }) },
   };
+}
+
+/** Preview a withdrawal rule with the same period-start test as drawdown. Assumes the current owner
+ * and supplied behaviour throughout. Eligibility alone does not imply a withdrawal. */
+export function withdrawalAccess(
+  household: Owners,
+  account: Account | PlannedAccount,
+  assumptions: Pick<Assumptions, "yearAlignment" | "maxYears" | "end">,
+  span: { start: number; end: number; milestoneMonth: Record<string, number | null> },
+) {
+  const ctx = accessToday(household, span.start);
+  ctx.endExclusive = span.start + assumptions.maxYears * 12;
+  ctx.milestones = {
+    get: (id) => ({ def: { enabled: true }, month: span.milestoneMonth[id] ?? undefined }),
+  };
+  const rules = {
+    def: account,
+    info: accountInfo(account),
+    owner: account.owner,
+    behaviour: account.behaviour,
+  };
+  const unresolved = { boundary: "pending" as const, first: null, paused: null, resumed: null };
+  // An editor draft can still refer to a removed person or have an empty month.
+  const resolve = (ref: DateRef) => {
+    if (ref.kind === "age" && !household.people.some((p) => p.id === ref.personId))
+      return "pending";
+    if (ref.kind === "dependentAge" && !household.dependents.some((d) => d.id === ref.dependentId))
+      return "pending";
+    const month = resolveRef(ctx, ref);
+    return typeof month === "number" && !Number.isFinite(month) ? "pending" : month;
+  };
+  const end = assumptions.end.kind === "ref" ? resolve(assumptions.end.ref) : span.end;
+  if (typeof end === "number") ctx.endExclusive = Math.min(end, ctx.endExclusive);
+  if (!(ctx.endExclusive > span.start)) return unresolved;
+  const rule = account.behaviour.withdrawals;
+  const boundary = "ref" in rule ? resolve(rule.ref) : qualifiedMonth(ctx, rules);
+  const opens = "opensAt" in account ? resolve(account.opensAt) : span.start;
+  if (typeof opens !== "number" || boundary === "pending") return unresolved;
+  const periods = buildPeriods(
+    span.start,
+    ctx.endExclusive,
+    alignmentMonth(span.start, assumptions.yearAlignment),
+  );
+  // Access can close again when the UK minimum age changes.
+  let first: number | null = null,
+    paused: number | null = null,
+    resumed: number | null = null;
+  for (const bounds of periods) {
+    if (opens >= bounds.end) continue;
+    if (isWithdrawable(ctx, rules, { bounds })) {
+      first ??= bounds.start;
+      if (paused !== null) {
+        resumed = bounds.start;
+        break;
+      }
+    } else if (first !== null && rule.kind !== "until") paused ??= bounds.start;
+  }
+  return { boundary, first, paused, resumed };
 }
 
 /** @param planRates a plan's own exchange rates (`plan.assumptions.fxRates`), when the figure is about one. */

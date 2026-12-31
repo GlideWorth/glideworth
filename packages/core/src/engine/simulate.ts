@@ -26,7 +26,7 @@ import {
   warnOnce,
 } from "./context.js";
 import { initCrossBorder } from "./crossborder.js";
-import { buildPeriods, formatMonth, monthOfYear, parseMonth, yearOf } from "./dates.js";
+import { alignmentMonth, buildPeriods, formatMonth, parseMonth, yearOf } from "./dates.js";
 import { buildDrawdownGroups } from "./drawdown.js";
 import { autoMedicareEvents } from "./expenses.js";
 import { rateSpecValue } from "./growth.js";
@@ -316,13 +316,7 @@ export function simulate(
   }
   ctx.endExclusive = endExclusive;
 
-  const align = plan.assumptions.yearAlignment;
-  const alignMonth =
-    align.kind === "calendar"
-      ? 0
-      : align.kind === "fiscal"
-        ? align.startMonth - 1
-        : monthOfYear(start);
+  const alignMonth = alignmentMonth(start, plan.assumptions.yearAlignment);
   ctx.periods = buildPeriods(start, endExclusive, alignMonth);
 
   // --- Market rates per period and the price index (needed by DateRef-dependent amounts).

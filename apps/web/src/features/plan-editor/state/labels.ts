@@ -420,7 +420,7 @@ export const HELP = {
     "What you paid for the holdings. Gains above it are taxable when you sell. Can exceed the balance.",
   contributionBasis: "Total contributions so far. These can be withdrawn without tax or penalty.",
   qualifiedAge:
-    "Age from which withdrawals are allowed without penalty (UK pensions: 57 from 2028).",
+    "Used only when the early-withdrawal penalty is enabled. It also sets access when you choose From the qualifying age.",
   liquid: "Whether the balance counts towards liquid net worth.",
   ufpls:
     "UFPLS: 25% of each withdrawal is tax-free. PCLS: take the 25% tax-free lump sum up front, the rest is taxed.",

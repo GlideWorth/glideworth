@@ -32,6 +32,7 @@ export function DateRefPicker({
   value,
   onChange,
   people,
+  defaultPersonId,
   dependents = NO_DEPENDENTS,
   milestones,
   allowNever = true,
@@ -40,6 +41,7 @@ export function DateRefPicker({
   value: DateRef;
   onChange: (v: DateRef) => void;
   people: Person[];
+  defaultPersonId?: string;
   /** Household dependants; without any, "Dependant's age" is not offered. */
   dependents?: Dependent[];
   milestones: Milestone[];
@@ -61,7 +63,12 @@ export function DateRefPicker({
           offsetMonths: 0,
         });
       case "age":
-        return onChange({ kind: "age", personId: people[0]?.id ?? "", age: 65, offsetMonths: 0 });
+        return onChange({
+          kind: "age",
+          personId: people.find((p) => p.id === defaultPersonId)?.id ?? people[0]?.id ?? "",
+          age: 65,
+          offsetMonths: 0,
+        });
       case "dependentAge":
         return onChange({
           kind: "dependentAge",

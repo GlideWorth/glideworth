@@ -3,13 +3,14 @@
  * to the household's or the account type's), and the currency / exchange-rate prompt when a
  * country implies another currency.
  */
-import type { FxRate } from "@glideworth/core";
+import { fxRateTo, mergeFxRates, type FxRate, type Plan } from "@glideworth/core";
 import { ArrowRightLeft, Globe2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { NumberInput } from "../../components/ui/number-input";
 import { Select } from "../../components/ui/select";
 import { COUNTRY_LIST, countryLabel, currencyOfCountry } from "../../lib/countries";
+import { useFormat } from "../../lib/workspace";
 import { hasPair } from "../currency/fx";
 import { updateFinances, useDraftDoc, useNowFxRates } from "../finances/use-finances";
 import { FormField } from "../plan-editor/components/form";
@@ -112,27 +113,50 @@ export function CurrencyPrompt({
   );
 }
 
-/**
- * The exchange-rate prompt on its own, for a form with a currency field: shown only while the
- * chosen currency has no rate to the household's (in the household's table or `planRates`).
- */
+/** Show the entered amount at the plan-start rate. Plan pairs replace household pairs in either direction. */
 export function MissingFxRate({
   currency,
   planRates,
+  startingConditions,
+  amount,
 }: {
-  /** The item's currency (undefined = household currency). */
   currency: string | undefined;
-  planRates?: readonly FxRate[] | undefined;
+  planRates?: readonly FxRate[];
+  startingConditions?: Plan["startingConditions"];
+  amount?: number;
 }) {
   const doc = useDraftDoc();
-  const rates = useNowFxRates();
-  if (!doc || !currency) return null;
+  const f = useFormat();
+  if (!doc || !currency || currency === doc.household.currency) return null;
   const base = doc.household.currency;
-  if (currency === base) return null;
-  if (hasPair(rates, currency, base) || hasPair(planRates ?? [], currency, base)) return null;
+  const override = hasPair(planRates ?? [], currency, base);
+  const snapshot = startingConditions?.kind === "snapshot" ? startingConditions.finances : null;
+  const rate = fxRateTo(
+    mergeFxRates((snapshot ?? doc.finances).fxRates, planRates),
+    currency,
+    base,
+  );
+  if (rate !== null && amount === undefined) return null;
   return (
     <div className="rounded-md border border-border bg-surface-2 px-3 py-2 text-[12.5px] sm:col-span-2">
-      <FxRateInline currency={currency} base={base} />
+      {rate === null || amount === undefined ? (
+        override || snapshot ? (
+          <span>Enter a positive {currency} exchange rate in this plan’s Assumptions.</span>
+        ) : (
+          <FxRateInline key={currency} currency={currency} base={base} />
+        )
+      ) : (
+        <p>
+          {f.moneyIn(amount, currency, false, true)} ≈ {f.moneyIn(amount * rate, base, false, true)}{" "}
+          at plan start (1 {currency} ={" "}
+          {rate.toLocaleString(f.locale, { maximumSignificantDigits: 8 })} {base}).{" "}
+          {override
+            ? "This plan only. Edit the override in Assumptions."
+            : snapshot
+              ? "Rate from this plan’s starting snapshot. Override it in Assumptions."
+              : "Household rate. Edits in Current finances affect plans using live balances without their own rate for this pair."}
+        </p>
+      )}
     </div>
   );
 }
@@ -177,7 +201,8 @@ export function FxRateInline({ currency, base }: { currency: string; base: strin
         </Button>
       </span>
       <span className="text-[11.5px] text-ink-3">
-        Use today's rate; change it any time under Finances → Exchange rates.
+        Saves to Current finances → Exchange rates for all plans without their own rate for this
+        pair.
       </span>
     </div>
   );

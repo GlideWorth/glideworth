@@ -7,6 +7,8 @@
 
 import {
   type AcaHouseholdSize,
+  IMPLEMENTED_JURISDICTIONS,
+  flatJurisdiction,
   type Change,
   type ExpenseEvent,
   ExpenseEvent as ExpenseSchema,
@@ -68,7 +70,8 @@ import { Textarea } from "../../../components/ui/textarea";
 import { toast } from "../../../components/ui/toaster";
 import { cn } from "../../../lib/cn";
 import { useFormat } from "../../../lib/workspace";
-import { IncomeCrossBorder } from "../../crossborder/income-fields";
+import { jurisdictionLabel } from "../../taxes/tax-notes";
+import { IncomeCrossBorder, IncomeSource } from "../../crossborder/income-fields";
 import { MissingFxRate } from "../../crossborder/fields";
 import { useCurrencyChange } from "../../currency/currency-change";
 import { CurrencySelect } from "../../currency/fx";
@@ -812,7 +815,10 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
     | undefined;
   const issues = useIssues(kind === "income" ? IncomeSchema : ExpenseSchema, event);
   const field = kind === "income" ? "income" : "expenses";
-  const householdRates = useEditorStore((s) => s.draft?.finances.fxRates);
+  const householdRates =
+    plan?.startingConditions.kind === "snapshot"
+      ? plan.startingConditions.finances.fxRates
+      : ctx?.finances.fxRates;
   const currencyChange = useCurrencyChange({
     kind,
     item: event,
@@ -910,6 +916,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
     "amount",
     "frequency",
     "currency",
+    "country",
     "range.start",
     "range.end",
     "hoursPerWeek",
@@ -1100,13 +1107,24 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
       ) : null}
     </>
   );
+  const fSource =
+    kind === "income" ? (
+      <>
+        <IncomeSource
+          event={event as IncomeEvent}
+          patch={patch}
+          onUseCurrency={(c) => currencyChange.request(c, "country")}
+        />
+        {currencyChange.choiceAt("country")}
+      </>
+    ) : null;
   const fCurrency = (
     <>
       <FormField
         label="Currency"
         hint={
-          event.currency
-            ? `Paid in ${event.currency}; converted to ${draftCurrency} at the rate for the month it is valued.`
+          event.currency && event.currency !== draftCurrency
+            ? `Paid in ${event.currency}. The projection converts each payment to ${draftCurrency} at the rate for that month.`
             : undefined
         }
       >
@@ -1120,7 +1138,13 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
         )}
       </FormField>
       {currencyChange.choice}
-      <MissingFxRate currency={event.currency} planRates={plan.assumptions.fxRates} />
+      {fSource}
+      <MissingFxRate
+        amount={kind === "income" ? event.amount.value : undefined}
+        currency={event.currency}
+        startingConditions={plan.startingConditions}
+        planRates={plan.assumptions.fxRates}
+      />
     </>
   );
   const fRises = (
@@ -1187,6 +1211,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
       <DateRefField
         label={once ? "Happens" : "Starts"}
         value={event.range.start}
+        defaultPersonId={kind === "income" ? event.owner : undefined}
         allowNever={false}
         error={issues.under("range.start")}
         onChange={(s) =>
@@ -1201,6 +1226,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
         label="Ends"
         help={HELP.endExclusive}
         value={event.range.end}
+        defaultPersonId={kind === "income" ? event.owner : undefined}
         error={issues.under("range.end")}
         onChange={(en) =>
           set((e) => ({ ...e, range: { ...e.range, end: en } }) as AnyEvent, "Edit end")
@@ -1346,12 +1372,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
       {kind === "income" ? (
         <>
           <IncomeSpecific event={event as IncomeEvent} set={set} issues={issues} />
-          <IncomeCrossBorder
-            event={event as IncomeEvent}
-            patch={(v, l, k) => patch(v as Partial<AnyEvent>, l, k)}
-            onUseCurrency={(c) => currencyChange.request(c, "country")}
-          />
-          {currencyChange.choiceAt("country")}
+          <IncomeCrossBorder event={event as IncomeEvent} patch={patch} />
         </>
       ) : (
         <ExpenseSpecific event={event as ExpenseEvent} set={set} />
@@ -1514,7 +1535,7 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
               {fFrequency}
               {fHours}
             </FieldGrid>
-            {pb ? null : <FieldGrid>{fCurrency}</FieldGrid>}
+            {pb ? fSource : <FieldGrid>{fCurrency}</FieldGrid>}
             {fStart}
             {!once ? fEnd : null}
             {fTimingDetails}
@@ -1557,7 +1578,9 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
               {fFrequency}
               {fHours}
             </FieldGrid>
-            {pb ? null : (
+            {pb ? (
+              fSource
+            ) : (
               <FieldGrid>
                 {fCurrency}
                 {fRises}
@@ -2752,6 +2775,11 @@ function ExpenseSpecific({
   return null;
 }
 
+const exemptionOptions = [flatJurisdiction, ...IMPLEMENTED_JURISDICTIONS].map((j) => ({
+  value: j.id,
+  label: j.label,
+}));
+
 function IncomeTax({
   event,
   set,
@@ -2825,30 +2853,36 @@ function IncomeTax({
           )}
         </FormField>
       </FieldGrid>
-      <FormField
-        label="Exempt in"
-        hint="Jurisdiction ids, comma separated (e.g. us-state). Leave blank normally."
-      >
+      <FormField label="Exempt in" hint="Leave blank unless you have confirmed an exemption.">
         {(fid) => (
-          <Input
-            id={fid}
-            value={t.exemptIn.join(", ")}
-            onChange={(e) =>
-              s(
-                {
-                  tax: {
-                    ...t,
-                    exemptIn: e.target.value
-                      .split(",")
-                      .map((x) => x.trim())
-                      .filter(Boolean),
-                  },
-                },
-                "Edit exemptions",
-                "ex",
-              )
-            }
-          />
+          <div className="grid gap-2">
+            {t.exemptIn.map((id, i) => (
+              <div key={id} className="flex items-center justify-between gap-2">
+                <span>{jurisdictionLabel(id) ?? id}</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    s(
+                      { tax: { ...t, exemptIn: t.exemptIn.filter((_, index) => index !== i) } },
+                      "Remove exemption",
+                    )
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Select
+              id={fid}
+              placeholder="Add exemption"
+              value={undefined}
+              options={exemptionOptions.filter((o) => !t.exemptIn.includes(o.value))}
+              onValueChange={(id) =>
+                s({ tax: { ...t, exemptIn: [...t.exemptIn, id] } }, "Add exemption")
+              }
+            />
+          </div>
         )}
       </FormField>
       <AccountRoutingEditor

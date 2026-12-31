@@ -175,6 +175,7 @@ export function DateRefField({
   help,
   error,
   excludeMilestoneId,
+  defaultPersonId,
 }: {
   label: string;
   value: DateRef;
@@ -183,6 +184,7 @@ export function DateRefField({
   help?: ReactNode;
   error?: string;
   excludeMilestoneId?: string;
+  defaultPersonId?: string;
 }) {
   const { people, dependents, milestones, tctx } = useScope();
   const f = useFormat();
@@ -206,6 +208,7 @@ export function DateRefField({
           people={people}
           dependents={dependents}
           milestones={ms}
+          defaultPersonId={defaultPersonId}
           allowNever={allowNever}
         />
       )}

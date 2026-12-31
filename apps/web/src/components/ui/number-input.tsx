@@ -57,6 +57,7 @@ export function NumberInput({
   const loc = locale ?? fmt.locale;
   const display = (v: number | null) => (v === null ? "" : formatNumber(v, loc, decimals));
   const [text, setText] = useState(display(value));
+  const edited = useRef(false);
   const [focused, setFocused] = useState(false);
   const maskNoteId = useId();
   const errorId = useId();
@@ -74,6 +75,22 @@ export function NumberInput({
       : max !== undefined && n > max
         ? `Must be at most ${bound(max)}`
         : null;
+  const inputError = (raw: string, n: number | null) => {
+    if (!raw.trim()) return null;
+    const example = formatNumber(12345.67, loc, 2);
+    if (n === null) return `Check the number format. For example, ${example}`;
+    // In a money field, "16,000" may mean sixteen or sixteen thousand.
+    // Ask for an unambiguous value instead of guessing which convention was used.
+    if (sensitive && decimals < 3) {
+      const separator = new Intl.NumberFormat(loc)
+        .formatToParts(1.2)
+        .find((p) => p.type === "decimal")?.value;
+      const match = raw.trim().match(/^(?:[^0-9]*)([1-9]\d{0,2})([.,])\d{3}[^0-9]*$/);
+      if (match && match[2] === separator)
+        return `Check the decimal separator. Enter thousands without separators or use this format: ${example}`;
+    }
+    return outOfRange(n);
+  };
   const hold = (message: string | null) => {
     setError(message);
     if (message) holdFieldError(errorId);
@@ -107,22 +124,26 @@ export function NumberInput({
           inputMode="decimal"
           className="num min-w-0 flex-1 self-stretch bg-transparent text-right outline-none"
           value={showMask ? AMOUNT_MASK : text}
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            edited.current = false;
+            setFocused(true);
+          }}
           onBlur={() => {
             setFocused(false);
-            if (error) return;
+            if (error || !edited.current) return;
             const n = parseLocaleNumber(text, loc);
             if (n === null && text.trim() !== "") {
-              setText(display(value));
+              hold(inputError(text, n));
               return;
             }
             onValueChange(n);
             setText(display(n));
           }}
           onChange={(e) => {
+            edited.current = true;
             setText(e.target.value);
             const n = parseLocaleNumber(e.target.value, loc);
-            const message = n === null ? null : outOfRange(n);
+            const message = inputError(e.target.value, n);
             hold(message);
             if (n !== null && !message) {
               lastValue.current = n;

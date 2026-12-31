@@ -191,8 +191,14 @@ export function SetupPage() {
     }
   };
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // The draft still contains the last accepted amount while the user corrects a number.
+    const invalid = e.currentTarget.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+    if (invalid) {
+      invalid.focus();
+      return;
+    }
     next();
   };
 

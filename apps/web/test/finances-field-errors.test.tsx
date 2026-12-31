@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { PercentInput } from "../src/components/ui/number-input";
+import { NumberInput, PercentInput } from "../src/components/ui/number-input";
 import { AccountBehaviourEditor } from "../src/features/finances/account-behaviour";
 import {
   editHousehold,
@@ -229,5 +229,60 @@ describe("savablePart and restoring drafts", () => {
     const restored = restoreDrafts(doc);
     expect(restored?.keys).toEqual(["household"]);
     expect(restored!.draft.finances.accounts[0]!.name).toBe("");
+  });
+});
+
+describe("amounts copied across locales", () => {
+  it.each([
+    ["de-DE", "$19,000.00", "19.000,00", 19000],
+    ["en-US", "19.000,00", "19,000.00", 19000],
+    ["de-DE", "16,000", "16,00", 16],
+    ["en-US", "16.000", "16000", 16000],
+  ] as const)("holds %s input %s for correction", (locale, invalid, corrected, amount) => {
+    const seen: (number | null)[] = [];
+    render(
+      withWorkspace(
+        <NumberInput
+          sensitive
+          aria-label="Balance"
+          value={50}
+          onValueChange={(v) => seen.push(v)}
+          locale={locale}
+        />,
+      ),
+    );
+    const input = screen.getByLabelText("Balance") as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: invalid } });
+    fireEvent.blur(input);
+    expect(input.value).toBe(invalid);
+    expect(seen).toEqual([]);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toContain("Not saved");
+    expect(heldFieldErrors()).toBe(1);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: corrected } });
+    fireEvent.blur(input);
+    expect(seen.at(-1)).toBe(amount);
+    expect(heldFieldErrors()).toBe(0);
+  });
+  it("does not round a saved amount just because a whole-unit field was focused", () => {
+    const seen: (number | null)[] = [];
+    render(
+      withWorkspace(
+        <NumberInput
+          sensitive
+          aria-label="Balance"
+          decimals={0}
+          value={16000.5}
+          onValueChange={(v) => seen.push(v)}
+          locale="de-DE"
+        />,
+      ),
+    );
+    const input = screen.getByLabelText("Balance");
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(seen).not.toContain(16001);
   });
 });

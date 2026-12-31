@@ -112,6 +112,28 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
     management: "Management",
   };
   const active = (Object.keys(labels) as (keyof typeof labels)[]).filter((k) => flows[k] > 0);
+  const costs = active.reduce((total, key) => (key === "rent" ? total : total + flows[key]), 0);
+  const costBasis = (key: keyof typeof labels) => {
+    const b = asset.behaviour;
+    const rule =
+      key === "propertyTax"
+        ? b.propertyTax?.cost
+        : key === "rent"
+          ? b.rental?.income
+          : key === "management"
+            ? b.rental?.management
+            : b[key];
+    if (rule?.kind !== "percentOfValue") return null;
+    const base =
+      key === "management"
+        ? "rent"
+        : key === "propertyTax" && b.propertyTax?.assessedValue.kind === "specific"
+          ? "assessed value"
+          : key === "rent"
+            ? "value before vacancy and rented share"
+            : "market value";
+    return `${f.percent(rule.rate, Number.isInteger(rule.rate * 100) ? 0 : 2)} of ${base}`;
+  };
   const overrides = doc.plans
     .filter((p) => p.startingConditions.kind === "live" && p.realAssetSettings[id])
     .map((p) => p.name);
@@ -286,7 +308,7 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
           </FormField>
           <FormField
             label="Purchase price"
-            hint="Used for capital gains when sold."
+            hint="Check the original cost before relying on gains at sale. New assets start with an example purchase price."
             error={issues.get("purchasePrice")}
           >
             {(fid) => (
@@ -360,7 +382,9 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
           <dl className="my-2 grid grid-cols-[1fr_auto] gap-x-3">
             {active.map((k) => (
               <div key={k} className="contents">
-                <dt>{labels[k]} per year</dt>
+                <dt>
+                  {labels[k]} per year {<span className="block text-ink-3">{costBasis(k)}</span>}
+                </dt>
                 <dd className="num text-right">
                   {k === "rent" ? "+" : "−"}
                   {m(flows[k])}
@@ -368,10 +392,51 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
               </div>
             ))}
           </dl>
-          <p>
-            Plans using current finances include these amounts automatically. Check for rent or
-            costs already in your budget. Loan payments and income tax are separate.
+          {costs > 0 && (
+            <p className="font-medium">
+              Running costs add {m(costs)} a year
+              {flows.rent > 0 ? `. Rent less costs is ${m(flows.rent - costs)}` : ""} before loan
+              payments and income tax.
+            </p>
+          )}
+          <p className="mt-1">
+            Plans using current finances include these amounts automatically. New assets start with
+            example amounts and rates. Check your own bills and local assessment. Avoid counting
+            rent or costs already in your budget.
           </p>
+          {active.some((k) => k === "propertyTax" || k === "maintenance" || k === "insurance") && (
+            <details className="mt-2">
+              <summary className="cursor-pointer font-medium">Already in your budget?</summary>
+              <p className="my-1">
+                Remove only the duplicates. This changes the asset for plans using current finances.
+                You can edit the rates in Running costs.
+              </p>
+              {active.map((k) =>
+                k === "propertyTax" || k === "maintenance" || k === "insurance" ? (
+                  <Button
+                    key={k}
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      update(
+                        (a) => ({
+                          ...a,
+                          behaviour: {
+                            ...a.behaviour,
+                            [k]: k === "propertyTax" ? undefined : { kind: "none" },
+                          },
+                        }),
+                        `Remove automatic ${labels[k].toLowerCase()}`,
+                      )
+                    }
+                  >
+                    Remove automatic {labels[k].toLowerCase()}
+                  </Button>
+                ) : null,
+              )}
+            </details>
+          )}
           {overrides.length ? (
             <p className="mt-1">
               Plans with their own settings for this asset · {overrides.join(", ")}

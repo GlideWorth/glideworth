@@ -189,7 +189,14 @@ export function YearTable({
           <THead>
             <TR>
               {cols.map((c) => (
-                <TH key={c.id} numeric={c.kind !== "text"} className="whitespace-nowrap">
+                <TH
+                  key={c.id}
+                  numeric={c.kind !== "text"}
+                  className={cn(
+                    "whitespace-nowrap",
+                    c.kind === "year" && "sticky left-0 bg-surface",
+                  )}
+                >
                   {c.label}
                 </TH>
               ))}
@@ -214,10 +221,19 @@ export function YearTable({
                       className={cn(
                         "whitespace-nowrap",
                         c.id === "netWorth" && p.status === "shortfall" && "text-negative",
-                        c.kind === "year" && "text-left font-medium",
+                        c.kind === "year" && "sticky left-0 bg-surface text-left font-medium",
                       )}
                     >
-                      {c.kind === "year" && isPartialPeriod(p) ? (
+                      {c.kind === "year" && onSelect ? (
+                        <button
+                          type="button"
+                          className="text-accent underline-offset-2 hover:underline focus-visible:underline"
+                          aria-label={`Open year detail for ${periodLabel(p, { annualise })}`}
+                          title={periodLabel(p, { annualise })}
+                        >
+                          {fmt(c, v)}
+                        </button>
+                      ) : c.kind === "year" && isPartialPeriod(p) ? (
                         <span title={periodLabel(p, { annualise })}>{fmt(c, v)}</span>
                       ) : (
                         fmt(c, v)

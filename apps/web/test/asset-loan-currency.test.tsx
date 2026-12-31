@@ -152,3 +152,29 @@ it("shows annual automatic costs and rent in the asset currency before opening m
   expect(summary.textContent).toMatch(/Management.*2,400/);
   expect(summary.textContent).not.toContain("£");
 });
+
+it("shows the impact and basis of assumed housing costs and removes only the chosen duplicate", () => {
+  const home = RealAsset.parse({
+    ...FLAT,
+    loan: undefined,
+    currency: undefined,
+    currentValue: 850000,
+    behaviour: {
+      usage: "primary-residence",
+      maintenance: { kind: "percentOfValue", rate: 0.01 },
+      insurance: { kind: "amountPerYear", amount: { value: 400, basis: "real" } },
+      propertyTax: { cost: { kind: "percentOfValue", rate: 0.01 } },
+    },
+  });
+  loadDocument({ ...doc, finances: { ...doc.finances, realAssets: [home] } }, "sample");
+  withWorkspace(<AssetSheet id={home.id} onClose={() => {}} />);
+  const summary = screen.getByLabelText("Automatic annual cash flows");
+  expect(summary.textContent).toContain("£17,400");
+  expect(summary.textContent).toContain("1% of market value");
+  fireEvent.click(within(summary).getByText("Already in your budget?"));
+  fireEvent.click(within(summary).getByRole("button", { name: "Remove automatic property tax" }));
+  expect(summary.textContent).toContain("£8,900");
+  expect(summary.textContent).toContain("Maintenance");
+  expect(summary.textContent).toContain("Insurance");
+  expect(summary.textContent).not.toContain("Property tax per year");
+});

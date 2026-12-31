@@ -234,6 +234,8 @@ describe("Results page", () => {
     expect(screen.queryByRole("slider", { name: "Year on the chart and timeline" })).toBeNull();
     // The table: plain headers, the chooser and CSV still there.
     const table = screen.getByRole("table");
+    const years = within(table).getAllByRole("button", { name: /Open year detail for/ });
+    expect(years).toHaveLength(result.periods.length);
     const heads = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);

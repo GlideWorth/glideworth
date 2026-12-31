@@ -440,8 +440,12 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
   which is one reason two planners give different answers for the same inputs.
 - The first year's amounts equal what you entered; later years grow by inflation (or by the change you set).
   Amounts entered in today's money are inflated to the year they are paid.
+- **Automatic property costs.** In Current finances, open the property to see yearly amounts and the
+  percentages used. These are editable examples. If your budget already includes an item, expand
+  **Already in your budget?** and remove just that automatic cost. Review any plan overrides separately.
 - **Money from a sale.** When a home or other asset is sold (on its sale date, or by **Sell if needed** to cover
-  a shortfall), what is left after fees and the loan is paid into your accounts. That is not saving, so Results
+  a shortfall), open that year in Results for the price, fees, loan payoff and net proceeds before tax.
+  Proceeds may pay expenses before what is left goes to your accounts. That is not saving, so Results
   shows it as **Sale money saved**: its own column in the table, its own band in the cash-flow chart and its own
   figure in the year detail, which also says "… from selling Home went into the household's accounts".
   **Contributions** and **Saved** count only what was put away out of income. The cash-flow page's **Saved**

@@ -16,7 +16,11 @@ import {
 import { MAIN_PLAN_ARCHIVE_MESSAGE, setPlanStatus } from "../src/features/plans/plan-actions";
 import { buildEntityIndex, modeSeries, tableColumns } from "../src/features/results/model";
 import { yearNarrative } from "../src/features/results/narrative";
-import { saleMoneySaved, savedExceptSales } from "../src/features/results/sale-money";
+import {
+  saleBreakdowns,
+  saleMoneySaved,
+  savedExceptSales,
+} from "../src/features/results/sale-money";
 
 const doc = createSampleDocument();
 const plan = doc.plans.find((p) => p.id === SAMPLE_PLAN_ID)!;
@@ -32,6 +36,17 @@ const money = (v: number) =>
 const saleYear = result.periods.findIndex((p) => saleMoneySaved(p) > 0.5);
 
 describe("house-sale money", () => {
+  it("shows the actual sale price, fees and payoff only in the sale period", () => {
+    const projection = simulate(buildSimulationInput(doc, plan.id, { trace: "summary" }));
+    const sales = saleBreakdowns(projection.trace, saleYear);
+    expect(sales).toHaveLength(1);
+    const sale = sales[0]!;
+    const line = projection.periods[saleYear]!.realAssets.find((a) => a.assetId === sale.assetId)!;
+    expect(sale.value - sale.fee - sale.loan).toBeCloseTo(line.saleProceeds!, 6);
+    expect(sale.net).toBeCloseTo(line.saleProceeds!, 6);
+    expect(saleBreakdowns(projection.trace, saleYear - 1)).toEqual([]);
+    expect(saleBreakdowns([], saleYear)).toEqual([]);
+  });
   it("the sample sells its home in a year that pays the money into accounts", () => {
     expect(saleYear).toBeGreaterThan(-1);
     const p = result.periods[saleYear]!;

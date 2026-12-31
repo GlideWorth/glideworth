@@ -37,7 +37,7 @@ import { bridge } from "./core-bridge";
 import { agesLabel, conv, type EntityIndex } from "./model";
 import { acaSizeNote, ledgerByKind, yearNarrative } from "./narrative";
 import { PrivateText } from "../../components/ui/private-text";
-import { saleMoneySaved, savedExceptSales } from "./sale-money";
+import { saleBreakdowns, saleMoneySaved, savedExceptSales } from "./sale-money";
 
 function Section({
   title,
@@ -199,6 +199,7 @@ function YearDetailBody({
   const name = (ref: string | undefined, fallback: string) =>
     (ref && (index.accounts.get(ref)?.name ?? index.assets.get(ref) ?? index.debts.get(ref))) ||
     fallback;
+  const sales = saleBreakdowns(result.trace, i);
   const withdrawals = ledgerByKind(p, "withdrawal");
   const flows = [
     ...ledgerByKind(p, "contribution"),
@@ -229,6 +230,11 @@ function YearDetailBody({
           <div className="eyebrow">Year detail</div>
           <D.Title className="display num text-[24px] font-semibold leading-tight">
             {p.year}
+            {!partial && !p.startMonth.endsWith("-01") && (
+              <span className="ml-2 text-[13px] font-normal text-ink-3">
+                {periodSpan(p)} · {p.year}–{p.year + 1}
+              </span>
+            )}
             {partial ? (
               <span className="ml-2 text-[13px] font-normal text-ink-3">
                 {periodSpan(p)} · {p.months} {p.months === 1 ? "month" : "months"}
@@ -434,6 +440,25 @@ function YearDetailBody({
             </Table>
           </Section>
 
+          {sales.length > 0 && (
+            <Section title="Sale proceeds" aside="Before income tax">
+              {sales.map((sale) => (
+                <div key={sale.key} className="space-y-1 text-[13px]">
+                  <h4 className="font-medium">{name(sale.assetId, "Asset")}</h4>
+                  <dl className="grid grid-cols-[1fr_auto] gap-x-3">
+                    <dt>Sale price</dt>
+                    <dd className="num text-right">{m(sale.value)}</dd>
+                    <dt>Selling fees</dt>
+                    <dd className="num text-right">{m(-sale.fee)}</dd>
+                    <dt>Loan payoff</dt>
+                    <dd className="num text-right">{m(-sale.loan)}</dd>
+                    <dt>{sale.net < 0 ? "Still owed" : "Net proceeds"}</dt>
+                    <dd className="num text-right font-semibold">{m(Math.abs(sale.net))}</dd>
+                  </dl>
+                </div>
+              ))}
+            </Section>
+          )}
           <Section
             title="Income"
             aside={

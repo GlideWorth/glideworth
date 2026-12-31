@@ -48,6 +48,7 @@ import {
   taxRegime,
   weightedEffectiveRate,
 } from "./tax-model";
+import { taxAssumption } from "./tax-assumption";
 import { jurisdictionLabel, TaxSimplifications } from "./tax-notes";
 
 const SCHEDULE_LABEL: Record<string, string> = {
@@ -548,6 +549,12 @@ function TaxesBody({
         headline={`You pay about ${f.money(lifeTotal, true)} in tax over the plan.`}
         detail={`That is about ${f.percent(weightedEffectiveRate(result), 0)} of your income over the whole plan, before tax. In ${p.year} it is ${f.money(conv(p, p.taxes.total, basis, "taxes"), true)}.`}
       />
+      {plan.tax.mode === "flat" ? (
+        <p className="text-[13px] text-ink-2">
+          {taxAssumption(plan.tax, f.percent)}. These are plan assumptions. Location-based brackets
+          are off. Review them in the plan’s tax settings.
+        </p>
+      ) : null}
       {tagged(
         <>
           {!stackRes.ok ? (

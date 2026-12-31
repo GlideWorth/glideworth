@@ -38,6 +38,15 @@ export function defaultCharacterForIncomeType(type: string): ResolvedTaxCharacte
   }
 }
 
+/** Share the rates actually used after plan modifiers with the assumptions display. */
+export function effectiveFlatRates(rates: TaxYearInput["config"]["flat"]) {
+  return {
+    ordinary: Math.max(0, rates.ordinary + (rates.modifier?.ordinary ?? 0)),
+    capitalGains: Math.max(0, rates.capitalGains + (rates.modifier?.capitalGains ?? 0)),
+    bondRate: rates.bondDividends?.rate ?? rates.ordinary,
+  };
+}
+
 export const flatJurisdiction: TaxJurisdiction = {
   id: "flat",
   label: "Flat effective rates",
@@ -47,9 +56,7 @@ export const flatJurisdiction: TaxJurisdiction = {
   defaultCharacter: defaultCharacterForIncomeType,
   computeYear(input: TaxYearInput): TaxYearOutput {
     const rates = input.config.flat;
-    const mod = rates.modifier;
-    const ordinaryRate = Math.max(0, rates.ordinary + (mod?.ordinary ?? 0));
-    const gainsRate = Math.max(0, rates.capitalGains + (mod?.capitalGains ?? 0));
+    const { ordinary: ordinaryRate, capitalGains: gainsRate, bondRate } = effectiveFlatRates(rates);
     const bond = rates.bondDividends ?? { treatment: "income" as const };
     const items: { character: ResolvedTaxCharacter; amount: number; incomeType?: string }[] = [
       ...input.income.filter((i) => !i.exemptIn.includes("flat")),
@@ -83,7 +90,7 @@ export const flatJurisdiction: TaxJurisdiction = {
     push("income", "Income tax", taxableOrdinary, ordinaryRate);
     push("capital-gains", "Capital gains tax", gains, gainsRate);
     push("dividends", "Dividend tax", dividends, rates.dividends);
-    push("dividends", "Bond dividend tax", bondOwnRate, bond.rate ?? rates.ordinary);
+    push("dividends", "Bond dividend tax", bondOwnRate, bondRate);
     push("local", "Local income tax", taxableOrdinary, rates.local);
     const penalties = input.withdrawals.reduce((s, w) => s + w.taxableAmount * w.penaltyRate, 0);
     if (penalties > 0)

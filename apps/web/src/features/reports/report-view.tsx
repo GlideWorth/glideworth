@@ -2,6 +2,7 @@
  * Print-optimised plan report (browser print → PDF): summary, assumptions, charts, milestones,
  * a year-by-year table and caveats. Printing always uses the light theme.
  */
+import { taxAssumption } from "../taxes/tax-assumption";
 import { milestoneWhen, resolvedByYear } from "../results/milestone-date";
 import { ENGINE_VERSION, type Plan, type RateSpec, SAMPLING_METHOD_LABEL } from "@glideworth/core";
 import { Download, Printer } from "lucide-react";
@@ -83,14 +84,7 @@ export function assumptionsRows(plan: Plan, pct: (v: number) => string): [string
       "Bond allocation",
       a.bondAllocation.kind === "fixed" ? pct(a.bondAllocation.share) : a.bondAllocation.kind,
     ],
-    [
-      "Tax method",
-      plan.tax.mode === "flat"
-        ? `Flat rates (income ${pct(plan.tax.flat.ordinary)}, gains ${pct(plan.tax.flat.capitalGains)})`
-        : plan.tax.mode === "custom"
-          ? "Custom brackets"
-          : "Estimated from location",
-    ],
+    ["Tax method", taxAssumption(plan.tax, pct)],
     [
       "Chance-of-success method",
       `${SAMPLING_METHOD_LABEL[plan.monteCarlo.method] ?? plan.monteCarlo.method}, ${plan.monteCarlo.trials} trials`,

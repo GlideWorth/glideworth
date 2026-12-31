@@ -15,7 +15,11 @@ export {
 export { customJurisdiction } from "./jurisdictions/custom.js";
 export { deJurisdiction, deTariff, deTariffRate } from "./jurisdictions/de.js";
 export { esJurisdiction, esMinimum, esRegion, esWorkReduction } from "./jurisdictions/es.js";
-export { defaultCharacterForIncomeType, flatJurisdiction } from "./jurisdictions/flat.js";
+export {
+  defaultCharacterForIncomeType,
+  effectiveFlatRates,
+  flatJurisdiction,
+} from "./jurisdictions/flat.js";
 export { frImpot, frJurisdiction, frParts, frPayroll } from "./jurisdictions/fr.js";
 export { ieJurisdiction, iePensionReliefShare, ieUsc } from "./jurisdictions/ie.js";
 export { ilJurisdiction } from "./jurisdictions/il.js";

@@ -3,6 +3,7 @@
  * a new plan, even when the workspace already contains a household.
  */
 import {
+  ACCOUNT_TYPE_INFO,
   type AccountType,
   type ExpenseEvent,
   GlideworthDocument,
@@ -29,6 +30,7 @@ export interface SetupAccount {
   name: string;
   balance: number;
   owner: OwnerChoice;
+  includeEmpty?: boolean;
 }
 
 export interface SetupPerson {
@@ -50,6 +52,10 @@ export interface SetupAnswers {
   /** Spending in today's money, per `frequency`. */
   spending: { essential: number; discretionary: number; frequency: "monthly" | "yearly" };
   retirementAge: number;
+  partnerRetirementAge?: number;
+  useSavingsSuggestions?: boolean;
+  /** Preserve the public calculator's single-account model. */
+  investSurplus?: boolean;
   lifeExpectancy: number;
   planName: string;
   assumptions?: { inflation: number; stockReturn: number; bondReturn: number };
@@ -224,12 +230,20 @@ export function validateAnswers(a: SetupAnswers, now = new Date()): Record<strin
   if (a.retirementAge <= age(a.you) - 1 && a.retirementAge < 100) {
     // Already retired is allowed; nothing to flag.
   }
+  if (
+    a.partner &&
+    a.salary.partner > 0 &&
+    a.partnerRetirementAge !== undefined &&
+    (a.partnerRetirementAge < 1 || a.partnerRetirementAge >= a.lifeExpectancy)
+  )
+    e.partnerRetirementAge = "Choose an age before the end of the plan.";
   if (a.lifeExpectancy <= a.retirementAge)
     e.lifeExpectancy = "Life expectancy must be after retirement.";
   if (a.lifeExpectancy <= age(a.you))
     e.lifeExpectancy = "Life expectancy must be later than your current age.";
   if (a.accounts.some((x) => !Number.isFinite(x.balance) || x.balance < 0))
     e.accounts = "Balances must be zero or more.";
+  if (a.planName.trim().length > 120) e.planName = "Use 120 characters or fewer.";
   if (!a.planName.trim()) e.planName = "Give the plan a name.";
   return e;
 }
@@ -288,25 +302,39 @@ export function buildSetupDocument(
   } as unknown as GlideworthDocument["finances"];
   const ctx = { household, finances };
   const used = new Set<string>();
-  finances.accounts = a.accounts
-    .filter((x) => x.name.trim() || x.balance > 0)
-    .map((x) => {
-      const acc = newAccount(x.type, ctx);
-      let id = `acc-${slug(x.name || x.type)}`;
-      for (let n = 2; used.has(id); n++) id = `acc-${slug(x.name || x.type)}-${n}`;
-      used.add(id);
-      const owner =
-        x.owner === "partner" && couple ? PARTNER : x.owner === "joint" && couple ? JOINT : ME;
-      return {
-        ...acc,
-        id,
-        name: x.name.trim() || acc.name,
-        balance: x.balance,
-        owner,
-        ...(acc.costBasis !== undefined ? { costBasis: x.balance } : {}),
-        ...(acc.contributionBasis !== undefined ? { contributionBasis: x.balance } : {}),
-      };
+  const included = a.accounts.filter(
+    (x) =>
+      x.balance > 0 ||
+      x.includeEmpty ||
+      a.investSurplus ||
+      ACCOUNT_TYPE_INFO[x.type].category === "cash",
+  );
+  // Leftover income otherwise falls back to the first account, even a locked pension.
+  if (!a.investSurplus && !included.some((x) => ACCOUNT_TYPE_INFO[x.type].category === "cash"))
+    included.push({
+      key: "surplus",
+      name: "Cash savings",
+      type: "savings",
+      balance: 0,
+      owner: couple ? "joint" : "me",
     });
+  finances.accounts = included.map((x) => {
+    const acc = newAccount(x.type, ctx);
+    let id = `acc-${slug(x.name || x.type)}`;
+    for (let n = 2; used.has(id); n++) id = `acc-${slug(x.name || x.type)}-${n}`;
+    used.add(id);
+    const owner =
+      x.owner === "partner" && couple ? PARTNER : x.owner === "joint" && couple ? JOINT : ME;
+    return {
+      ...acc,
+      id,
+      name: x.name.trim() || acc.name,
+      balance: x.balance,
+      owner,
+      ...(acc.costBasis !== undefined ? { costBasis: x.balance } : {}),
+      ...(acc.contributionBasis !== undefined ? { contributionBasis: x.balance } : {}),
+    };
+  });
 
   const plan = buildPlanFromTemplate("work-save-retire", ctx, {
     // Import deliberately keeps versions and check-ins for matching plan IDs.
@@ -325,6 +353,20 @@ export function buildSetupDocument(
         ? {
             ...i,
             ...(genericName && i.owner === ME ? { name: "Salary" } : {}),
+            ...(couple && i.owner === PARTNER && a.partnerRetirementAge !== undefined
+              ? {
+                  range: {
+                    ...i.range,
+                    end: {
+                      kind: "age" as const,
+                      personId: PARTNER,
+                      age: a.partnerRetirementAge,
+                      offsetMonths: 0,
+                    },
+                    endInclusive: false,
+                  },
+                }
+              : {}),
             amount: { value: salaryFor(i.owner), basis: "real" as const },
           }
         : i,
@@ -385,9 +427,19 @@ export function buildSetupDocument(
       }
     : plan.assumptions;
 
-  // Flows reference accounts by id; keep only those whose account exists.
-  const accountIds = new Set(finances.accounts.map((x) => x.id));
-  const flows = plan.flows.filter((f) => f.kind !== "contribution" || accountIds.has(f.accountId));
+  // Only guided setup knows the actual budget. The target is a snapshot, not a
+  // promise that it will follow later budget changes.
+  const reserve = a.spending.essential * (a.spending.frequency === "monthly" ? 6 : 0.5);
+  const flows = a.investSurplus
+    ? plan.flows.filter((f) => f.kind === "contribution" && f.method.kind === "percentOfRemaining")
+    : !a.useSavingsSuggestions
+      ? []
+      : plan.flows.flatMap((f): Plan["flows"] => {
+          if (f.kind !== "contribution" || f.strategy.kind !== "target") return [f];
+          return reserve > 0
+            ? [{ ...f, strategy: { ...f.strategy, target: { value: reserve, basis: "real" } } }]
+            : [];
+        });
 
   const fullPlan: Plan = {
     ...plan,
@@ -412,4 +464,18 @@ export function buildSetupDocument(
     progress: [],
     settings: { onboarding: { completed: true } },
   });
+}
+
+export function pensionSummary(a: SetupAnswers) {
+  const sp = countryDefaultsFor(a.country, a.region).statePension;
+  const name =
+    sp?.label ??
+    (sp?.incomeType === "social-security"
+      ? "Social Security"
+      : sp?.incomeType === "ca-cpp"
+        ? "CPP"
+        : "State Pension");
+  if (a.includeStatePension !== false && sp?.annualAmount != null)
+    return `We include the full ${name} for each person. Check your entitlement and adjust it in Income.`;
+  return `${sp ? name : "Government pension income"} is excluded. Add your own estimate in Income after setup.`;
 }

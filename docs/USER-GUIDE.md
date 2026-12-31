@@ -173,6 +173,14 @@ because pensions and benefits can cover part of the spending. When there is no d
 short in 2061", "Work continues to 2080"). Compare, the report and check-ins show the same year. Simple's dashboard layout is fixed, so **Customise** appears only in Detailed, and
 what you choose there is kept as it is when you switch.
 
+**Before creating your plan.** Guided setup skips empty investment and pension accounts unless you choose to keep them.
+Surplus goes to your first cash account. Setup adds an empty cash account if needed. You can switch on the
+suggested savings rules after reviewing their order, amounts and destinations. The optional emergency target
+uses six months of the essentials entered at setup, in today's money. Check it again after changing your budget.
+Existing plans keep their own rules. The quick estimate keeps its single investment account.
+For a couple you can set a separate age for the partner's salary to stop. Other rules tied to Retirement
+still follow the main retirement date.
+
 **Assumptions we made for you.** Guided setup asks only a few questions, so it fills in the rest itself. Straight
 after setup the dashboard shows a card that lists those choices in plain words, read from your plan: how long the
 plan runs (to age 92 unless you said otherwise), the State Pension or Social Security it includes (in the UK, the

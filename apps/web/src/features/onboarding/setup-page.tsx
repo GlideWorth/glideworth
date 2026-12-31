@@ -22,7 +22,7 @@ import { isExplainedProblem } from "../../lib/api-problems";
 import { useMode } from "../../lib/auth";
 import { cn } from "../../lib/cn";
 import { COUNTRY_OPTIONS, countryDefaultsFor } from "../../lib/countries";
-import { currencySymbol, formatMoney } from "../../lib/format";
+import { currencySymbol, formatMoney, formatPercent } from "../../lib/format";
 import { useUpdatePreferences } from "../../lib/preferences";
 import { useWorkspace } from "../../lib/workspace";
 import { usePrefs } from "../../stores/prefs";
@@ -37,6 +37,7 @@ import {
   COUNTRIES,
   CURRENCIES,
   defaultAnswers,
+  pensionSummary,
   type OwnerChoice,
   type SetupAnswers,
   suggestedAccounts,
@@ -103,14 +104,18 @@ export function SetupPage() {
   const money = (v: number) => formatMoney(v, fmt);
   const sym = currencySymbol(fmt);
   const couple = !!a.partner;
-  const update = (patch: Partial<SetupAnswers>) => setA((x) => ({ ...x, ...patch }));
+  const [dirty, setDirty] = useState(false);
+  const update = (patch: Partial<SetupAnswers>) => {
+    setDirty(true);
+    setA((x) => ({ ...x, ...patch }));
+  };
 
   const stepErrors = (i: number): string[] => {
     const keys: Record<number, string[]> = {
       0: ["region"],
       1: ["you.name", "you.birthMonth", "partner.name", "partner.birthMonth"],
       2: ["accounts"],
-      5: ["lifeExpectancy", "planName"],
+      5: ["lifeExpectancy", "planName", "partnerRetirementAge"],
     };
     return (keys[i] ?? []).filter((k) => errors[k]);
   };
@@ -204,10 +209,23 @@ export function SetupPage() {
     <div className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-[1080px] items-center justify-between px-4 pt-5 sm:px-8">
         <Wordmark />
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/welcome">
-            <X /> Leave setup
-          </Link>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={async () => {
+            if (
+              !dirty ||
+              (await confirmAction({
+                title: "Discard setup answers?",
+                description:
+                  "Leaving now clears the answers you entered. Your saved plans will stay unchanged.",
+                confirmLabel: "Discard and leave",
+              }))
+            )
+              void navigate({ to: "/welcome" });
+          }}
+        >
+          <X /> Leave setup
         </Button>
       </header>
       <div className="mx-auto grid w-full max-w-[1080px] gap-8 px-4 pt-8 pb-16 sm:px-8 lg:grid-cols-[220px_minmax(0,1fr)_260px]">
@@ -406,7 +424,10 @@ export function SetupPage() {
                     hint="Shared finances, two incomes, survivor scenarios."
                     checked={couple}
                     onCheckedChange={(on) =>
-                      update({ partner: on ? { name: "", birthMonth: a.you.birthMonth } : null })
+                      update({
+                        partner: on ? { name: "", birthMonth: a.you.birthMonth } : null,
+                        partnerRetirementAge: undefined,
+                      })
                     }
                   />
                 </div>
@@ -424,8 +445,8 @@ export function SetupPage() {
             {current.id === "accounts" ? (
               <>
                 <p className="text-[12.5px] text-ink-2">
-                  Today’s balances. Leave anything you do not have at zero; you can add property,
-                  debts and more accounts later in Current finances.
+                  Enter today’s balances. Empty investment and pension accounts are skipped unless
+                  you keep them. Add property and debts later in Current finances.
                 </p>
                 <ul className="flex flex-col gap-3">
                   {a.accounts.map((acc, i) => (
@@ -507,6 +528,26 @@ export function SetupPage() {
                       >
                         <Trash2 />
                       </Button>
+                      {!acc.balance &&
+                        ACCOUNT_TYPE_INFO[acc.type].category !== "cash" &&
+                        !a.investSurplus && (
+                          <label className="col-span-2 sm:col-span-4 flex items-center gap-2 text-[12px] text-ink-2">
+                            <input
+                              type="checkbox"
+                              checked={!!acc.includeEmpty}
+                              onChange={(e) =>
+                                update({
+                                  accounts: a.accounts.map((x) =>
+                                    x.key === acc.key
+                                      ? { ...x, includeEmpty: e.target.checked }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            />
+                            Keep {acc.name || "this account"} with a zero balance
+                          </label>
+                        )}
                       {couple ? (
                         <div className="col-span-2 sm:col-span-4 sm:-mt-1">
                           <Segmented
@@ -615,14 +656,7 @@ export function SetupPage() {
                   </Field>
                 ) : null}
                 <p className="text-[12px] text-ink-3">
-                  A{" "}
-                  {a.country === "US"
-                    ? "Social Security"
-                    : a.country === "CA"
-                      ? "CPP"
-                      : "state pension"}{" "}
-                  estimate is added automatically from pension age. Bonuses, rental income and side
-                  work can be added in the plan editor.
+                  {pensionSummary(a)} Add other income in the plan editor.
                 </p>
               </>
             ) : null}
@@ -638,6 +672,9 @@ export function SetupPage() {
                     { value: "yearly", label: "Per year" },
                   ]}
                 />
+                <p className="text-[12px] text-ink-3">
+                  Changing the period keeps the numbers you typed. Check the annual total below.
+                </p>
                 <Field
                   label="Everyday essentials"
                   hint="Housing, food, bills, transport: what you would still pay in a lean year."
@@ -674,10 +711,13 @@ export function SetupPage() {
                     />
                   )}
                 </Field>
-                {yearlyIncome > 0 && yearlySpend > 0 ? (
+                {yearlySpend > 0 ? (
                   <p className="text-[12px] text-ink-3">
-                    That is {money(yearlySpend)} a year, about{" "}
-                    {Math.round((yearlySpend / yearlyIncome) * 100)}% of gross pay.
+                    That is {money(yearlySpend)} a year
+                    {yearlyIncome > 0
+                      ? `, about ${Math.round((yearlySpend / yearlyIncome) * 100)}% of gross pay`
+                      : ""}
+                    .
                   </p>
                 ) : null}
               </>
@@ -749,6 +789,41 @@ export function SetupPage() {
                     )}
                   </Field>
                 </div>
+                {a.partner && a.salary.partner > 0 && (
+                  <>
+                    <SwitchField
+                      label={`${a.partner.name} stops work at a different time`}
+                      hint={
+                        a.partnerRetirementAge === undefined
+                          ? `This salary stops when ${a.you.name} retires in ${retireYear}.`
+                          : "The main Retirement milestone still sets the end of suggested savings rules."
+                      }
+                      checked={a.partnerRetirementAge !== undefined}
+                      onCheckedChange={(on) =>
+                        update({ partnerRetirementAge: on ? a.retirementAge : undefined })
+                      }
+                    />
+                    {a.partnerRetirementAge !== undefined && (
+                      <Field
+                        label={`${a.partner.name} stops work at age`}
+                        error={err("partnerRetirementAge", 5)}
+                        hint={`Salary ends in ${Number(a.partner.birthMonth.slice(0, 4)) + a.partnerRetirementAge}.`}
+                      >
+                        {(id) => (
+                          <NumberInput
+                            id={id}
+                            locale={a.locale}
+                            decimals={0}
+                            value={a.partnerRetirementAge ?? null}
+                            onValueChange={(v) =>
+                              update({ partnerRetirementAge: Math.round(v ?? 0) })
+                            }
+                          />
+                        )}
+                      </Field>
+                    )}
+                  </>
+                )}
                 <Field label="Name this plan" error={err("planName", 5)}>
                   {(id) => (
                     <Input
@@ -758,12 +833,20 @@ export function SetupPage() {
                     />
                   )}
                 </Field>
-                <p className="text-[12px] text-ink-3">
-                  {estimate
-                    ? "Your plan starts with the same inflation and return assumptions as your estimate."
-                    : "Glideworth will add a savings waterfall into your accounts and today’s inflation and return assumptions from Settings → Planning defaults."}{" "}
-                  You can change these in the plan editor.
-                </p>
+                {estimate ? (
+                  <p className="text-[12px] text-ink-3">
+                    Your plan starts with the same inflation and return assumptions as your
+                    estimate.
+                  </p>
+                ) : (
+                  <SetupReview
+                    answers={a}
+                    now={now}
+                    money={money}
+                    defaults={prefs.planDefaults}
+                    update={update}
+                  />
+                )}
               </>
             ) : null}
           </div>
@@ -894,5 +977,93 @@ function PersonFields({
         )}
       </Field>
     </fieldset>
+  );
+}
+
+function SetupReview({
+  answers,
+  now,
+  money,
+  defaults,
+  update,
+}: {
+  answers: SetupAnswers;
+  now: Date;
+  money: (v: number) => string;
+  defaults: NonNullable<SetupAnswers["assumptions"]>;
+  update: (patch: Partial<SetupAnswers>) => void;
+}) {
+  const preview = useMemo(() => {
+    if (Object.keys(validateAnswers(answers, now)).length) return null;
+    try {
+      return buildSetupDocument(
+        { ...answers, useSavingsSuggestions: true, assumptions: defaults },
+        { now },
+      );
+    } catch {
+      // A partially edited answer may fail schema validation. Finish handles detailed errors.
+      return null;
+    }
+  }, [answers, defaults, now]);
+  if (!preview) return null;
+  const plan = preview.plans[0]!;
+  const cash = preview.finances.accounts.find((x) => ACCOUNT_TYPE_INFO[x.type].category === "cash");
+  const percent = (n: number) => formatPercent(n, answers.locale);
+  return (
+    <section className="space-y-2 rounded-lg border border-border p-3 text-[13px] text-ink-2">
+      <h2 className="font-semibold text-ink">Before you create your plan</h2>
+      <p>{pensionSummary(answers)}</p>
+      <p>
+        {plan.tax.mode === "estimate"
+          ? "Taxes use your location’s rules."
+          : `Flat tax estimates apply, including ${percent(plan.tax.flat.ordinary)} on ordinary income.`}{" "}
+        Inflation starts at {percent(defaults.inflation)} a year.
+      </p>
+      <p>
+        {answers.useSavingsSuggestions
+          ? "Any money left after the rules below"
+          : "Money left after expenses and taxes"}{" "}
+        goes to {cash?.name ?? "cash savings"}.
+      </p>
+      {plan.flows.length > 0 && (
+        <SwitchField
+          label="Use suggested savings rules"
+          hint="These rules run until retirement. Check the amounts before switching on."
+          checked={!!answers.useSavingsSuggestions}
+          onCheckedChange={(on) => update({ useSavingsSuggestions: on })}
+        />
+      )}
+      {plan.flows.length > 0 && (
+        <ol className="list-decimal pl-5 text-[12px]">
+          {plan.flows.map((f) => {
+            if (f.kind !== "contribution") return null;
+            const name = preview.finances.accounts.find((x) => x.id === f.accountId)?.name;
+            return (
+              <li key={f.id}>
+                {f.strategy.kind === "target"
+                  ? `Build ${name} to ${money(f.strategy.target.value)} (six months of current essentials, fixed in today’s money).`
+                  : f.method.kind === "amount"
+                    ? `Pay ${money(f.method.amount.value)} monthly into ${name}, even if money is tight.`
+                    : f.method.kind === "max"
+                      ? `Put surplus into ${name} up to the applicable limit.`
+                      : `Invest the rest in ${name}.`}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <details>
+        <summary className="cursor-pointer">Investment assumptions</summary>
+        <p>
+          Investment accounts start in shares. Assumed annual price growth is{" "}
+          {percent(defaults.stockReturn)} for shares and {percent(defaults.bondReturn)} for bonds,
+          before dividends and interest.{" "}
+          {plan.assumptions.cashReturn.kind === "fixed" &&
+            `Cash earns ${percent(plan.assumptions.cashReturn.rate)} a year. `}
+          Where an account tracks purchase cost, we start it at today’s balance. Check the original
+          cost in Current finances.
+        </p>
+      </details>
+    </section>
   );
 }

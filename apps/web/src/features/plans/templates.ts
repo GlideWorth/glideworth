@@ -70,7 +70,7 @@ function savingsFlows(ctx: Ctx, plan: Plan) {
     if (f.kind === "contribution")
       flows.push({
         ...f,
-        name: "Emergency fund to 6 months",
+        name: "Emergency fund",
         accountId: cash.id,
         owner: cash.owner,
         strategy: { kind: "target" as const, target: { value: 15_000, basis: "real" as const } },
@@ -153,7 +153,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     id: "work-save-retire",
     name: "Work, save, retire",
     description:
-      "Salary until retirement, everyday spending, state pension from pension age, and a savings waterfall into your accounts.",
+      "Salary until retirement, everyday spending and suggested savings rules. Includes a government pension only where a preset amount is available.",
     build: (ctx) => {
       const plan = stub(ctx);
       const salaries = ctx.household.people.map((p) => ({

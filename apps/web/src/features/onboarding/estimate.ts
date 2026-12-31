@@ -49,6 +49,7 @@ export function estimateAnswers(e: Estimate, now: Date): SetupAnswers {
     retirementAge: e.retire,
     lifeExpectancy: e.until,
     includeStatePension: false,
+    investSurplus: true,
     assumptions: { inflation, stockReturn, bondReturn },
   };
 }

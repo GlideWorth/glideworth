@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSetupDocument,
   defaultAnswers,
+  pensionSummary,
   type SetupAnswers,
   suggestedAccounts,
   validateAnswers,
@@ -135,5 +136,90 @@ describe("guided setup → document", () => {
     expect(suggestedAccounts("GB").map((a) => a.type)).toContain("uk-isa");
     expect(suggestedAccounts("US").map((a) => a.type)).toContain("401k");
     expect(suggestedAccounts("ZZ").every((a) => a.type)).toBe(true);
+  });
+});
+
+describe("starter plan commitments", () => {
+  it("does not fund absent accounts or make an unrequested pension contribution", () => {
+    const a = answers({
+      ...defaultAnswers("US", NOW),
+      region: "WA",
+      you: { name: "Alex", birthMonth: "1982-01" },
+      salary: { me: 100000, partner: 0 },
+      spending: { essential: 62000, discretionary: 0, frequency: "yearly" },
+    });
+    a.accounts[1]!.balance = 95000;
+    const doc = buildSetupDocument(a, { now: NOW });
+    expect(doc.finances.accounts.map((x) => x.type)).toEqual(["savings", "401k"]);
+    expect(doc.plans[0]!.flows).toEqual([]);
+    const year = simulate(buildSimulationInput(doc, doc.plans[0]!.id)).periods.find(
+      (p) => p.months === 12,
+    )!;
+    expect(year.accounts.find((x) => x.category === "cash")!.closing).toBeGreaterThan(0);
+    expect(year.accounts.find((x) => x.category === "tax-deferred")!.contributions).toBe(0);
+  });
+
+  it.each([
+    [2100, "monthly", 12600],
+    [62000, "yearly", 31000],
+  ] as const)(
+    "uses six months of %s %s essentials only when chosen",
+    (essential, frequency, value) => {
+      const doc = buildSetupDocument(
+        answers({
+          spending: { essential, frequency, discretionary: 500 },
+          useSavingsSuggestions: true,
+        }),
+        { now: NOW },
+      );
+      const plan = doc.plans[0]!;
+      expect(
+        plan.flows.find((f) => f.kind === "contribution" && f.strategy.kind === "target"),
+      ).toMatchObject({ strategy: { target: { value, basis: "real" } } });
+    },
+  );
+
+  it("keeps an explicitly included empty investment account without funding it", () => {
+    const a = answers();
+    a.accounts[1] = { ...a.accounts[1]!, balance: 0, includeEmpty: true };
+    const doc = buildSetupDocument(a, { now: NOW });
+    expect(doc.finances.accounts.map((a) => a.type)).toContain("uk-isa");
+    expect(doc.plans[0]!.flows).toEqual([]);
+  });
+
+  it("ends the partner's pay at their own age, independently of the primary milestone", () => {
+    const a = answers({
+      partner: { name: "Sam", birthMonth: "1971-01" },
+      you: { name: "Jo", birthMonth: "1966-01" },
+      retirementAge: 62,
+      partnerRetirementAge: 62,
+      salary: { me: 95000, partner: 70000 },
+      includeStatePension: false,
+    });
+    const doc = buildSetupDocument(a, { now: NOW });
+    const pay = doc.plans[0]!.income.find((i) => i.owner === "p-partner")!;
+    expect(pay.range.end).toMatchObject({ kind: "age", personId: "p-partner", age: 62 });
+    const r = simulate(buildSimulationInput(doc, doc.plans[0]!.id));
+    expect(r.periods.find((p) => p.year === 2031)!.totals.earnedIncome).toBeGreaterThan(0);
+    expect(r.periods.find((p) => p.year === 2033)!.totals.earnedIncome).toBe(0);
+  });
+});
+
+describe("income promises", () => {
+  it.each([
+    ["US", "Social Security"],
+    ["CA", "CPP"],
+  ])("names the omitted benefit for %s", (country, label) => {
+    expect(pensionSummary(defaultAnswers(country, NOW))).toContain(label + " is excluded");
+  });
+  it("reflects the UK pension choice", () => {
+    expect(pensionSummary(answers())).toContain("include the full");
+    expect(pensionSummary(answers({ includeStatePension: false }))).toContain("excluded");
+  });
+  it("keeps surplus out of a sole locked account", () => {
+    const doc = buildSetupDocument(answers({ accounts: answers().accounts.slice(2) }), {
+      now: NOW,
+    });
+    expect(doc.finances.accounts.map((x) => x.type)).toEqual(["uk-workplace-pension", "savings"]);
   });
 });

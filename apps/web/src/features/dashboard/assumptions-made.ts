@@ -108,8 +108,28 @@ export function assumptionsMadeForYou(
       },
     });
 
+  for (const income of plan.income) {
+    if (!income.enabled || income.type !== "salary" || income.owner === retire?.personId) continue;
+    const end = income.range.end;
+    if (
+      end.kind !== "age" ||
+      end.personId !== income.owner ||
+      end.offsetMonths !== 0 ||
+      income.range.endInclusive
+    )
+      continue;
+    items.push({
+      id: "retirement",
+      title: `${name(income.owner)}’s salary`,
+      text: `Salary stops at age ${end.age}.`,
+      action: {
+        label: "Change salary dates",
+        intent: { kind: "open-item", item: "income", id: income.id },
+      },
+    });
+  }
   // Government pension: what the plan includes, or that it includes none.
-  const pensions = plan.income.filter(isGovernment);
+  const pensions = plan.income.filter((i) => i.enabled && isGovernment(i));
   if (pensions.length) {
     for (const i of pensions) {
       const start = i.range.start.kind === "age" ? i.range.start.age : null;

@@ -639,19 +639,11 @@ export function EventsSection({ kind, onOpen }: { kind: Kind; onOpen: (id: strin
                       {e.enabled ? "Leave out of plan" : "Include in plan"}
                     </ActionMenuItem>
                     <ActionMenuItem
-                      onSelect={() =>
-                        setItems(
-                          (xs) => [
-                            ...xs,
-                            {
-                              ...structuredClone(e),
-                              id: newId(kind === "income" ? "inc" : "exp"),
-                              name: `${e.name} (copy)`,
-                            },
-                          ],
-                          `Duplicate ${e.name}`,
-                        )
-                      }
+                      onSelect={() => {
+                        const copy = copyEvent(e, kind);
+                        setItems((xs) => [...xs, copy], `Duplicate ${e.name}`);
+                        onOpen(copy.id);
+                      }}
                     >
                       <Copy /> Duplicate
                     </ActionMenuItem>
@@ -785,23 +777,37 @@ function LoanPaymentList({
 
 // ------------------------------------------------------------------------------- sheet
 
-export function EventSheet({
-  kind,
-  id,
-  onClose,
-}: {
+function copyEvent(event: AnyEvent, kind: Kind) {
+  const suffix = " (copy)";
+  // The event schema limits the entire name to 120 UTF-16 code units.
+  const stem = event.name
+    .slice(0, 120 - suffix.length)
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .trimEnd();
+  return {
+    ...structuredClone(event),
+    id: newId(kind === "income" ? "inc" : "exp"),
+    name: stem + suffix,
+  };
+}
+
+type EventSheetProps = {
   kind: Kind;
   id: string | null;
   onClose: () => void;
-}) {
+  onOpenCopy?: (id: string) => void;
+};
+
+export function EventSheet(props: EventSheetProps) {
+  const { id, onClose } = props;
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      {id ? <EventSheetBody kind={kind} id={id} onClose={onClose} /> : null}
+      {id ? <EventSheetBody key={id} {...props} id={id} /> : null}
     </Sheet>
   );
 }
 
-function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose: () => void }) {
+function EventSheetBody({ kind, id, onClose, onOpenCopy }: EventSheetProps & { id: string }) {
   const plan = usePlan();
   const update = useUpdatePlan();
   const ctx = useCtx();
@@ -1494,22 +1500,19 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
             variant="ghost"
             size="sm"
             onClick={() => {
+              const copy = copyEvent(event, kind);
               update(
-                (p) =>
-                  ({
-                    ...p,
-                    [field]: [
-                      ...(p[field] as AnyEvent[]),
-                      {
-                        ...structuredClone(event),
-                        id: newId(kind === "income" ? "inc" : "exp"),
-                        name: `${event.name} (copy)`,
-                      },
-                    ],
-                  }) as Plan,
+                (p) => ({ ...p, [field]: [...p[field], copy] }) as Plan,
                 `Duplicate ${event.name}`,
               );
-              toast({ title: "Duplicated" });
+              if (onOpenCopy) onOpenCopy(copy.id);
+              else onClose();
+              toast({
+                title: onOpenCopy ? "Editing the copy" : "Copy created",
+                description: copy.enabled
+                  ? "Both entries are enabled. Check the owner and dates."
+                  : "The copy is excluded from the plan.",
+              });
             }}
           >
             <Copy /> Duplicate

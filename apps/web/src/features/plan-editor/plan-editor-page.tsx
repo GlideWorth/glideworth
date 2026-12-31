@@ -370,11 +370,13 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
       <EventSheet
         kind="income"
         id={open?.kind === "income" ? open.id : null}
+        onOpenCopy={(id) => setOpen({ kind: "income", id })}
         onClose={() => setOpen(null)}
       />
       <EventSheet
         kind="expense"
         id={open?.kind === "expense" ? open.id : null}
+        onOpenCopy={(id) => setOpen({ kind: "expense", id })}
         onClose={() => setOpen(null)}
       />
       <MilestoneSheet

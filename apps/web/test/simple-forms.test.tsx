@@ -1,3 +1,4 @@
+import { useState } from "react";
 /**
  * Item forms in Simple view: name, amount, how often, currency, starts and ends up front; every
  * other field inside "More options", which counts the hidden settings that differ from a new item's
@@ -287,4 +288,32 @@ it("shows the growth anchor and country-dependent deferral for a nominal state p
   expect(screen.getByText(/Automatic where modelled/)).toBeTruthy();
   expect(screen.queryByText(/UK deferral|2025\/26/)).toBeNull();
   expect(screen.getByText(/No uplift.*policy delay/)).toBeTruthy();
+});
+
+it.each(["income", "expense"] as const)(
+  "edits the %s copy after duplication, leaving the original alone",
+  (kind) => {
+    view = "simple";
+    const field = kind === "income" ? "income" : "expenses";
+    const original = plan()[field][0]!;
+    function Editor() {
+      const [id, setId] = useState(original.id);
+      return <EventSheet kind={kind} id={id} onOpenCopy={setId} onClose={() => {}} />;
+    }
+    show(<Editor />);
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    const name = screen.getByLabelText("Name") as HTMLInputElement;
+    expect(name.value).toBe(original.name + " (copy)");
+    fireEvent.change(name, { target: { value: "After leave" } });
+    expect(plan()[field].at(-1)?.name).toBe("After leave");
+    expect(plan()[field][0]).toEqual(original);
+  },
+);
+
+it("keeps a valid name when the original is already at the schema limit", () => {
+  view = "simple";
+  const id = addExpense((e) => ({ ...e, name: "A".repeat(120) }));
+  show(<EventSheet kind="expense" id={id} onClose={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+  expect(plan().expenses.at(-1)!.name).toEqual("A".repeat(113) + " (copy)");
 });

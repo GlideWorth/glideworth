@@ -157,6 +157,25 @@ export const UserPreferences = z
      * from Settings or the plan's assumptions), 'dismissed' once the person closes it.
      */
     assumptionsCard: z.enum(["show", "dismissed"]).optional(),
+    /** Individual display reminders, separate from the shared document. Only comparison marks,
+     * never the financial values, labels or notes. Old preferences need no migration. */
+    assumptionReviews: z
+      .array(
+        z.object({
+          key: z
+            .string()
+            .regex(/^\d+\.[a-z0-9]+$/)
+            .max(32),
+          value: z
+            .string()
+            .regex(/^\d+\.[a-z0-9]+$/)
+            .max(32),
+          source: z.enum(["entered", "default", "estimate", "example", "changed", "unknown"]),
+          reviewed: z.boolean(),
+        }),
+      )
+      .max(512)
+      .optional(),
     /**
      * How much of the app to show: 'simple' (the essentials, plainer labels) or 'detailed' (every page
      * and setting). Only changes what is shown, never plan data. Absent = not chosen yet; the app then

@@ -50,6 +50,36 @@ describe("assumptions card", () => {
     expect(screen.queryByRole("heading", { name: "Assumptions we made for you" })).toBeNull();
   });
 
+  it("keeps one assumption, hides it under review history and lets the user undo", async () => {
+    const api = mockFetch({
+      "GET /api/v1/me/preferences": { assumptionsCard: "show" },
+      "PATCH /api/v1/me/preferences": ({ body }) => ({
+        assumptionsCard: "show",
+        ...(body as object),
+      }),
+    });
+    renderCard();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Keep Investment return and inflation" }),
+    );
+    await waitFor(() =>
+      expect(api.last("PATCH /api/v1/me/preferences")?.body).toMatchObject({
+        assumptionReviews: [{ reviewed: true }],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Keep When you retire" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Keep Investment return and inflation" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByText("Reviewed (1)"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review again Investment return and inflation" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Keep Investment return and inflation" }),
+    ).toBeTruthy();
+  });
+
   it("lists the plan's assumptions and saves the dismissal to the server", async () => {
     const api = mockFetch({
       "GET /api/v1/me/preferences": { assumptionsCard: "show" },

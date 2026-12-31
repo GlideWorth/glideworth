@@ -181,15 +181,21 @@ Existing plans keep their own rules. The quick estimate keeps its single investm
 For a couple you can set a separate age for the partner's salary to stop. Other rules tied to Retirement
 still follow the main retirement date.
 
-**Assumptions we made for you.** Guided setup asks only a few questions, so it fills in the rest itself. Straight
-after setup the dashboard shows a card that lists those choices in plain words, read from your plan: how long the
-plan runs (to age 92 unless you said otherwise), the State Pension or Social Security it includes (in the UK, the
-full new State Pension, which you can lower or remove if your forecast is different; elsewhere none, with a button
-to add your own estimate), your retirement age, the investment return and inflation, and that all investments are
-treated as shares unless you change it. Each line has a button that opens the right place in the plan editor.
-Close the card when you have checked it; it stays closed on every device you sign in on (the choice is saved with
-your sign-in, not in the browser). Bring it back from Settings → Planning defaults or from the plan editor's
-Assumptions section.
+**Assumptions we made for you.** After guided setup, the dashboard shows three things to check
+at a time. Expand **More to review** for the rest, including the tax method, investment mix,
+annual rates, pension income, borrowing terms and purchase costs where applicable. Choose **Keep**
+to put a line in **Reviewed**, or open the relevant editor to change it. **Review again** brings a
+line back. A change to the underlying figures reopens that item the next time you view the card.
+Closing the card leaves outstanding items open. Reopen it in Settings → Planning defaults or in
+the plan’s Assumptions section.
+
+**Your input** marks choices made in setup. **Default**, **Example** and **Estimate** identify
+starting assumptions recorded when an item was created. **Changed** means the saved inputs
+differ from the last recorded values. **Plan setting** means the original source is unknown,
+including for older plans. Review status is a personal preference, separate from your plan and
+its calculations. It follows your sign-in when connected. The browser keeps an offline copy.
+New household items appear on plans using Current finances. A fixed starting snapshot keeps
+its original figures.
 
 **Item forms in Simple view.** In the plan editor, the form for an income, a spending item (including a one-off)
 or a saving shows only what every item needs: its name, the amount and how often, the currency, and when it

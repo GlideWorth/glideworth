@@ -5,6 +5,7 @@
  */
 import {
   FREQUENCY_PER_YEAR,
+  defaultsForCountry,
   type GlideworthDocument,
   type IncomeEvent,
   type Plan,
@@ -14,6 +15,8 @@ import type { Intent } from "../plan-editor/state/intent";
 
 export interface AssumptionItem {
   id: "length" | "retirement" | "pension" | "returns" | "shares";
+  /** Actual model inputs, independent of formatting and the privacy mask. */
+  inputs: unknown;
   title: string;
   text: string;
   /** Extra line, e.g. where to check a forecast. */
@@ -24,6 +27,8 @@ export interface AssumptionItem {
 
 export interface Formatters {
   money: (v: number) => string;
+  hidden?: boolean;
+  moneyIn?: (v: number, currency: string) => string;
   percent: (v: number, digits?: number) => string;
 }
 
@@ -73,7 +78,11 @@ export function assumptionsMadeForYou(
   f: Formatters,
 ): AssumptionItem[] {
   const people = doc.household.people;
-  const name = (id: string | undefined) => people.find((p) => p.id === id)?.name ?? "You";
+  const name = (id: string | undefined) => {
+    const person = people.find((p) => p.id === id);
+    if (f.hidden) return person?.role === "partner" ? "Partner" : "Primary person";
+    return person?.name ?? "You";
+  };
   const items: AssumptionItem[] = [];
 
   // How long the plan runs: each person's life-expectancy age.
@@ -84,10 +93,11 @@ export function assumptionsMadeForYou(
     const same = ends.every((x) => x.a!.age === ends[0]!.a!.age);
     items.push({
       id: "length",
+      inputs: ends.map(({ p, a }) => [p.id, p.birthMonth, a!.milestone.criteria]),
       title: "How long the plan runs",
       text: same
-        ? `Until ${list(ends.map((x) => x.p.name))} ${ends.length > 1 ? "are" : "is"} ${ends[0]!.a!.age}. Planning for a long life is the safer choice: the money has to last.`
-        : `Until ${list(ends.map((x) => `${x.p.name} is ${x.a!.age}`))}. Planning for a long life is the safer choice: the money has to last.`,
+        ? `Until ${list(ends.map((x) => name(x.p.id)))} ${ends.length > 1 ? "are" : "is"} ${ends[0]!.a!.age}. Planning for a long life is the safer choice: the money has to last.`
+        : `Until ${list(ends.map((x) => `${name(x.p.id)} is ${x.a!.age}`))}. Planning for a long life is the safer choice: the money has to last.`,
       action: {
         label: "Change the age",
         intent: { kind: "open-item", item: "milestone", id: ends[0]!.a!.milestone.id },
@@ -97,16 +107,38 @@ export function assumptionsMadeForYou(
 
   // Retirement age.
   const retire = ageOf(plan, "retirement");
-  if (retire)
+  if (retire) {
+    const pay = plan.income.filter(
+      (i) =>
+        i.enabled &&
+        i.owner === retire.personId &&
+        ["salary", "hourly", "self-employment"].includes(i.type),
+    );
+    const linked =
+      pay.length > 0 &&
+      pay.every(
+        (i) =>
+          i.range.end.kind === "milestone" &&
+          i.range.end.milestoneId === retire.milestone.id &&
+          i.range.end.offsetMonths === 0 &&
+          !i.range.endInclusive,
+      );
     items.push({
+      inputs: [
+        retire.milestone.criteria,
+        pay.map((i) => [i.id, i.range.end, i.range.endInclusive]),
+      ],
       id: "retirement",
       title: "When you retire",
-      text: `${name(retire.personId)} stops work at ${retire.age}.`,
+      text: linked
+        ? `${name(retire.personId)} stops work at ${retire.age}.`
+        : `${name(retire.personId)}’s retirement milestone is age ${retire.age}. Check income dates separately.`,
       action: {
         label: "Change retirement age",
         intent: { kind: "open-item", item: "milestone", id: retire.milestone.id },
       },
     });
+  }
 
   for (const income of plan.income) {
     if (!income.enabled || income.type !== "salary" || income.owner === retire?.personId) continue;
@@ -120,6 +152,7 @@ export function assumptionsMadeForYou(
       continue;
     items.push({
       id: "retirement",
+      inputs: [income.owner, end],
       title: `${name(income.owner)}’s salary`,
       text: `Salary stops at age ${end.age}.`,
       action: {
@@ -134,11 +167,34 @@ export function assumptionsMadeForYou(
     for (const i of pensions) {
       const start = i.range.start.kind === "age" ? i.range.start.age : null;
       const kind = PENSION_NAME[i.type] ?? "State Pension";
-      const ukFull = i.type === "state-pension" && i.country === "GB";
+      const currency = i.currency ?? doc.household.currency;
+      const ukFull =
+        i.type === "state-pension" &&
+        i.country === "GB" &&
+        currency === "GBP" &&
+        i.frequency === "yearly" &&
+        i.amount.basis === "real" &&
+        i.amount.value === defaultsForCountry("GB").statePension?.annualAmount;
+      const value = yearlyAmount(i);
+      const amount =
+        currency === doc.household.currency
+          ? f.money(value)
+          : (f.moneyIn?.(value, currency) ?? `${currency} ${value}`);
+      const frequency = i.frequency === "once" ? "once" : "a year";
+      const basis = i.amount.basis === "nominal" ? "future money" : "today's money";
+      const from =
+        start !== null &&
+        i.range.start.kind === "age" &&
+        i.range.start.personId === i.owner &&
+        !i.range.start.offsetMonths &&
+        Number.isInteger(start)
+          ? `, from age ${start}`
+          : "";
       items.push({
         id: "pension",
+        inputs: [i.type, i.owner, i.amount, i.frequency, currency, i.country, i.range, i.change],
         title: `${name(i.owner)}'s ${kind}`,
-        text: `${f.money(yearlyAmount(i))} a year in today's money${start !== null ? `, from age ${Math.floor(start)}` : ""}.${ukFull ? " We assumed the full new State Pension." : ""}`,
+        text: `${amount} ${frequency} in ${basis}${from}.${ukFull ? " This matches the full new State Pension estimate." : ""}`,
         ...(ukFull
           ? {
               note: "Yours may be lower if you have gaps in your National Insurance record. Check your forecast at gov.uk/check-state-pension, then lower it or remove it here.",
@@ -155,6 +211,7 @@ export function assumptionsMadeForYou(
     const kind = PENSION_NAME[type]!;
     items.push({
       id: "pension",
+      inputs: [type, doc.household.location.country],
       title: kind,
       text: `The plan includes no ${kind}, because the amount depends on your own record. If you expect one, add your estimate.`,
       action: { label: `Add ${kind}`, intent: { kind: "add-income", type } },
@@ -178,8 +235,9 @@ export function assumptionsMadeForYou(
     : "prices follow the inflation you set";
   items.push({
     id: "returns",
+    inputs: [a.stockReturn, a.dividendYield, a.inflation, a.cashReturn, a.bondReturn, a.bondYield],
     title: "Investment return and inflation",
-    text: `${shares}, and ${prices}. Results are shown in today's money.`,
+    text: `${shares}, and ${prices}. Cash interest is ${rateText(a.cashReturn, f) ?? "variable"} and bond growth is ${rateText(a.bondReturn, f) ?? "variable"} plus ${rateText(a.bondYield, f) ?? "variable"} yield.`,
     action: { label: "Change the rates", intent: { kind: "section", section: "assumptions" } },
   });
 
@@ -187,6 +245,8 @@ export function assumptionsMadeForYou(
   const b = a.bondAllocation;
   items.push({
     id: "shares",
+    inputs: b,
+    note: "This is the plan’s starting mix. Individual account settings can override it.",
     title: "What your investments hold",
     text:
       b.kind === "none" || (b.kind === "fixed" && b.share === 0)

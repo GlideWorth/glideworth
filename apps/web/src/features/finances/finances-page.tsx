@@ -79,6 +79,8 @@ import {
   otherCountryAccountTypeGroups,
   REAL_ASSET_TYPES_LABEL,
 } from "../plan-editor/state/labels";
+import { newFinanceReviews, updateReviews } from "../dashboard/assumption-review";
+import { usePreferences, useUpdatePreferences } from "../../lib/preferences";
 import { AccountSheet } from "./account-sheet";
 import { AssetSheet } from "./asset-sheet";
 import { DebtSheet } from "./debt-sheet";
@@ -108,27 +110,51 @@ function FinancesContent() {
   const scope = useFinanceScope();
   const [editing, setEditing] = useState<Editing>(null);
 
-  const addAccount = useCallback((type: AccountType) => {
-    const d = useEditorStore.getState().draft;
-    if (!d) return;
-    const a = newAccount(type, { household: d.household, finances: d.finances });
-    updateFinances((f) => ({ ...f, accounts: [...f.accounts, a] }), `Add ${a.name}`);
-    setEditing({ kind: "account", id: a.id });
-  }, []);
-  const addAsset = useCallback((type: RealAssetType, financed = false) => {
-    const d = useEditorStore.getState().draft;
-    if (!d) return;
-    const a = newRealAsset(type, { household: d.household, finances: d.finances }, financed);
-    updateFinances((f) => ({ ...f, realAssets: [...f.realAssets, a] }), `Add ${a.name}`);
-    setEditing({ kind: "asset", id: a.id });
-  }, []);
-  const addDebt = useCallback((type: Debt["type"]) => {
-    const d = useEditorStore.getState().draft;
-    if (!d) return;
-    const x = newDebt(type, { household: d.household, finances: d.finances });
-    updateFinances((f) => ({ ...f, debts: [...f.debts, x] }), `Add ${x.name}`);
-    setEditing({ kind: "debt", id: x.id });
-  }, []);
+  const { prefs } = usePreferences();
+  const { mutate: savePrefs } = useUpdatePreferences();
+  const rememberDefaults = useCallback(
+    (id: string) => {
+      const current = useEditorStore.getState().draft;
+      if (!current) return;
+      const added = newFinanceReviews(current, id);
+      if (added.length)
+        savePrefs({ assumptionReviews: updateReviews(prefs.assumptionReviews, ...added) });
+    },
+    [prefs.assumptionReviews, savePrefs],
+  );
+  const addAccount = useCallback(
+    (type: AccountType) => {
+      const d = useEditorStore.getState().draft;
+      if (!d) return;
+      const a = newAccount(type, { household: d.household, finances: d.finances });
+      updateFinances((f) => ({ ...f, accounts: [...f.accounts, a] }), `Add ${a.name}`);
+      rememberDefaults(a.id);
+      setEditing({ kind: "account", id: a.id });
+    },
+    [rememberDefaults],
+  );
+  const addAsset = useCallback(
+    (type: RealAssetType, financed = false) => {
+      const d = useEditorStore.getState().draft;
+      if (!d) return;
+      const a = newRealAsset(type, { household: d.household, finances: d.finances }, financed);
+      updateFinances((f) => ({ ...f, realAssets: [...f.realAssets, a] }), `Add ${a.name}`);
+      rememberDefaults(a.id);
+      setEditing({ kind: "asset", id: a.id });
+    },
+    [rememberDefaults],
+  );
+  const addDebt = useCallback(
+    (type: Debt["type"]) => {
+      const d = useEditorStore.getState().draft;
+      if (!d) return;
+      const x = newDebt(type, { household: d.household, finances: d.finances });
+      updateFinances((f) => ({ ...f, debts: [...f.debts, x] }), `Add ${x.name}`);
+      rememberDefaults(x.id);
+      setEditing({ kind: "debt", id: x.id });
+    },
+    [rememberDefaults],
+  );
 
   useConsumeIntent((i: Intent) => {
     if (i.kind === "add-account") addAccount(i.type);

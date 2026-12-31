@@ -1,3 +1,10 @@
+import {
+  reviewItems,
+  setupReviews,
+  updateReviews,
+  newFinanceReviews,
+} from "../src/features/dashboard/assumption-review";
+import { newAccount, newDebt, newRealAsset } from "../src/features/plan-editor/state/defaults";
 /** "Assumptions we made for you": every line is read from the plan, in plain words, with a way to change it. */
 import { describe, expect, it } from "vitest";
 import { assumptionsMadeForYou } from "../src/features/dashboard/assumptions-made";
@@ -101,5 +108,110 @@ describe("preferences merge", () => {
       { assumptionsCard: "dismissed" },
     );
     expect(mergePreferences({ assumptionsCard: "show" }, { assumptionsCard: null })).toEqual({});
+  });
+});
+
+describe("assumptions after editing", () => {
+  it("does not call a reduced, nominal pension the full UK estimate in today's money", () => {
+    const doc = setupDoc("GB");
+    const plan = doc.plans[0]!;
+    const pension = plan.income.find((i) => i.type === "state-pension")!;
+    pension.amount = { value: 5000, basis: "nominal" };
+    const line = assumptionsMadeForYou(doc, plan, f).find((x) => x.id === "pension")!;
+    expect(line.text).toContain("future money");
+    expect(line.text).not.toContain("full new State Pension");
+    expect(line.action.label).toBe("Change or remove it");
+  });
+  it("keeps foreign benefits in their original units and distinguishes a one-off from a yearly amount", () => {
+    const doc = setupDoc("GB");
+    const plan = doc.plans[0]!;
+    const pension = plan.income.find((i) => i.type === "state-pension")!;
+    pension.currency = "USD";
+    pension.frequency = "once";
+    const line = assumptionsMadeForYou(doc, plan, f).find((x) => x.id === "pension")!;
+    expect(line.text).toContain("USD");
+    expect(line.text).not.toContain("a year");
+    expect(line.text).not.toContain("£");
+  });
+  it("does not invent a work stop from an unlinked retirement milestone", () => {
+    const doc = setupDoc("GB");
+    const plan = doc.plans[0]!;
+    plan.income = [];
+    expect(
+      assumptionsMadeForYou(doc, plan, f).find((x) => x.id === "retirement")!.text,
+    ).not.toContain("stops work");
+  });
+});
+
+describe("review history", () => {
+  const entered = { retirement: true, length: false, partner: false };
+  it("remembers the origin, never derives it from a matching number and reopens only changed inputs", () => {
+    const doc = setupDoc("GB");
+    const plan = doc.plans[0]!;
+    const receipts = setupReviews(doc, entered).map((r) => ({ ...r, reviewed: true }));
+    expect(receipts.map((r) => r.source)).toContain("estimate");
+    const rows = reviewItems(doc, plan, f, receipts);
+    expect(rows.find((x) => x.id === "retirement")!.receipt.source).toBe("entered");
+    expect(rows.find((x) => x.id === "length")!.receipt.source).toBe("default");
+    expect(reviewItems(doc, plan, f).every((x) => x.receipt.source === "unknown")).toBe(true);
+    const mask = { money: () => "hidden", percent: () => "hidden", hidden: true };
+    expect(reviewItems(doc, plan, mask, receipts).every((x) => x.receipt.reviewed)).toBe(true);
+    expect(JSON.stringify(receipts)).not.toContain("Robin");
+    plan.assumptions.inflation = { kind: "fixed", rate: 0.025001 };
+    const reopened = reviewItems(doc, plan, f, receipts).filter((x) => !x.receipt.reviewed);
+    expect(reopened.map((x) => x.id)).toEqual(["returns"]);
+    expect(reopened[0]!.receipt.source).toBe("changed");
+    expect(
+      reviewItems(doc, { ...plan, id: "copy" }, f, receipts).every((x) => !x.receipt.reviewed),
+    ).toBe(true);
+    expect(
+      reviewItems(
+        { ...doc, household: { ...doc.household, id: "other" } },
+        plan,
+        f,
+        receipts,
+      ).every((x) => !x.receipt.reviewed),
+    ).toBe(true);
+  });
+  it("links an account, a financed home and a loan to live records only", () => {
+    const doc = setupDoc("US", "CO");
+    const plan = doc.plans[0]!;
+    const ctx = { household: doc.household, finances: doc.finances };
+    const asset = newRealAsset("house", ctx, true);
+    const debt = newDebt("personal-loan", ctx);
+    const account = newAccount("taxable", ctx);
+    doc.finances.realAssets.push(asset);
+    doc.finances.debts.push(debt);
+    doc.finances.accounts.push(account);
+    const created = newFinanceReviews(doc, asset.id);
+    expect(created.map((r) => r.source)).toEqual(["example", "example"]);
+    const history = updateReviews(
+      created,
+      ...newFinanceReviews(doc, debt.id),
+      ...newFinanceReviews(doc, account.id),
+    ).map((r) => ({ ...r, reviewed: true }));
+    const current = reviewItems(doc, plan, f, history);
+    expect(current.filter((x) => x.receipt.reviewed).map((x) => x.id)).toEqual([
+      "basis",
+      "asset",
+      "loan",
+      "debt",
+    ]);
+    expect(current.find((x) => x.id === "basis")!.action.intent).toEqual({
+      kind: "open-finance-item",
+      item: "account",
+      id: account.id,
+    });
+    expect(current.find((x) => x.id === "asset")!.text).toContain("6,400");
+    asset.loan!.interest.apr = 0.06;
+    expect(reviewItems(doc, plan, f, history).find((x) => x.id === "loan")!.receipt.reviewed).toBe(
+      false,
+    );
+    plan.excludedIds = [asset.id];
+    expect(reviewItems(doc, plan, f).some((x) => x.id === "asset")).toBe(false);
+    plan.startingConditions = { kind: "snapshot", finances: doc.finances };
+    expect(
+      reviewItems(doc, plan, f).some((x) => x.action.intent.kind === "open-finance-item"),
+    ).toBe(false);
   });
 });

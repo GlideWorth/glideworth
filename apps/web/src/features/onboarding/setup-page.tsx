@@ -23,11 +23,12 @@ import { useMode } from "../../lib/auth";
 import { cn } from "../../lib/cn";
 import { COUNTRY_OPTIONS, countryDefaultsFor } from "../../lib/countries";
 import { currencySymbol, formatMoney, formatPercent } from "../../lib/format";
-import { useUpdatePreferences } from "../../lib/preferences";
+import { usePreferences, useUpdatePreferences } from "../../lib/preferences";
 import { useWorkspace } from "../../lib/workspace";
 import { usePrefs } from "../../stores/prefs";
 import { clearHandoff, applyHandoff, readHandoff } from "../cloud/handoff";
 import { HandoffApplied } from "../cloud/handoff-notice";
+import { setupReviews, updateReviews } from "../dashboard/assumption-review";
 import { persistWorkspace } from "../import/persist";
 import { countryFromLocale } from "../import/starter";
 import { countryDefaults } from "../plan-editor/state/defaults";
@@ -95,6 +96,12 @@ export function SetupPage() {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const updatePreferences = useUpdatePreferences();
+  const { prefs: personal } = usePreferences();
+  const [entered, setEntered] = useState({
+    retirement: !!estimate,
+    length: !!estimate,
+    partner: false,
+  });
   const navigate = useNavigate();
   const posthog = usePostHog();
   const { data: ws } = useWorkspace();
@@ -107,6 +114,13 @@ export function SetupPage() {
   const [dirty, setDirty] = useState(false);
   const update = (patch: Partial<SetupAnswers>) => {
     setDirty(true);
+    if ("retirementAge" in patch || "lifeExpectancy" in patch || "partnerRetirementAge" in patch)
+      setEntered((prev) => ({
+        retirement: "retirementAge" in patch ? !("country" in patch) : prev.retirement,
+        length: "lifeExpectancy" in patch || prev.length,
+        partner:
+          "partnerRetirementAge" in patch ? patch.partnerRetirementAge !== undefined : prev.partner,
+      }));
     setA((x) => ({ ...x, ...patch }));
   };
 
@@ -167,7 +181,14 @@ export function SetupPage() {
       clearHandoff();
       forgetEstimate();
       // The dashboard then lists what setup assumed without asking ("Assumptions we made for you").
-      updatePreferences.mutate({ assumptionsCard: "show" });
+      const initial = setupReviews(
+        { ...doc, household: { ...doc.household, id: out.householdId } },
+        entered,
+      );
+      updatePreferences.mutate({
+        assumptionsCard: "show",
+        assumptionReviews: updateReviews(personal.assumptionReviews, ...initial),
+      });
       posthog?.capture("onboarding_plan_created");
       prefs.set({ tour: "welcome" });
       toast({
@@ -318,6 +339,7 @@ export function SetupPage() {
               onReset={() => {
                 clearHandoff();
                 setHandoff(null);
+                setEntered({ retirement: false, length: false, partner: false });
                 setA(defaultAnswers(countryFromLocale(navigator.language), now));
               }}
             />

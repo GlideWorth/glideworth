@@ -38,6 +38,14 @@ describe("my preferences", () => {
     expect(set.status, set.text).toBe(200);
     expect(set.json).toEqual({ assumptionsCard: "show" });
 
+    const reviews = [{ key: "11.abc", value: "18.xyz", source: "estimate", reviewed: true }];
+    const keep = await owner.req(P, { method: "PATCH", body: { assumptionReviews: reviews } });
+    expect(keep.status, keep.text).toBe(200);
+    expect((await owner.req(P)).json.assumptionReviews).toEqual(reviews);
+    expect((await viewer.req(P)).json).toEqual({});
+    expect((await owner.req("/api/v1/settings")).json).toEqual(before);
+    await owner.req(P, { method: "PATCH", body: { assumptionReviews: null } });
+
     // A viewer may change their own preferences; the owner's stay as they were.
     const v = await viewer.req(P, { method: "PATCH", body: { assumptionsCard: "dismissed" } });
     expect(v.status, v.text).toBe(200);

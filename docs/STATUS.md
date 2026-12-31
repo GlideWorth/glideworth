@@ -20,6 +20,14 @@ Where Glideworth stands, how to run it, and what not to trust yet. Feature-by-fe
 
 PARITY.md counts: 216 features checked, 173 implemented, 35 partial, 5 missing, 3 removed.
 
+### Compare
+
+Compare remembers the order of saved plans in this browser per household, with the baseline first.
+Session what-ifs are temporary. The summary shows the first shortfall, total unmet spending and balances
+in open, withdrawable accounts at the end of the plan before tax. The retirement milestone can precede
+the last year of household earnings. Hide amounts replaces Compare labels and hides change descriptions.
+Names and notes elsewhere can still show figures, and exports retain their values.
+
 ### Added on 2026-11-23
 
 - **Long-term-care expense type** (`long-term-care`). It works like a healthcare expense: it counts as qualified

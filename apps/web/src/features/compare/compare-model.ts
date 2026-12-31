@@ -27,7 +27,7 @@ export function defaultCompareIds(
   preset: readonly string[],
 ): string[] {
   const known = new Set(candidates.map((c) => c.id));
-  const fromPreset = preset.filter((id) => known.has(id));
+  const fromPreset = [...new Set(preset.filter((id) => known.has(id)))];
   if (fromPreset.length >= 2) return fromPreset.slice(0, 4);
   const active = activeId && known.has(activeId) ? activeId : candidates[0]?.id;
   if (!active) return [];
@@ -39,6 +39,8 @@ export function defaultCompareIds(
 
 export interface CompareMetrics {
   endNetWorthReal: number;
+  endAccessibleReal: number;
+  firstWithdrawalYear: number | null;
   peakNetWorthReal: number;
   retirementYear: number | null;
   fiYear: number | null;
@@ -58,7 +60,21 @@ export function compareMetrics(
   plan?: Pick<Plan, "milestones">,
   people?: readonly { id: string; role?: string }[],
 ): CompareMetrics {
+  const last = r.periods.at(-1);
+  const withdrawal = retirementWithdrawalRate(r);
   return {
+    endAccessibleReal: last
+      ? conv(
+          last,
+          last.accounts.reduce(
+            (sum, a) => (a.open !== false && a.withdrawable ? sum + a.closing : sum),
+            0,
+          ),
+          "real",
+          "stock",
+        )
+      : 0,
+    firstWithdrawalYear: withdrawal?.year ?? null,
     endNetWorthReal: r.summary.endNetWorthReal,
     peakNetWorthReal: Math.max(...r.periods.map((p) => total(p, "netWorth", "real"))),
     retirementYear: r.summary.retirementYear,
@@ -68,7 +84,7 @@ export function compareMetrics(
     lifetimeTaxesReal: r.summary.lifetimeTaxesReal,
     lifetimeSpendingReal: r.periods.reduce((s, p) => s + spendingIn(p, "real"), 0),
     workingSavingsRate: savingsRateWhileWorking(r),
-    firstWithdrawalRate: retirementWithdrawalRate(r)?.rate ?? null,
+    firstWithdrawalRate: withdrawal?.rate ?? null,
   };
 }
 
@@ -111,4 +127,44 @@ export function attributeDifference(
   const explained = parts.reduce((s, p) => s + p.value, 0);
   parts.push({ label: "Timing, property & other", value: total - explained });
   return { total, parts: parts.filter((p) => Math.abs(p.value) > 0.5) };
+}
+
+/** Actual periods with earnings, including later returns to work. A pay year is not a retirement date. */
+export function workSummary(
+  r: ProjectionResult,
+  people: readonly { id: string; name: string }[],
+  hidden: boolean,
+): string {
+  const last = new Map<string, number>();
+  for (const p of r.periods)
+    for (const l of p.income) {
+      if (l.amount > 0 && (l.taxCharacter === "wage" || l.taxCharacter === "self-employment"))
+        last.set(l.owner, p.year);
+    }
+  const names = people.flatMap((p, i) =>
+    last.has(p.id) ? [`${hidden ? "Person " + (i + 1) : p.name} ${last.get(p.id)}`] : [],
+  );
+  if (last.has("joint")) names.push(`Joint ${last.get("joint")}`);
+  if (!last.size) return "No projected earnings.";
+  const finalYear = Math.max(...last.values());
+  const next = r.periods.find((p) => p.year > finalYear && p.months === 12);
+  return (
+    `Last year with earnings: ${names.join(", ")}.` +
+    (next ? ` No household earnings from ${next.year}.` : "")
+  );
+}
+
+export function tradeoff(
+  base: CompareMetrics,
+  other: CompareMetrics,
+  money: (v: number) => string,
+): string {
+  const change = (a: number, b: number) => {
+    const d = b - a;
+    return Math.abs(d) < 0.5
+      ? `${money(b)} (unchanged)`
+      : `${money(b)} (${money(Math.abs(d))} ${d > 0 ? "more" : "less"})`;
+  };
+  const gap = (m: CompareMetrics) => m.firstShortfallYear ?? "none";
+  return `First shortfall: ${gap(base)} → ${gap(other)}. Lifetime unfunded spending: ${change(base.totalShortfallReal, other.totalShortfallReal)}. Withdrawable accounts at end: ${change(base.endAccessibleReal, other.endAccessibleReal)}. Ending net worth: ${change(base.endNetWorthReal, other.endNetWorthReal)}.`;
 }

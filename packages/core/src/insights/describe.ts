@@ -1,4 +1,5 @@
 /** Human-readable descriptions of individual plan patch ops ("Retirement moved from age 60 to 57"). */
+import { formatMonth, parseMonth } from "../engine/dates.js";
 import type { PatchOp, PlanChange } from "../schema/changes.js";
 import type { ExpenseEvent, IncomeEvent } from "../schema/events.js";
 import type { Flow } from "../schema/flows.js";
@@ -15,6 +16,7 @@ import {
   fmtDateRef,
   fmtMonth,
   fmtNumber,
+  fmtPercent,
   fmtRange,
   fmtRateSpec,
   fmtValue,
@@ -166,6 +168,37 @@ function fieldKey(segs: Segment[]): string {
   return "";
 }
 
+/** Describe the entered pay, before growth, for the entire part-time window. */
+function paySchedule(event: IncomeEvent, f: FormatContext, side: "base" | "other"): string {
+  const part = event.partTime;
+  const share = part?.share ?? 1;
+  const format = event.currency ? { ...f, currency: event.currency } : f;
+  const pay =
+    event.type === "hourly"
+      ? hourlyAmount(event.amount, event.hoursPerWeek * share, format)
+      : fmtAmount({ ...event.amount, value: event.amount.value * share }, event.frequency, format);
+  if (!part) return pay;
+  const { start, end, endInclusive } = part.range;
+  let dates = fmtRange(part.range, false, f);
+  if (endInclusive && end.kind !== "never")
+    dates = `from ${fmtDateRef(start, f)} through ${fmtDateRef(end, f)}`;
+  const resolve = (ref: DateRef) =>
+    ref.kind === "date" ? parseMonth(ref.date) + ref.offsetMonths : f.resolveMonth?.(ref, side);
+  const first = resolve(start);
+  const until = resolve(end);
+  if (first != null && until != null) {
+    const last = until - (endInclusive ? 0 : 1);
+    if (last >= first) {
+      const fullYears = first % 12 === 0 && last % 12 === 11;
+      const label = (m: number) =>
+        fullYears ? String(Math.floor(m / 12)) : fmtMonth(formatMonth(m));
+      const span = label(first) === label(last) ? label(first) : `${label(first)}–${label(last)}`;
+      dates = start.kind === "date" && end.kind === "date" ? span : `${span}, ${dates}`;
+    }
+  }
+  return `${pay} (${fmtPercent(share, f)}, ${dates})`;
+}
+
 /** An hourly wage: the engine pays rate × hours every week, whatever `frequency` holds. */
 function hourlyAmount(amount: IncomeEvent["amount"], hours: number, f: FormatContext): string {
   const basis = amount.basis === "nominal" ? " (future money)" : "";
@@ -239,6 +272,15 @@ export function describeChange(op: PatchOp, input: DescribeInput): PlanChange | 
     ? (lookup(input.other, segs.slice(0, 2)) ?? lookup(input.base, segs.slice(0, 2)))
     : undefined;
   const who = label ? `${label}` : capitalise(noun);
+
+  // One edit can change several nested fields. diffPlans coalesces identical descriptions.
+  if (top === "income" && segs[2]?.kind === "key" && segs[2].key === "partTime") {
+    const previous = lookup(input.base, segs.slice(0, 2)) as IncomeEvent;
+    return mk(
+      kind,
+      `${who} part-time schedule: ${paySchedule(previous, f, "base")} → ${paySchedule(entityRoot as IncomeEvent, f, "other")}`,
+    );
+  }
 
   // --- milestones: "Retirement moved from age 60 to 57"
   if (top === "milestones" && segs[2]?.kind === "key" && segs[2].key === "criteria") {

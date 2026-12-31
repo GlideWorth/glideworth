@@ -10,6 +10,8 @@ export interface FormatContext {
   /** ISO 4217 code. Without it, amounts are formatted as plain grouped numbers. */
   currency?: string;
   locale?: string;
+  /** Projected calendar month index on each side of a plan comparison. */
+  resolveMonth?: (ref: DateRef, side: "base" | "other") => number | null;
   /** person or dependent id -> display name */
   people?: Record<string, string>;
   /** milestone id -> name */

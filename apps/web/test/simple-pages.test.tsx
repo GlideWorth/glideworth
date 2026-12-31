@@ -289,3 +289,67 @@ describe("plain words in Simple view", () => {
     expect(container.textContent).toMatch(/marginal/i);
   });
 });
+
+describe("Compare", () => {
+  const load = () => import("../src/features/compare/compare-page").then((m) => m.CompareView);
+  it("keeps a chosen baseline across remounts and active plan changes, scoped to the household", async () => {
+    await mount("detailed", load);
+    fireEvent.click(await screen.findByText("Make baseline"));
+    cleanup();
+    const baseline = async () => (await screen.findByText("Baseline")).closest("th")!.textContent;
+    await mount("detailed", load);
+    expect(await baseline()).toContain(other.name);
+    cleanup();
+    await mount("detailed", load, { plan: other });
+    expect(await baseline()).toContain(other.name);
+    cleanup();
+    await mount("detailed", load, { doc: { ...doc, household: { ...doc.household, id: "new" } } });
+    expect(await baseline()).toContain(main.name);
+    cleanup();
+    await mount("detailed", load, {
+      doc: { ...doc, plans: [main, { ...other, id: "replacement" }] },
+    });
+    expect(await baseline()).toContain(main.name);
+  });
+
+  it("resolves age and retirement references on the correct side in both directions", async () => {
+    const copy = structuredClone(other);
+    const pay = copy.income[0]!;
+    pay.amount.value = 90000;
+    pay.partTime = {
+      share: 2 / 3,
+      range: {
+        start: { kind: "age", personId: pay.owner, age: 44, offsetMonths: -2 },
+        end: { kind: "milestone", milestoneId: copy.milestones[0]!.id, offsetMonths: 0 },
+        endInclusive: false,
+      },
+    };
+    copy.milestones[0]!.criteria = [{ kind: "date", date: "2048-01", when: "at" }];
+    await mount("detailed", load, { doc: { ...doc, plans: [main, copy] } });
+    expect((await screen.findByText(/part-time schedule.*2028–2047/)).textContent).toContain(
+      "$60,000",
+    );
+    fireEvent.click(screen.getByText("Make baseline"));
+    expect((await screen.findByText(/part-time schedule.*2028–2047/)).textContent).toMatch(
+      /\$60,000.*→/,
+    );
+  });
+
+  it("omits user labels and unmarked numbers in notes from visible and accessible text", async () => {
+    const { useUi } = await import("../src/stores/ui");
+    const copy = {
+      ...other,
+      name: "Custom 123,456",
+      income: other.income.map((e) => ({ ...e, notes: "60,000 today / 90,000 full time" })),
+    };
+    const { container } = await mount("detailed", load, { doc: { ...doc, plans: [main, copy] } });
+    await screen.findAllByText(/60,000 today/);
+    try {
+      act(() => useUi.getState().setHideAmounts(true));
+      expect(container.innerHTML).not.toMatch(/60,000 today|Custom 123,456/);
+      expect(screen.getByRole("button", { name: /Make baseline.*Plan 2/ })).toBeTruthy();
+    } finally {
+      act(() => useUi.getState().setHideAmounts(false));
+    }
+  });
+});

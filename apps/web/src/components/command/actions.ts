@@ -43,7 +43,7 @@ export function toggleHideAmounts() {
   toast({
     title: next ? "Amounts hidden" : "Amounts shown",
     description: next
-      ? "Safe to share your screen. Exports still contain the real figures."
+      ? "Names and notes may still show amounts. Exports contain real figures."
       : "Money amounts are visible again.",
     duration: 2200,
   });

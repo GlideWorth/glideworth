@@ -1,5 +1,6 @@
 /** Chance-of-success visuals: fan chart, failure histogram, milestone timing, sequence risk, trials. */
 
+import { missedYear } from "./failure-timing";
 import { datedByYear, milestoneWhen } from "../results/milestone-date";
 import {
   compareTrialOutcomes,
@@ -248,17 +249,24 @@ export function FailureHistogram({
     if (mc.failureYearHistogram) return mc.failureYearHistogram;
     const m = new Map<number, number>();
     for (const t of mc.trialSummaries) {
-      const y = t.failureYear ?? t.firstShortfallYear;
+      const y = missedYear(mc, t);
       if (y !== null && y !== undefined) m.set(y, (m.get(y) ?? 0) + 1);
     }
     return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([year, count]) => ({ year, count }));
   }, [mc]);
   const years = mc.years ?? mc.percentiles[0]?.years ?? [];
-  if (!data.length)
+  if (mc.successDefinition?.kind === "end-floor")
     return (
-      <EmptyState title="No trial failed">
-        Every trial funded every year under this success definition.
+      <EmptyState title="Final balance target">
+        The target is checked at the end of the plan. A missed target alone does not indicate a
+        spending gap.
       </EmptyState>
+    );
+  if (!data.length)
+    return mc.successRate === 1 ? (
+      <EmptyState title="No trial failed">Every trial met the selected goal.</EmptyState>
+    ) : (
+      <EmptyState title="No failure dates available" />
     );
   const counts = years.map((y) => data.find((d) => d.year === y)?.count ?? 0);
   return (
@@ -267,7 +275,7 @@ export function FailureHistogram({
       format="number"
       locale={f.locale}
       height={220}
-      ariaLabel="Histogram of the year each failed trial first ran short"
+      ariaLabel="Year each unsuccessful trial first missed the selected goal"
       onClickIndex={onPick ? (i) => onPick(years[i]!) : undefined}
       tooltipExtra={(i) =>
         tooltipRow(
@@ -478,7 +486,10 @@ export function TrialTable({
             <TH>{historical ? "Start year" : "Seed"}</TH>
             <TH>Outcome</TH>
             <TH numeric>End net worth</TH>
-            <TH numeric>Failed in</TH>
+            <TH numeric>Goal missed</TH>
+            {mc.successDefinition?.kind !== "all-funded" ? (
+              <TH numeric>First spending gap</TH>
+            ) : null}
             <TH numeric>Early return</TH>
           </TR>
         </THead>
@@ -514,8 +525,13 @@ export function TrialTable({
                 </TD>
                 <TD numeric>{f.money(t.endNetWorthReal, true)}</TD>
                 <TD numeric className={t.success ? "text-ink-3" : "text-negative"}>
-                  {t.success ? "—" : (t.failureYear ?? t.firstShortfallYear ?? "—")}
+                  {!t.success && mc.successDefinition?.kind === "end-floor"
+                    ? "At end"
+                    : (missedYear(mc, t) ?? "—")}
                 </TD>
+                {mc.successDefinition?.kind !== "all-funded" ? (
+                  <TD numeric>{t.firstShortfallYear ?? "—"}</TD>
+                ) : null}
                 <TD numeric className="text-ink-2">
                   {t.earlyRealReturn !== null && t.earlyRealReturn !== undefined
                     ? f.percent(t.earlyRealReturn)

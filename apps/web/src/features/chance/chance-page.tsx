@@ -12,6 +12,7 @@ import { HelpTip } from "../../components/ui/help-tip";
 import { Dices, Loader2, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SuccessGauge } from "../../components/charts/mini";
+import { failureTiming, resultWithGoal, trialOutcome } from "./failure-timing";
 import { outcomeColor } from "../../components/charts/palette";
 import { SeriesChart } from "../../components/charts/series-chart";
 import {
@@ -375,7 +376,7 @@ function SettingsPanel({
             }
             options={[
               { value: "all-funded", label: "All years funded" },
-              { value: "liquid-floor", label: "Savings above a floor" },
+              { value: "liquid-floor", label: "Savings at or above a floor" },
             ]}
           />
         )}
@@ -524,9 +525,14 @@ export function TrialExplorer({
         </span>
       </div>
       <p className="text-[12px] text-ink-3">
-        Trials are ranked from worst outcome to best. The worst is the one that runs short earliest;
-        trials that never run short come after every one that does, ordered by what they end with in
-        today's money. The table below uses the same order.
+        {mc.successDefinition?.kind === "end-floor"
+          ? "Trials that miss the final target come first, ranked by first depletion or, if savings stay positive, the final year."
+          : mc.successDefinition?.kind === "liquid-floor" ||
+              mc.successDefinition?.kind === "never-depleted"
+            ? "Trials that miss the savings goal come first, earliest breach first."
+            : "For annual funding, the worst is the one that runs short earliest."}{" "}
+        Ties and successful trials are ordered by ending net worth in today's money, lowest first.
+        The table below uses the same order.
       </p>
       {trial === null ? (
         <EmptyState title="Pick a trial to inspect">
@@ -549,10 +555,11 @@ export function TrialExplorer({
               Trial <span className="num font-semibold">#{detail.trial + 1}</span>
             </span>
             <span className={summary.success ? "text-positive" : "text-negative"}>
-              {summary.success
-                ? "Succeeded"
-                : `Failed in ${summary.failureYear ?? summary.firstShortfallYear}`}
+              {trialOutcome(mc, summary)}
             </span>
+            {mc.successDefinition?.kind !== "all-funded" && summary.firstShortfallYear != null ? (
+              <span>First spending gap in {summary.firstShortfallYear}</span>
+            ) : null}
             <span>
               Ends with{" "}
               <span className="num font-semibold">{f.money(summary.endNetWorthReal, true)}</span>{" "}
@@ -662,7 +669,7 @@ export function ChanceView() {
   const stored = useRememberedChance(plan, input);
   const put = useMcStore((s) => s.put);
   const demoPhase = useMcStore((s) => (plan ? s.demoPhase[plan.id] : undefined));
-  const mc = stored?.result;
+  const mc = resultWithGoal(stored);
   const example = !!stored?.example;
   const demo = isDemo();
   const emptyState = {
@@ -754,6 +761,10 @@ export function ChanceView() {
   // (i) colour follows the success bands in Settings → Planning defaults.
   const rateColor = `var(--${successTone(rate)})`;
   const verdict = chanceWord(rate);
+  const timing =
+    mc && !stored?.stale
+      ? failureTiming(mc, doc?.household.people.find((person) => person.role === "primary")?.id)
+      : null;
   const pctDone = progress.total ? progress.done / progress.total : 0;
 
   return (
@@ -907,8 +918,8 @@ export function ChanceView() {
                   </div>
                 }
               >
-                Choose a method and run. Results show how many simulated futures fund every year of
-                the plan.
+                Choose a method and run. Results show how many simulated futures meet the selected
+                goal.
               </EmptyState>
             </Card>
           ) : null}
@@ -964,6 +975,7 @@ export function ChanceView() {
                     <div className="eyebrow mb-1">
                       {details.show ? "Outcomes · click to filter trials" : "How the replays end"}
                     </div>
+                    {timing ? <p className="mb-2 text-[13px] text-ink-2">{timing}</p> : null}
                     {cats.map((c, i) => {
                       const n = mc.outcomeCounts[c.id] ?? 0;
                       const share = n / Math.max(1, mc.trials);
@@ -1001,8 +1013,8 @@ export function ChanceView() {
                     {mc.deterministic ? (
                       <div className="mt-2 text-[12px] text-ink-3">
                         With fixed plan assumptions the plan{" "}
-                        {mc.deterministic.success ? "succeeds" : "fails"} and ends with{" "}
-                        {f.money(mc.deterministic.endNetWorthReal, true)}.
+                        {mc.deterministic.success ? "funds every year" : "has a spending gap"} and
+                        ends with {f.money(mc.deterministic.endNetWorthReal, true)}.
                       </div>
                     ) : null}
                   </div>
@@ -1061,7 +1073,7 @@ export function ChanceView() {
 
                   <div className="grid gap-5 xl:grid-cols-2">
                     <Card>
-                      <CardHeader eyebrow="Failures" title="When failed trials run short" />
+                      <CardHeader eyebrow="Failures" title="When trials miss the selected goal" />
                       <CardBody>
                         <FailureHistogram mc={mc} />
                       </CardBody>

@@ -128,6 +128,11 @@ Old plans naming them are read as `uk-1983` / `us-1928` and show a `DATASET_REPL
 and the euro area have no history of their own, so they test against US history. Datasets are not updated
 automatically. Crypto has no history and is sampled from a distribution.
 
+**Chance of success timing.** The first missed year and primary person's age at period start appear
+alongside the count of unsuccessful trials that first missed the goal that year. Only the annual funding
+goal dates a spending gap. A final balance target is assessed at plan end. The engine groups and ranks
+missed final targets by first depletion or, without depletion, by the final year.
+
 **Adjusted history outside the US** (`MonteCarloSettings.historicalReturns`, schema 8). New plans for households
 outside the US replay US history's sequence of good and bad years, with each year's growth after inflation scaled
 by the same factor every year, so the compound (annualised) average real return of shares, bonds and cash, and

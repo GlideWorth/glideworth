@@ -888,6 +888,33 @@ function GlobalHosts() {
   );
 }
 
+// The household ID survives setup. Match the bundled sample person and name instead.
+const sampleNames = new Map([
+  ["p-avery", "Avery & Jordan (sample)"],
+  ["p-sam", "Sam (UK sample)"],
+  ["p-noor", "Noor and Ellis (UAE sample)"],
+  ["p-lena", "Lena (DE sample)"],
+  ["p-daan", "Daan (NL sample)"],
+]);
+
+function SampleBanner() {
+  const { data: ws } = useWorkspace();
+  const { canWrite } = useAccess();
+  if (ws?.source !== "api") return null;
+  const { people, name } = ws.doc.household;
+  if (!people.some((person) => sampleNames.get(person.id) === name)) return null;
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 bg-accent-soft px-3 py-2 text-sm text-ink print:hidden">
+      <span>Sample household</span>
+      {canWrite ? (
+        <Link to="/welcome/setup" className="font-semibold underline underline-offset-4">
+          Start my own
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
 function Frame() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const mainRef = useRef<HTMLElement>(null);
@@ -928,7 +955,7 @@ function Frame() {
       <Sidebar />
       <NavDrawer />
       <div className="flex min-w-0 flex-1 flex-col">
-        {isDemo() ? <DemoBanner /> : null}
+        {isDemo() ? <DemoBanner /> : blocked ? null : <SampleBanner />}
         <TopBar />
         <ViewerBanner />
         <main

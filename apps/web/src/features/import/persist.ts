@@ -70,6 +70,30 @@ export async function persistWorkspace(
   resetEditorStore();
   const main = target.plans.find((p) => p.isMain) ?? target.plans[0];
   if (main) useUi.getState().setActivePlan(main.id);
+  if (existing && opts.mode !== "merge") {
+    // Setup reuses the household slot. A refetch can fail or arrive after navigation,
+    // so retire the previous workspace immediately when all plan IDs are new.
+    const previous = new Set(ws.doc.plans.map((p) => p.id));
+    if (target.plans.every((p) => !previous.has(p.id))) {
+      await qc.cancelQueries({ queryKey: ["workspace"] });
+      qc.setQueryData<Workspace>(["workspace"], { source: "api", doc: target });
+    }
+    const related = new Set([
+      "health",
+      "changes-since",
+      "result-change",
+      "notifications",
+      "plan-versions",
+      "snapshots",
+      "share-links",
+      "shared",
+      "projection",
+      "compare-sim",
+      "analysis",
+      "partner-summary",
+    ]);
+    await qc.resetQueries({ predicate: ({ queryKey }) => related.has(String(queryKey[0])) });
+  }
   await qc.invalidateQueries({ queryKey: ["workspace"] });
   await qc.invalidateQueries({ queryKey: ["settings"] });
   await qc.invalidateQueries({ queryKey: ["snapshots"] });

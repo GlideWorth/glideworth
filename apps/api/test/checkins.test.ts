@@ -1,6 +1,7 @@
 /* oxlint-disable typescript/no-explicit-any -- tests probe arbitrary JSON responses */
 /** Scheduled re-runs and check-ins: health history, change detection, notifications, webhooks, MCP. */
 import type { MonteCarloResult } from "@glideworth/core";
+import { createUkSampleDocument } from "@glideworth/core/samples";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -86,6 +87,48 @@ const checkin = async () => {
 };
 
 describe("a check-in", () => {
+  it("retains same-plan history but removes check-ins, alerts and shares for displaced plans", async () => {
+    make();
+    useClock(projectionDate);
+    await h.services.checkins.tick();
+    world.rate = 0.62;
+    await edit(5200);
+    expect((await checkin()).notifications.length).toBeGreaterThan(0);
+    const link = await h.call("/api/v1/plans/plan-main/share-links", {
+      method: "POST",
+      body: { includeSuccessRate: false },
+    });
+    expect(link.status, link.text).toBe(201);
+    const replace = async (data: unknown) => {
+      const r = await h.call("/api/v1/import", {
+        method: "POST",
+        body: { format: "glideworth", mode: "replace", data },
+      });
+      expect(r.status, r.text).toBe(200);
+    };
+    const versions = h.services.plans.listVersions("plan-main");
+    await replace(h.services.households.getDocument("hh-sample"));
+    expect(h.services.plans.listVersions("plan-main")).toHaveLength(versions.length + 1);
+    expect((await h.call("/api/v1/plans/plan-main/health")).json.items).toHaveLength(2);
+    expect(h.services.checkins.notifications().length).toBeGreaterThan(0);
+
+    const fresh = createUkSampleDocument();
+    fresh.household.id = "hh-sample";
+    fresh.plans[0]!.householdId = fresh.household.id;
+    fresh.progress = [];
+    await replace(fresh);
+    const exported = await h.call("/api/v1/households/hh-sample/export");
+    expect(exported.json.plans.map((p: { id: string }) => p.id)).toEqual(["uk-plan-main"]);
+    expect(exported.json.progress).toEqual([]);
+    expect(exported.text).not.toContain("p-avery");
+    expect((await h.call(link.json.apiPath, { key: null })).status).toBe(404);
+    expect(h.services.plans.listVersions("uk-plan-main")).toHaveLength(1);
+    expect((await h.call("/api/v1/plans/uk-plan-main/health")).json.items).toEqual([]);
+    expect(h.services.checkins.notifications()).toEqual([]);
+    const first = await h.call("/api/v1/plans/uk-plan-main/checkins", { method: "POST" });
+    expect(first.json).toMatchObject({ previous: null, changes: [], notifications: [] });
+  });
+
   it("stores the success rate, FI year and net worth versus plan as a time series", async () => {
     make();
     useClock(projectionDate);

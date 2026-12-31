@@ -1,6 +1,6 @@
 /**
- * Guided setup → a complete, valid GlideworthDocument with one sensible main plan. Pure: the caller
- * passes the current month and id seed, so tests are deterministic.
+ * Guided setup → a complete, valid GlideworthDocument with one sensible main plan. Every setup starts
+ * a new plan, even when the workspace already contains a household.
  */
 import {
   type AccountType,
@@ -18,7 +18,7 @@ import {
   countryInfo,
   regionRequired,
 } from "../../lib/countries";
-import { countryDefaults, newAccount, newExpense } from "../plan-editor/state/defaults";
+import { countryDefaults, newAccount, newExpense, newId } from "../plan-editor/state/defaults";
 import { buildPlanFromTemplate } from "../plans/templates";
 
 export type OwnerChoice = "me" | "partner" | "joint";
@@ -309,7 +309,8 @@ export function buildSetupDocument(
     });
 
   const plan = buildPlanFromTemplate("work-save-retire", ctx, {
-    id: "plan-main",
+    // Import deliberately keeps versions and check-ins for matching plan IDs.
+    id: newId("plan"),
     name: a.planName.trim() || "My plan",
     description:
       "Created by guided setup. Every number is a starting point: open the plan to refine it.",

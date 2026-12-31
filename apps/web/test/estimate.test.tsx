@@ -1,5 +1,7 @@
 import { buildSimulationInput, simulate } from "@glideworth/core";
 import { createSampleDocument } from "@glideworth/core/samples";
+import { QueryClient } from "@tanstack/react-query";
+import { persistWorkspace } from "../src/features/import/persist";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -230,6 +232,58 @@ describe("the public estimate and review", () => {
     const project = (doc: typeof preview) =>
       simulate(buildSimulationInput(doc, doc.plans[0]!.id)).summary;
     expect(project(posted.data)).toEqual(project(preview));
+  });
+
+  it("offers setup from a seeded workspace without replacing anything on entry", async () => {
+    const doc = createSampleDocument();
+    const server = mockFetch({
+      "GET /api/v1/households": { items: [doc.household] },
+      "GET /api/v1/settings": {},
+      "GET /api/v1/households/hh-sample/document": doc,
+    });
+    const router = await open("/settings");
+    const link = await screen.findByRole("link", { name: "Start my own" });
+    expect(screen.getByText("Sample household")).toBeTruthy();
+    fireEvent.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/welcome/setup"));
+    expect(server.last("POST /api/v1/import")).toBeUndefined();
+  });
+
+  it("retires cached sample data as soon as the server accepts setup", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["workspace"], { source: "api", doc: createSampleDocument() });
+    const keys = [
+      ["health", "plan-main"],
+      ["notifications"],
+      ["plan-versions", "plan-main", 1],
+      ["snapshots", "hh-sample"],
+      ["share-links", "all"],
+    ];
+    for (const key of keys) qc.setQueryData(key, ["sample"]);
+    const server = mockFetch({
+      "POST /api/v1/import": {
+        format: "glideworth",
+        dryRun: false,
+        imported: true,
+        householdId: "hh-sample",
+        issues: [],
+        stats: {},
+      },
+    });
+    const doc = buildSetupDocument(estimateAnswers(example, now), { now });
+    await persistWorkspace(qc, doc);
+    expect(server.last("POST /api/v1/import")?.body).toMatchObject({
+      mode: "replace",
+      data: {
+        household: { id: "hh-sample" },
+        plans: [{ id: doc.plans[0]!.id, householdId: "hh-sample" }],
+      },
+    });
+    expect(qc.getQueryData(["workspace"])).toMatchObject({
+      doc: { plans: doc.plans.map((p) => ({ id: p.id })), progress: [] },
+    });
+    for (const key of keys) expect(qc.getQueryData(key)).toBeUndefined();
+    qc.clear();
   });
 
   it("requires replacement confirmation when a household already exists", async () => {

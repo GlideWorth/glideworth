@@ -33,7 +33,7 @@ import {
 } from "@glideworth/importers";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
-import { households, plans, progressSnapshots } from "../db/schema.js";
+import { households, notifications, plans, progressSnapshots } from "../db/schema.js";
 import { ApiError, conflict, notFound } from "../errors.js";
 import { clone, mergePatch, newId, nowIso } from "../util.js";
 import type { ServiceCtx } from "./context.js";
@@ -1243,8 +1243,12 @@ export class HouseholdsService {
           .run();
         if (mode === "replace") {
           const keep = new Set(doc.plans.map((p) => p.id));
-          for (const p of this.plans.list({ householdId: hid }))
-            if (!keep.has(p.id)) this.db.delete(plans).where(eq(plans.id, p.id)).run();
+          for (const p of this.plans.list({ householdId: hid })) {
+            if (keep.has(p.id)) continue;
+            // Health, versions and shares cascade. Notifications have no foreign key.
+            this.db.delete(notifications).where(eq(notifications.planId, p.id)).run();
+            this.db.delete(plans).where(eq(plans.id, p.id)).run();
+          }
           this.db.delete(progressSnapshots).where(eq(progressSnapshots.householdId, hid)).run();
         }
       }

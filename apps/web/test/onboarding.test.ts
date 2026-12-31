@@ -29,6 +29,13 @@ function answers(over: Partial<SetupAnswers> = {}): SetupAnswers {
 }
 
 describe("guided setup → document", () => {
+  it("never updates the seeded plan or a previous setup in place", () => {
+    const first = buildSetupDocument(answers(), { now: NOW });
+    const second = buildSetupDocument(answers(), { now: NOW });
+    expect(first.plans[0]!.id).not.toBe("plan-main");
+    expect(second.plans[0]!.id).not.toBe(first.plans[0]!.id);
+  });
+
   it("builds a valid document with one main plan that simulates", () => {
     const doc = buildSetupDocument(answers(), { now: NOW });
     expect(GlideworthDocument.safeParse(doc).success).toBe(true);

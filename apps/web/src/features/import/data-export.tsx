@@ -200,9 +200,11 @@ export function RestoreCard() {
     const ok = await confirmAction({
       title: "Restore this backup?",
       description: `${file.name} (saved ${when}): ${plural(doc.plans.length, "plan")}, ${plural(doc.finances.accounts.length, "account")}, ${plural(doc.progress.length, "snapshot")}. ${
-        ws?.source === "api" ? "Your current data will be replaced." : ""
+        ws?.source === "api"
+          ? "This replaces your household and snapshots. Plans with matching IDs keep their versions, check-ins and share links. Plans missing from the backup lose all three."
+          : ""
       }`,
-      confirmLabel: "Restore",
+      confirmLabel: "Restore backup",
       tone: ws?.source === "api" ? "danger" : "primary",
     });
     if (!ok) return;

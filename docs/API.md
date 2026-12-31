@@ -682,6 +682,9 @@ that already exists keeps every earlier version and the import is recorded as it
 `imported`, actor = who imported); a new plan starts at version 1 with an `imported` entry. A household that is
 replaced or merged keeps counting its version (ETag) upward.
 
+Guided setup uses a fresh plan ID. On replacement, removed plans lose their versions, check-ins, alerts
+and share links. To update the same plan and retain its history, import with its existing plan ID.
+
 **Imports run in a worker thread.** The document import (`POST /import`), the CSV routes (`import/csv`,
 `import/csv/analyze`) are parsed, analysed and previewed in a separate thread (and so are
 the MCP import tools), so a large or crafted file does not hold up other requests. The request waits for the result;

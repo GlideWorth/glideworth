@@ -48,7 +48,12 @@ benefits can carry spending the pot alone would not); when `year` is null, `notR
 - `planId is required here` with "0 plans exist" means the household has no plan yet. Ask the user to create
   one in the web app (or import one there) before you analyse anything. With several households or main plans,
   call `list_households` or `list_plans` and pass the id.
-- Errors come back as `{ "error": { "code", "message", "hint" } }`. Follow the `hint`.
+- For structured errors, follow the returned `hint`. A plain MCP invalid-parameter error can arrive before
+  the tool runs. Check the advertised schema. After a conflict or uncertain write, reread the affected
+  items before retrying. Stop if the requested change is already present.
+- Check `get_plan` with `detail: "full"` for tax mode and year alignment before interpreting a projection.
+  A location alone does not establish which tax model ran. Check currency and basis field by field.
+  For today's money use `endNetWorthReal` and `lifetimeTaxesReal` even if year rows already use real amounts.
 
 ## Check income and pension assumptions
 
@@ -145,12 +150,12 @@ Three headline figures have one meaning everywhere (the web app, `simulate_plan`
 | The user asks                                                                   | Call                                                                                                                                                    |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Summarise my finances and plan"                                                | `get_plan_summary`; `get_household` for every account, property and debt                                                                                |
-| "What is my chance of success? Why does it fail?"                               | `run_monte_carlo` (read `headline` and `failureAnalysis`), then `explain_year` on the first failing year                                                |
+| "What is my chance of success? Why does it fail?"                               | `run_monte_carlo` (read `headline`, the success criterion and `failureAnalysis`)                                                                        |
 | "How much can I spend?"                                                         | `solve` with `kind: max-spending` and a `targetSuccessRate` such as `0.9`                                                                               |
 | "When can I retire?"                                                            | `solve` with `kind: earliest-retirement`                                                                                                                |
 | "How much do I need to save?"                                                   | `solve` with `kind: required-savings` or `required-portfolio`                                                                                           |
 | "What withdrawal rate is safe?"                                                 | `solve` with `kind: safe-withdrawal-rate`; `guardrails` with `method: risk` or `guyton-klinger`                                                         |
-| "What if I retire three years earlier?"                                         | `preview_changes` with template `early-retirement`, then `compare_plans`                                                                                |
+| "What if I retire three years earlier?"                                         | `preview_changes` with template `early-retirement`. Compare the returned before and after directly.                                                     |
 | "What if markets crash the year I retire?"                                      | `list_whatif_templates`, then `preview_changes` with the template                                                                                       |
 | "What if one of us dies early?"                                                 | `survivor_scenarios`                                                                                                                                    |
 | "Where did the money go in 2041?"                                               | `explain_year`; a range with `explain_year` and `fromYear`/`toYear`                                                                                     |
@@ -174,9 +179,21 @@ Three headline figures have one meaning everywhere (the web app, `simulate_plan`
 The deterministic projection itself is `simulate_plan`. Monte Carlo uses a fixed default seed, so repeated
 runs agree and are cached.
 
+**Risk and timing.** Report the trial count, seed, method, dataset, adjustment and definition of success
+when available. Interpret `failureAnalysis.firstFailureYears` using the success criterion. For `end-floor`,
+the target is checked only at plan end. The engine groups misses by first depletion or, without depletion,
+the final year. Only `all-funded` dates a spending gap. Leave unknown dates unspecified.
+A year in `explain_year` describes the deterministic baseline. Never use it to
+infer the cause of a failed trial. A successful fixed projection can coexist with failed market paths.
+
+**Unsaved alternatives.** Read the preview at `result.preview ?? result`. Use `preview_scenarios` for
+several temporary options. Use `compare_plans` only for saved IDs. Save a branch only when requested.
+
 **Long jobs.** Monte Carlo, the solvers, `optimise_plan`, guardrails, tax strategy and sensitivity wait up to `wait` seconds
 (default 30). If the result is not ready they return a `jobId`; call `get_job` with that id and `wait: 60`
 (and `detail: "full"` if you want everything).
+Use numeric seconds for `wait`. Check the job succeeded, matches the intended plan and household versions
+and is current before quoting it. If `stale` is true, rerun on current inputs or label the result historical.
 Fewer `trials` make a run faster and noisier.
 
 **Output size.** Tools return compact JSON. Pass `detail: "full"` only when you need everything.
@@ -276,12 +293,13 @@ branch before the user acts on it.
 **Write tools are missing?** They exist only when writes are on and the key or connection has the `write`
 scope. On a self-hosted server the owner sets `GLIDEWORTH_MCP_ALLOW_WRITES=true` and uses a key with `write`;
 on the hosted service the workspace owner turns on "Allow AI assistants to make changes" under Settings, then
-Workspace. The client must reconnect afterwards. Without writes you can still preview everything.
+Workspace. The client must reconnect afterwards. Check the advertised tools. Plan previews can be available even when
+`preview_household_change` is absent. If a required preview is unavailable, explain the limitation and stop.
 
 ## Reporting results
 
 - Lead with the answer in one sentence, then the two or three numbers behind it.
-- Say which plan you used, that money is in today's money, and the target success rate where one applies.
+- Name the plan, period, currency and money basis. State the target success rate where one applies.
 - Quote the share of trials meeting `successDefinition` with the counts, seed and dataset. Only
   `all-funded` checks that spending was covered every year. Check the job's plan and household versions
   and `stale` flag before quoting a result. These are simulated outcomes, not a forecast.
@@ -289,7 +307,9 @@ Workspace. The client must reconnect afterwards. Without writes you can still pr
   each occurrence can rise even with zero annual growth. Never infer a cap from a name.
 - If a tool is unavailable, refresh discovery and follow its replacement hint. Check the change set
   or household version after a timed-out write before considering a retry.
-- For tax, say it is an estimate and mention what the country's model leaves out when it matters.
+- For tax, check the actual jurisdictions in `tax_report`. State the model's limits. For cross-border
+  treatment use `cross_border_rules` with `kind: "simplifications"` and the country code. Check
+  `returnsAdjustment` before describing US historical paths for another market.
 - Do not tell the user what they should do with their money. Show the trade-off and let them decide.
 
 ## REST API instead of MCP

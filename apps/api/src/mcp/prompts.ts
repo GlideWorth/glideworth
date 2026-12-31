@@ -51,7 +51,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
           "1. get_plan_summary: find the retirement milestone id and the current retirement date.\n" +
           "2. solve kind=earliest-retirement with that milestoneId and the target success rate; quote `answer`.\n" +
           "3. Explain the trade-off (what the plan gives up) with run_monte_carlo on a branch or sensitivity.\n" +
-          "4. If the answer is earlier than today's plan, offer to save it: preview_changes with templateId early-retirement and params {years: N}, then create_branch with the same template, so the user can explore it without touching the main plan. Do not change the main plan without asking.",
+          "4. If the answer is earlier than today's plan, offer to save it: preview_changes with templateId early-retirement and params {years: N}, then only after confirmation use create_branch with the same template, so the user can explore it without touching the main plan. Do not change the main plan without asking.",
       );
     },
   );
@@ -66,7 +66,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
       user(
         `What if I retire ${years} years earlier? Plan "${pick(planId)}".\n\n` +
           `1. preview_changes { templateId: "early-retirement", params: { years: ${years} } } to see the ops and before/after.\n` +
-          "2. create_branch with the same templateId and params and a clear name (needs write access): the main plan is untouched.\n" +
+          "2. Show the preview first. Only after the user confirms saving, call create_branch with the same templateId and params and a clear name (needs write access). Otherwise stop at the preview.\n" +
           "3. run_monte_carlo on the main plan and on the new branch, then compare_plans { planIds: [main, branch], explain: true }.\n" +
           "4. Report the difference in chance of success, end net worth and first shortfall year, in today's money, and say the branch id.",
       ),
@@ -99,7 +99,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
       user(
         `What is my chance of success, and why does the plan fail when it fails? Plan "${pick(planId)}".\n\n` +
           "1. run_monte_carlo: quote the headline. If it can fail, read failureAnalysis (failure years, sequence risk, before/after retirement).\n" +
-          "2. explain_year on the earliest failure year (and explain_projection) to say what ran short.\n" +
+          "2. State the success criterion. For final balance targets, report misses at plan end only. Otherwise summarize the distribution of first failures. State what is unknown. explain_year and explain_projection show only the deterministic baseline. Never use them to infer the cause of a failed trial.\n" +
           "3. sensitivity to show which assumptions matter most; show two example changes to the inputs and quantify them with preview_changes.",
       ),
   );
@@ -134,7 +134,7 @@ export function registerPrompts(server: McpServer, ctx: McpContext): void {
         `What happens to my plan "${pick(planId)}" if I change spending: ${change}?\n\n` +
           "1. get_plan_summary to find the right expense ids and their current amounts/frequency (watch monthly vs yearly).\n" +
           "2. preview_changes with the equivalent ops (replace the amount value; keep the basis).\n" +
-          "3. Report before/after: success, first shortfall year, end net worth (today's money). Then run_monte_carlo on a branch if the user wants chance of success (create_branch, then run_monte_carlo on the branch).",
+          "3. Report before/after: success, first shortfall year, end net worth (today's money). For chance of success, ask before saving a branch. Only after approval use create_branch and run_monte_carlo on the branch.",
       ),
   );
   server.registerPrompt(

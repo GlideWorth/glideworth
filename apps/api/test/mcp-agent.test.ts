@@ -472,6 +472,9 @@ describe("compact outputs", () => {
     });
     expect(out.successDefinition).toEqual(base.successDefinition);
     expect(out.headline).not.toMatch(/ran short/);
+    expect(out.headline).toContain("at plan end");
+    expect(out.headline).not.toContain("earliest in 2030");
+    expect(out.failureAnalysis.next).toContain("first depletion");
     const partial = compactMonteCarlo({
       ...base,
       failureYearHistogram: hist.slice(0, 12),
@@ -549,6 +552,8 @@ describe("compact outputs", () => {
       /80% chance of success: 20 of 100 trials ran short \(earliest in 2041, most often in 2044\)/,
     );
     expect(out.failureAnalysis.firstFailureYears[0]).toEqual([2041, 5]);
+    expect(out.failureAnalysis.next).toContain("deterministic baseline");
+    expect(out.failureAnalysis.next).toContain("cannot explain a failed trial");
     expect(out.failureAnalysis.medianFirstFailureYear).toBe(2044);
     expect(out.failureAnalysis.sequenceRisk.byEarlyReturnQuintile).toHaveLength(1);
     const ok = compactMonteCarlo({

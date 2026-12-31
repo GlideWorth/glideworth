@@ -669,6 +669,25 @@ describe("resources and prompts", () => {
     expect(rt).toContain("0.9");
   });
 
+  it("keeps failed trials separate from deterministic years and saved plans separate from previews", async () => {
+    h = setup();
+    const c = await httpClient(READ_KEY);
+    const prompt = await c.getPrompt({ name: "why_might_my_plan_fail", arguments: {} });
+    const guide = await c.readResource({ uri: "glideworth://docs/guide" });
+    for (const message of [prompt.messages[0]!.content, guide.contents[0]!]) {
+      expect(message).toMatchObject({ text: expect.stringContaining("deterministic baseline") });
+      expect(message).toMatchObject({ text: expect.stringContaining("failureAnalysis") });
+    }
+    expect(guide.contents[0]).toMatchObject({
+      text: expect.stringContaining("compare_plans only for saved IDs"),
+    });
+    const instructions = c.getInstructions()!;
+    expect(instructions).toContain("staleness");
+    expect(instructions).toContain("tax mode");
+    const explain = (await c.listTools()).tools.find((t) => t.name === "explain_year");
+    expect(explain?.description).toContain("Deterministic baseline only");
+  });
+
   it("server instructions state the units and the safety workflow", async () => {
     h = setup();
     const c = await httpClient(READ_KEY);

@@ -333,7 +333,8 @@ the next step.
 In the connected client, call these tools (or ask the assistant to):
 
 1. `list_households`: succeeds; `[]` until the person has created a household.
-2. `get_plan_summary` with no arguments, once the person has a plan. Expected shape (values are theirs):
+2. If there are no plans, the connection can still be working. Create or import a plan before analysis.
+   Call `get_plan_summary` with no arguments once the person has a plan. Expected shape (values are theirs):
 
    ```json
    {
@@ -348,7 +349,7 @@ In the connected client, call these tools (or ask the assistant to):
        "expenses": [],
        "flows": []
      },
-     "finances": { "householdId": "...", "asOf": "2026-11-01", "netWorth": 0 },
+     "finances": { "householdId": "...", "asOf": "2026-11", "netWorth": 0 },
      "outcome": {
        "success": true,
        "depletionYear": null,

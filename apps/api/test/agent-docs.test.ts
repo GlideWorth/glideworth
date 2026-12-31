@@ -70,6 +70,13 @@ describe("agent skill and setup guide", () => {
     expect(missing).toEqual([]);
   });
 
+  it("keeps trial diagnosis and unsaved comparisons accurate in the distributed skill", () => {
+    expect(skill).toContain("failureAnalysis.firstFailureYears");
+    expect(skill).toContain("deterministic baseline");
+    expect(skill).toContain("Use `compare_plans` only for saved IDs");
+    expect(skill).toContain("If `stale` is true");
+  });
+
   it("has the frontmatter a skill loader expects", () => {
     const front = /^---\n([\s\S]*?)\n---\n/.exec(skill)?.[1] ?? "";
     expect(front).toMatch(/^name: glideworth$/m);

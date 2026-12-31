@@ -358,6 +358,8 @@ export function mcHeadline(r: MonteCarloResult): string {
     return `${pct} chance of success: all ${count(r.trials)} trials met the selected target.${basis}`;
   if (!failed)
     return `${pct} chance of success: none of the ${count(r.trials)} trials ran short of money.${basis}`;
+  if (r.successDefinition?.kind === "end-floor")
+    return `${pct} chance of success: ${count(failed)} of ${count(r.trials)} trials missed the selected target at plan end.${basis}`;
   const first = years[0];
   const peak = peakFailure(years);
   return (
@@ -423,7 +425,11 @@ function failureAnalysis(r: MonteCarloResult) {
             },
           }
         : {}),
-      next: "Use explain_year on the earliest failure year (or explain_projection) for the mechanics, sensitivity for what moves it, and solve (kind max-spending) / run_monte_carlo on a branch for fixes.",
+      next:
+        (r.successDefinition?.kind === "end-floor"
+          ? "The target is checked only at plan end. Timing fields group misses by first depletion or, without depletion, the final year. "
+          : "Interpret timing against the selected success criterion. ") +
+        "The deterministic baseline from explain_year or explain_projection cannot explain a failed trial. Use sensitivity to explore assumptions.",
     },
   };
 }

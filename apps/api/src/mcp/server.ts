@@ -80,10 +80,10 @@ export interface McpContext {
 }
 
 export const SERVER_INSTRUCTIONS = [
-  "START: get_plan_summary. MAJOR currency units, event currency overrides household. Rates are fractions. Real = today's money.",
-  "Use preview_scenarios or preview_changes, then propose_change_set, show diff and outcomes, apply_change_set only after approval. For household edits use preview_household_change before apply_household_change. Balance updates and imports write directly.",
-  "Default to chat for answers, approvals and confirmations. Only use display_result once if a final chart or interactive comparison helps. For jobs, wait for success via get_job. See glideworth://docs/guide for run_monte_carlo, simulate_plan, compare_plans, audit_plan and explain_year.",
-  "Estimates only, not financial, tax or investment advice. Say so before a user acts on results.",
+  "START: get_plan_summary. MAJOR currency units, event currency overrides household. Rates are fractions. Real = today's money. Check basis and tax mode via get_plan.",
+  "Use preview_scenarios or preview_changes for what-ifs. compare_plans needs saved IDs. For edits propose_change_set, show diff and outcomes, apply_change_set only after approval. For household edits preview_household_change before apply_household_change. Balance updates and imports write directly.",
+  "Check get_job for success and staleness. run_monte_carlo failureAnalysis describes risk. explain_year is deterministic only. See glideworth://docs/guide.",
+  "Use chat for answers and approvals. Use display_result once only if useful. Estimates only, not financial, tax or investment advice. Say so before action.",
 ].join("\n");
 
 const DISPLAY_SOURCES = [
@@ -1101,7 +1101,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Run Monte Carlo",
         description:
-          "Chance of success: a headline, the success rate, outcome counts, a p10/p50/p90 net-worth fan and, when trials fail, failureAnalysis (when first shortfalls land, sequence-of-returns risk, failures before/after retirement). Fixed default seed, so results compare across plans; pass seed to vary. Real market history instead: run_historical_backtest.",
+          "Chance of success: a headline, the success rate, outcome counts, a p10/p50/p90 net-worth fan and, when trials fail, failureAnalysis (timing by success criterion, sequence-of-returns risk, failures before/after retirement. Final balance targets are checked only at plan end). Fixed default seed, so results compare across plans; pass seed to vary. Real market history instead: run_historical_backtest.",
         input: {
           planId,
           trials: z
@@ -1692,7 +1692,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Explain a year or a range",
         description:
-          'With year: that year in detail (income, outflows, spending, saving and savings rate, withdrawals by account and withdrawal rate, return and net-worth change) as a narrative plus top items. Without year: short narratives for every Nth year from fromYear to toYear ("walk me through retirement").',
+          'Deterministic baseline only. A matching year cannot explain a failed Monte Carlo trial. With year: that year in detail (income, outflows, spending, saving and savings rate, withdrawals by account and withdrawal rate, return and net-worth change) as a narrative plus top items. Without year: short narratives for every Nth year from fromYear to toYear ("walk me through retirement").',
         input: {
           planId,
           year: z.number().int().optional().describe("Calendar year, e.g. 2041."),

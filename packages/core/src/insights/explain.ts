@@ -10,7 +10,12 @@ import {
   type TraceEntry,
   toBasis,
 } from "../engine/types.js";
-import { loanPaymentsIn, spendingIn } from "../engine/metrics.js";
+import {
+  allowsWithdrawal,
+  nextAccessPeriod,
+  loanPaymentsIn,
+  spendingIn,
+} from "../engine/metrics.js";
 import { ScenarioError } from "../errors.js";
 import type { PatchOp } from "../schema/changes.js";
 import type { MilestoneCriterion } from "../schema/milestones.js";
@@ -141,27 +146,38 @@ function failureFindings(
         ],
       });
     }
-    const locked = fail.accounts.filter((a) => !a.withdrawable && a.closing > 1);
+    const locked = fail.accounts.filter((a) => !allowsWithdrawal(a) && a.closing > 0.005);
     for (const a of locked) {
-      const opens = r.periods.find(
-        (p) =>
-          p.index > fail.index && p.accounts.find((x) => x.accountId === a.accountId)?.withdrawable,
-      );
+      const opens = nextAccessPeriod(r.periods, fail, new Set([a.accountId]));
+      const when = (p: PeriodResult) =>
+        p.months === 12 && p.startMonth.endsWith("-01")
+          ? String(p.year)
+          : `the period starting ${p.startMonth}`;
       out.push({
         code: "FUNDS_LOCKED",
         severity: "warning",
         title: `${nm.get(a.accountId) ?? a.accountId} could not be used`,
-        message: `${money(input, toReal(fail, a.closing, "stock"), o)} sits in ${nm.get(a.accountId) ?? a.accountId}, which cannot be withdrawn from in ${fail.year}${opens ? ` (it becomes available in ${opens.year})` : ""}. The gap is a timing problem, not a lack of money.`,
+        message: `${nm.get(a.accountId) ?? a.accountId} closes with ${money(input, toReal(fail, a.closing, "stock"), o)} in today's money. Withdrawals are restricted in ${when(fail)}. ${opens ? `Withdrawal access becomes available in ${when(opens)}.` : "No later access appears in this projection."}`,
         periodIndex: fail.index,
         refs: [a.accountId],
         evidence: [
           {
             source: "period",
             periodIndex: fail.index,
-            field: `accounts[${a.accountId}].withdrawable`,
+            field: `accounts[${a.accountId}].${a.open === false ? "open" : "withdrawable"}`,
             value: false,
             balance: a.closing,
           },
+          ...(opens
+            ? [
+                {
+                  source: "period",
+                  periodIndex: opens.index,
+                  field: `accounts[${a.accountId}].withdrawable`,
+                  value: true,
+                },
+              ]
+            : []),
         ],
         suggestion:
           "Bridge the gap with accessible savings (cash, ISA, taxable) or move the expense or retirement date.",

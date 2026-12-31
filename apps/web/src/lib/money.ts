@@ -108,6 +108,8 @@ export function firstFullYear(result: { periods: readonly { months: number }[] }
   return i < 0 ? (result.periods.length ? 0 : null) : i;
 }
 
-export type BalanceMetric = "netWorth" | "liquidNetWorth" | "withdrawableCash";
-
-export { withdrawableCash } from "@glideworth/core";
+export type BalanceMetric =
+  | "netWorth"
+  | "liquidNetWorth"
+  | "withdrawableAccounts"
+  | "withdrawableCash";

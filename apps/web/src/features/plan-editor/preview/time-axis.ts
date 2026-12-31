@@ -4,7 +4,8 @@
  * chart. Months are month indices (year × 12 + month − 1), as in state/resolve.ts.
  */
 import type { ProjectionResult, ValueBasis } from "@glideworth/core";
-import { type BalanceMetric, total, withdrawableCash } from "../../../lib/money";
+import { balancesAtClose } from "../../../lib/liquidity";
+import { type BalanceMetric, conv, total } from "../../../lib/money";
 import { monthIndex } from "../state/finance-math";
 
 export type TimeRange = "next-5" | "next-10" | "next-15" | "whole";
@@ -108,11 +109,7 @@ export function periodPoints(
   metric: BalanceMetric = "netWorth",
 ): PeriodPoint[] {
   return (result?.periods ?? []).map((p, index) => {
-    const balances = {
-      netWorth: total(p, "netWorth", basis),
-      liquidNetWorth: total(p, "liquidNetWorth", basis),
-      withdrawableCash: withdrawableCash(p, basis),
-    };
+    const balances = balancesAtClose(p, basis);
     return {
       index,
       year: p.year,
@@ -123,9 +120,11 @@ export function periodPoints(
       shortfall: total(p, "shortfall", basis),
       ...(index === 0
         ? {
-            openingCash: p.accounts.reduce(
-              (sum, a) => (a.category === "cash" ? sum + a.opening : sum),
-              0,
+            openingCash: conv(
+              p,
+              p.accounts.reduce((sum, a) => (a.category === "cash" ? sum + a.opening : sum), 0),
+              basis,
+              "flow",
             ),
           }
         : {}),

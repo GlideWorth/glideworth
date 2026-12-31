@@ -3,7 +3,9 @@
  * expenses, taxes, flows, withdrawals and an evidence-backed narrative.
  */
 import {
+  allowsWithdrawal,
   describeDrawdownRule,
+  nextAccessPeriod,
   type Finding,
   type PeriodResult,
   type ProjectionResult,
@@ -28,13 +30,15 @@ import { Button } from "../../components/ui/button";
 import { PartialYearNote, PartialYearToggle, useAnnualise } from "../../components/ui/partial-year";
 import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
 import { cn } from "../../lib/cn";
-import { isPartialPeriod, periodSpan } from "../../lib/period";
+import { formatMonth } from "../../lib/format";
+import { BALANCE_LABELS, balancesAtClose, closingMonth, periodDates } from "../../lib/liquidity";
+import { isPartialPeriod } from "../../lib/period";
 import { useRestoreFocus } from "../../lib/restore-focus";
 import { formatWarning } from "../../lib/warning-text";
 import { useFormat } from "../../lib/workspace";
 import { YearTaxByCountry } from "../crossborder/tax-by-country";
 import { bridge } from "./core-bridge";
-import { agesLabel, conv, type EntityIndex } from "./model";
+import { agesLabel, CATEGORY_LABEL, conv, type EntityIndex } from "./model";
 import { acaSizeNote, ledgerByKind, yearNarrative } from "./narrative";
 import { PrivateText } from "../../components/ui/private-text";
 import { saleBreakdowns, saleMoneySaved, savedExceptSales } from "./sale-money";
@@ -151,7 +155,7 @@ function YearDetailBody({
   result,
   p,
   basis,
-  index,
+  index: entities,
   input,
   onNavigate,
 }: {
@@ -163,10 +167,20 @@ function YearDetailBody({
   onNavigate: (i: number) => void;
 }) {
   const f = useFormat();
+  const index = useMemo(() => {
+    if (!f.hidden) return entities;
+    const accounts = new Map(
+      [...entities.accounts].map(([id, a], i) => [id, { ...a, name: `Account ${i + 1}` }]),
+    );
+    return { ...entities, accounts };
+  }, [entities, f.hidden]);
+  const balances = balancesAtClose(p, basis);
+  const liquidAccounts = p.accounts.reduce((sum, a) => (a.liquid ? sum + a.closing : sum), 0);
+  const deducted = liquidAccounts - p.totals.liquidNetWorth;
   // Money that moved during the year (income, spending, tax, saving) is shown at the year's
   // starting prices; balances at the year end at its closing prices (see lib/money.ts).
   const m = (v: number) => f.money(conv(p, v, basis, "flow"));
-  // The balances table converts every column at the year-end price level, so each row adds up.
+  // Closing balances use the end-of-period price index.
   const mb = (v: number) => f.money(conv(p, v, basis, "stock"));
   const plain = (v: number) => f.money(v);
   const otherBasis = (v: number) =>
@@ -185,17 +199,19 @@ function YearDetailBody({
   );
   const i = p.index;
   const narrative = useMemo(
-    () => yearNarrative(result, i, basis, index, f.money, (v) => f.percent(v)),
+    () => yearNarrative(result, i, basis, index, f.money, (v) => f.percent(v), f.locale),
     [result, i, basis, index, f],
   );
   const findings = useMemo((): Finding[] | null => {
-    if (!input) return null;
+    if (!input || f.hidden) return null;
     try {
-      return bridge.explainProjection(input, result).findings.filter((x) => x.periodIndex === i);
+      return bridge
+        .explainProjection(input, result)
+        .findings.filter((x) => x.periodIndex === i && x.code !== "FUNDS_LOCKED");
     } catch {
       return null;
     }
-  }, [input, result, i]);
+  }, [input, result, i, f.hidden]);
   const name = (ref: string | undefined, fallback: string) =>
     (ref && (index.accounts.get(ref)?.name ?? index.assets.get(ref) ?? index.debts.get(ref))) ||
     fallback;
@@ -229,15 +245,10 @@ function YearDetailBody({
         <div>
           <div className="eyebrow">Year detail</div>
           <D.Title className="display num text-[24px] font-semibold leading-tight">
-            {p.year}
-            {!partial && !p.startMonth.endsWith("-01") && (
-              <span className="ml-2 text-[13px] font-normal text-ink-3">
-                {periodSpan(p)} · {p.year}–{p.year + 1}
-              </span>
-            )}
+            {periodDates(p, f.locale)}
             {partial ? (
               <span className="ml-2 text-[13px] font-normal text-ink-3">
-                {periodSpan(p)} · {p.months} {p.months === 1 ? "month" : "months"}
+                {p.months} {p.months === 1 ? "month" : "months"}
               </span>
             ) : null}
           </D.Title>
@@ -360,8 +371,26 @@ function YearDetailBody({
             </ul>
           </Section>
 
-          <Section title="Balances" aside="Opening → closing">
-            <Table>
+          <Section
+            title="Balances"
+            aside={`Closing values · ${formatMonth(closingMonth(p), f.locale)}`}
+          >
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12.5px]">
+              {Object.entries(BALANCE_LABELS).map(([key, label]) => (
+                <div key={key}>
+                  <dt className="text-ink-2">{label}</dt>
+                  <dd className="num font-semibold">
+                    <PrivateText>{plain(balances[key as keyof typeof balances])}</PrivateText>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-[12px] text-ink-2">
+              <PrivateText>{`Liquid net worth counts ${mb(liquidAccounts)} in liquid accounts less ${mb(deducted)} in applicable debt.`}</PrivateText>{" "}
+              Withdrawable accounts include cash and show positive balances before taxes or
+              penalties. Debt is not deducted. Access follows the rules for this period.
+            </p>
+            <Table aria-label="Balances and account access">
               <THead>
                 <TR>
                   <TH>Account</TH>
@@ -373,13 +402,48 @@ function YearDetailBody({
               </THead>
               <TBody>
                 {p.accounts
-                  .filter((a) => Math.abs(a.opening) > 0.5 || Math.abs(a.closing) > 0.5)
+                  .filter(
+                    (a) =>
+                      a.opening ||
+                      a.closing ||
+                      a.withdrawals ||
+                      a.contributions ||
+                      a.transfersIn ||
+                      a.transfersOut,
+                  )
                   .map((a) => {
+                    const accessible = allowsWithdrawal(a);
+                    const next = accessible
+                      ? null
+                      : nextAccessPeriod(result.periods, p, new Set([a.accountId]));
+                    const access = accessible
+                      ? "Withdrawable"
+                      : a.open === false
+                        ? "Not open"
+                        : "Withdrawals restricted";
+                    const penalty = early.some((w) => w.refs.includes(a.accountId));
                     const net = a.contributions - a.withdrawals + a.transfersIn - a.transfersOut;
                     return (
                       <TR key={a.accountId}>
-                        <TD className="py-1">
-                          {index.accounts.get(a.accountId)?.name ?? a.accountId}
+                        <TD className="min-w-40 py-1">
+                          {index.accounts.get(a.accountId)?.name ??
+                            (f.hidden ? "Account" : a.accountId)}
+                          <span className="block text-[11.5px] text-ink-2">
+                            {CATEGORY_LABEL[a.category]} · {access} ·{" "}
+                            {a.liquid ? "Liquid" : "Excluded from liquid net worth"}
+                            {!accessible && (
+                              <span className="block">
+                                {next
+                                  ? `Next access · ${periodDates(next, f.locale)}`
+                                  : "No later access projected"}
+                              </span>
+                            )}
+                            {penalty && (
+                              <span className="block text-warning">
+                                Early withdrawal penalty applied
+                              </span>
+                            )}
+                          </span>
                           {a.currency && a.closingOriginal !== undefined ? (
                             <span className="ml-1.5 text-[11.5px] text-ink-3">
                               {f.moneyIn(a.closingOriginal, a.currency)}
@@ -396,7 +460,7 @@ function YearDetailBody({
                           {Math.abs(net) < 0.5 ? "—" : `${net > 0 ? "+" : "−"}${m(Math.abs(net))}`}
                         </TD>
                         <TD numeric className="py-1 text-ink-2">
-                          {m(a.growth + a.dividends - a.fees)}
+                          {m(a.growth + (a.dividendsReinvested ?? 0) - a.fees)}
                         </TD>
                         <TD numeric className="py-1 font-medium">
                           {mb(a.closing)}
@@ -423,13 +487,13 @@ function YearDetailBody({
                     <TR key={d.debtId}>
                       <TD className="py-1">{index.debts.get(d.debtId) ?? d.debtId}</TD>
                       <TD numeric className="py-1 text-ink-2">
-                        {mb(-d.opening)}
+                        {m(-d.opening)}
                       </TD>
                       <TD numeric className="py-1 text-ink-2">
-                        {mb(d.payments)}
+                        {m(d.payments)}
                       </TD>
                       <TD numeric className="py-1 text-negative">
-                        {mb(-d.interest)}
+                        {m(-d.interest)}
                       </TD>
                       <TD numeric className="py-1 font-medium">
                         {mb(-d.closing)}

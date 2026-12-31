@@ -22,7 +22,7 @@ import { spendingOf } from "./spending.js";
 import { evaluateDynamicMilestones } from "./milestones.js";
 import { updatePerformance } from "./strategy.js";
 import { moneyWarning } from "./warnings.js";
-import type { ExpenseLine, PeriodTotals } from "./types.js";
+import type { ExpenseLine, PeriodResult, PeriodTotals } from "./types.js";
 
 const UK_PENSIONS = new Set(["uk-sipp", "uk-workplace-pension", "uk-pension"]);
 
@@ -339,12 +339,14 @@ export function runClose(ctx: EngineContext, ps: PeriodState): void {
     for (const a of ctx.accounts)
       if (a.balance > 0 && (!isOpen(ctx, a, ps) || !isWithdrawable(ctx, a, ps)))
         locked += a.balance;
+    const unpaid = ps.expenseLines.reduce((sum, e) => sum + e.requested - e.funded, 0);
+    const what = ps.shortfall > unpaid + 0.005 ? "payments" : "expenses";
     ctx.warnings.push({
       code: "SHORTFALL",
       severity: "error",
       ...moneyWarning(
         ctx.household,
-        `In ${ps.bounds.year}, {shortfall} of expenses could not be funded: income and every account that could be drawn on were used up${locked > 0.005 ? ` ({locked} more is held in accounts that cannot be withdrawn from yet)` : ""}.`,
+        `In ${ps.bounds.year}, {shortfall} of ${what} could not be funded${locked > 0.005 ? `. Accounts with {locked} at period end cannot be drawn on this period` : " because the plan raised too little to cover them"}.`,
         [
           { token: "shortfall", nominal: ps.shortfall, measure: "flow" },
           ...(locked > 0.005
@@ -360,7 +362,7 @@ export function runClose(ctx: EngineContext, ps: PeriodState): void {
       ps,
       "close",
       "SHORTFALL",
-      () => `Unfunded ${fmt(ps.shortfall)} after exhausting withdrawable accounts`,
+      () => `Unfunded ${fmt(ps.shortfall)} after planned withdrawals`,
       [],
       {
         shortfall: ps.shortfall,
@@ -381,11 +383,10 @@ export function runClose(ctx: EngineContext, ps: PeriodState): void {
         refs: [a.def.id],
       });
   const totals = computeTotals(ctx, ps);
-  evaluateDynamicMilestones(ctx, ps, totals);
-  updatePerformance(ctx);
-  ctx.taxHistory.push(ps.taxes.facts);
   const lean = ctx.options.lean;
-  ctx.results.push({
+  // Record the gates used by settlement and computeTotals before a newly reached
+  // milestone can change an account's opening, withdrawal or liquidity rule.
+  const period: PeriodResult = {
     index: ps.bounds.index,
     year: ps.bounds.year,
     startMonth: formatMonth(ps.bounds.start),
@@ -467,5 +468,9 @@ export function runClose(ctx: EngineContext, ps: PeriodState): void {
     milestonesReached: ps.milestonesReached,
     totals,
     status: ps.shortfall > 0.005 ? "shortfall" : "ok",
-  });
+  };
+  evaluateDynamicMilestones(ctx, ps, totals);
+  updatePerformance(ctx);
+  ctx.taxHistory.push(ps.taxes.facts);
+  ctx.results.push(period);
 }

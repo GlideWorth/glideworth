@@ -10,7 +10,8 @@ import type {
   SimulationInput,
   ValueBasis,
 } from "@glideworth/core";
-import { total } from "../../../lib/money";
+import { balancesAtClose } from "../../../lib/liquidity";
+import { type BalanceMetric, total } from "../../../lib/money";
 import type { HistoryEntry } from "../state/doc-store";
 import { amountUnit } from "../state/labels";
 
@@ -178,13 +179,25 @@ export function chanceChip(
   return { id: "chance", label: "Chance it lasts", from: percent(before), to: percent(after) };
 }
 
-/** Whether two projections draw the same net-worth line (nothing worth a note). */
+/** Access-only edits can change a line without changing total wealth. */
 export function sameProjection(a: ProjectionResult, b: ProjectionResult): boolean {
   if (a.periods.length !== b.periods.length) return false;
   if (a.summary.retirementYear !== b.summary.retirementYear) return false;
-  return a.periods.every(
-    (p, i) => Math.abs(p.totals.netWorth - b.periods[i]!.totals.netWorth) < 0.5,
-  );
+  return a.periods.every((p, i) => {
+    const q = b.periods[i]!;
+    if (
+      p.startMonth !== q.startMonth ||
+      p.months !== q.months ||
+      p.priceIndex !== q.priceIndex ||
+      p.status !== q.status
+    )
+      return false;
+    const left = balancesAtClose(p, "nominal");
+    const right = balancesAtClose(q, "nominal");
+    return (Object.keys(left) as BalanceMetric[]).every(
+      (key) => Math.abs(left[key] - right[key]) < 0.5,
+    );
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

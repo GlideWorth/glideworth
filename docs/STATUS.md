@@ -20,12 +20,33 @@ Where Glideworth stands, how to run it, and what not to trust yet. Feature-by-fe
 
 PARITY.md counts: 216 features checked, 173 implemented, 35 partial, 5 missing, 3 removed.
 
+### Annual balances and access
+
+The plan chart, Compare overlay and Year detail use the same period-end balances in the selected basis.
+
+- **Total net worth** includes all accounts and property, less all debts.
+- **Liquid net worth** counts accounts marked liquid by the plan, less debts and property loans unless
+  excluded. It can be negative. An account’s liquidity setting can differ from its withdrawal rule.
+- **Withdrawable accounts** sums positive closing balances in open accounts that allow withdrawals that
+  period. It includes investments and cash, before any taxes or penalties on a new withdrawal. No debt
+  is deducted. **Withdrawable cash** is the cash-account subset.
+
+A closing balance does not tell you how much the plan could spend earlier in the period. Year detail
+shows each account’s status under the rules used for that period. A milestone reached at close can
+change access for the following period. If a shortfall coincides with restricted balances, the plan
+looks for the first later period allowing withdrawals from any of those accounts. Shortfalls before
+that period use each period’s actual flow and starting price index in today’s money. A shortfall in the
+access period is shown separately. The date describes projected eligibility, without promising a
+particular payout or implying that earlier access would solve the shortfall. Annual totals can hide
+monthly gaps.
+
 ### Compare
 
 Compare remembers the order of saved plans in this browser per household, with the baseline first.
-Session what-ifs are temporary. The summary shows the first shortfall, total unmet spending and balances
-in open, withdrawable accounts at the end of the plan before tax. The retirement milestone can precede
-the last year of household earnings. Hide amounts replaces Compare labels and hides change descriptions.
+Session what-ifs are temporary. The summary shows the first shortfall, the lifetime shortfall and balances
+in open, withdrawable accounts at plan end before taxes or penalties, all in today’s money. The retirement
+milestone can precede the last year of household earnings. Hide amounts replaces Compare labels and hides
+change descriptions.
 Names and notes elsewhere can still show figures, and exports retain their values.
 
 ### Added on 2026-11-23

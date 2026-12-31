@@ -4,16 +4,45 @@
  */
 import type { UserSettings } from "../schema/progress-settings.js";
 import type { ValueBasis } from "../schema/primitives.js";
-import { type PeriodResult, type ProjectionResult, toBasis } from "./types.js";
+import { type AccountPeriod, type PeriodResult, type ProjectionResult, toBasis } from "./types.js";
 
-/** Closing balances of open cash accounts whose withdrawal rules permit access in this period. */
-export function withdrawableCash(p: PeriodResult, basis: ValueBasis): number {
-  const cash = p.accounts.reduce(
+/** Period eligibility, independent of liquidity classification, balance or drawdown order.
+ * Older projections omitted open on existing accounts. */
+export function allowsWithdrawal(a: AccountPeriod): boolean {
+  return a.open !== false && a.withdrawable;
+}
+
+/** First subsequent period allowing withdrawals from any of these accounts. The balance
+ * may change or be spent in that period. This is not a prediction of proceeds. */
+export function nextAccessPeriod(
+  periods: readonly PeriodResult[],
+  after: PeriodResult,
+  ids: ReadonlySet<string>,
+): PeriodResult | null {
+  return (
+    periods.find(
+      (p) =>
+        p.index > after.index &&
+        p.accounts.some((a) => ids.has(a.accountId) && allowsWithdrawal(a)),
+    ) ?? null
+  );
+}
+
+/** Gross positive closing balances. A negative account cannot fund a draw (see drawdown.ts).
+ * Neither debts nor the tax or penalty on a hypothetical withdrawal are deducted. */
+export function withdrawableAccounts(p: PeriodResult, basis: ValueBasis, cashOnly = false): number {
+  const amount = p.accounts.reduce(
     (sum, a) =>
-      a.category === "cash" && a.open !== false && a.withdrawable ? sum + a.closing : sum,
+      allowsWithdrawal(a) && (!cashOnly || a.category === "cash")
+        ? sum + Math.max(0, a.closing)
+        : sum,
     0,
   );
-  return toBasis(cash, p, basis, "stock");
+  return toBasis(amount, p, basis, "stock");
+}
+
+export function withdrawableCash(p: PeriodResult, basis: ValueBasis): number {
+  return withdrawableAccounts(p, basis, true);
 }
 
 // ------------------------------------------------------------------------------------ spending

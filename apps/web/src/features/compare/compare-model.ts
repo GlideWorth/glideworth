@@ -7,8 +7,12 @@ import {
   retirementWithdrawalRate,
   savingsRateWhileWorking,
   spendingIn,
+  type ValueBasis,
+  withdrawableAccounts,
 } from "@glideworth/core";
-import { conv, total } from "../../lib/money";
+import { formatMonth } from "../../lib/format";
+import { balancesAtClose, closingMonth, periodDates } from "../../lib/liquidity";
+import { type BalanceMetric, conv, total } from "../../lib/money";
 
 export interface CompareCandidateRef {
   id: string;
@@ -37,6 +41,40 @@ export function defaultCompareIds(
   return second ? [active, second] : [active];
 }
 
+export type CompareMetric = BalanceMetric | "spending" | "income" | "taxes";
+
+export function isBalance(metric: CompareMetric): metric is BalanceMetric {
+  return metric !== "spending" && metric !== "income" && metric !== "taxes";
+}
+
+/** A partial year can share its start year with the next fiscal year. Align stocks
+ * on their closing month and flows only across matching periods. */
+export function compareSeries(
+  results: (ProjectionResult | undefined)[],
+  metric: CompareMetric,
+  basis: ValueBasis,
+  locale: string,
+) {
+  const balance = isBalance(metric);
+  const labels = new Map<string, string>();
+  const series = results.map((r) => {
+    const values = new Map<string, number>();
+    for (const p of r?.periods ?? []) {
+      const end = closingMonth(p);
+      const key = balance ? end : end + p.startMonth;
+      if (!labels.has(key))
+        labels.set(key, balance ? formatMonth(end, locale) : periodDates(p, locale));
+      values.set(key, balance ? balancesAtClose(p, basis)[metric] : total(p, metric, basis));
+    }
+    return values;
+  });
+  const keys = [...labels.keys()].sort();
+  return {
+    labels: keys.map((k) => labels.get(k)!),
+    values: series.map((s) => keys.map((k) => s.get(k) ?? null)),
+  };
+}
+
 export interface CompareMetrics {
   endNetWorthReal: number;
   endAccessibleReal: number;
@@ -63,17 +101,7 @@ export function compareMetrics(
   const last = r.periods.at(-1);
   const withdrawal = retirementWithdrawalRate(r);
   return {
-    endAccessibleReal: last
-      ? conv(
-          last,
-          last.accounts.reduce(
-            (sum, a) => (a.open !== false && a.withdrawable ? sum + a.closing : sum),
-            0,
-          ),
-          "real",
-          "stock",
-        )
-      : 0,
+    endAccessibleReal: last ? withdrawableAccounts(last, "real") : 0,
     firstWithdrawalYear: withdrawal?.year ?? null,
     endNetWorthReal: r.summary.endNetWorthReal,
     peakNetWorthReal: Math.max(...r.periods.map((p) => total(p, "netWorth", "real"))),
@@ -166,5 +194,5 @@ export function tradeoff(
       : `${money(b)} (${money(Math.abs(d))} ${d > 0 ? "more" : "less"})`;
   };
   const gap = (m: CompareMetrics) => m.firstShortfallYear ?? "none";
-  return `First shortfall: ${gap(base)} → ${gap(other)}. Lifetime unfunded spending: ${change(base.totalShortfallReal, other.totalShortfallReal)}. Withdrawable accounts at end: ${change(base.endAccessibleReal, other.endAccessibleReal)}. Ending net worth: ${change(base.endNetWorthReal, other.endNetWorthReal)}.`;
+  return `First shortfall: ${gap(base)} → ${gap(other)}. Lifetime shortfall: ${change(base.totalShortfallReal, other.totalShortfallReal)}. Withdrawable accounts at end: ${change(base.endAccessibleReal, other.endAccessibleReal)}. Ending net worth: ${change(base.endNetWorthReal, other.endNetWorthReal)}.`;
 }

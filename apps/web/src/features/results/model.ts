@@ -439,7 +439,7 @@ export function modeSeries(
         series: [
           {
             id: "liquid",
-            name: "Liquid assets",
+            name: "Financial accounts",
             color: roleColor(pal.theme, "savings", pal.negative),
             stack: "pos",
             values: P.map((p) => c(p, p.totals.assets - p.totals.realAssets)),

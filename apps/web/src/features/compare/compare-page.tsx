@@ -1,10 +1,4 @@
-import type {
-  GlideworthDocument,
-  Plan,
-  PlanChange,
-  ProjectionResult,
-  SimulationInput,
-} from "@glideworth/core";
+import type { GlideworthDocument, Plan, PlanChange, SimulationInput } from "@glideworth/core";
 import { useRememberedChances } from "../chance/plan-chance";
 import { retirementMilestone, SimulationOptions } from "@glideworth/core";
 import { useQueries } from "@tanstack/react-query";
@@ -28,8 +22,13 @@ import { Select } from "../../components/ui/select";
 import { Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
 import { demoAwareStorage } from "../../lib/demo";
 import { cn } from "../../lib/cn";
-import { formatPoints, formatSigned } from "../../lib/format";
-import { type BalanceMetric, conv, withdrawableCash } from "../../lib/money";
+import { formatMonth, formatPoints, formatSigned } from "../../lib/format";
+import {
+  BALANCE_LABELS,
+  BALANCE_DEFINITIONS,
+  closingMonth,
+  fundingNote,
+} from "../../lib/liquidity";
 import { useResolvedTheme } from "../../lib/theme";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
@@ -43,6 +42,9 @@ import { useAnalysis } from "../results/use-analysis";
 import {
   attributeDifference,
   type CompareMetrics,
+  type CompareMetric,
+  compareSeries,
+  isBalance,
   compareMetrics,
   defaultCompareIds,
   tradeoff,
@@ -95,11 +97,8 @@ function candidates(doc: GlideworthDocument, scenarios: SessionScenario[]): Cand
   return out;
 }
 
-type Metric = BalanceMetric | "spending" | "income" | "taxes";
-const METRIC_LABEL: Record<Metric, string> = {
-  netWorth: "Net worth",
-  withdrawableCash: "Withdrawable cash",
-  liquidNetWorth: "Liquid net worth",
+const METRIC_LABEL: Record<CompareMetric, string> = {
+  ...BALANCE_LABELS,
   spending: "Spending",
   income: "Income",
   taxes: "Taxes",
@@ -117,7 +116,7 @@ const ROWS: {
   { key: "retirementYear", label: "Retirement milestone", kind: "year", better: null },
   { key: "fiYear", label: "Financial independence", kind: "year", better: "earlier" },
   { key: "firstShortfallYear", label: "First shortfall", kind: "year", better: null },
-  { key: "totalShortfallReal", label: "Unfunded spending", kind: "money", better: "lower" },
+  { key: "totalShortfallReal", label: "Lifetime shortfall", kind: "money", better: "lower" },
   { key: "lifetimeSpendingReal", label: "Lifetime spending", kind: "money", better: null },
   { key: "lifetimeTaxesReal", label: "Lifetime taxes", kind: "money", better: "lower" },
   { key: "workingSavingsRate", label: "Savings rate while working", kind: "percent", better: null },
@@ -180,7 +179,7 @@ function Comparison({
   });
   const balance = useUi((s) => s.balanceMetric);
   const setBalance = useUi((s) => s.setBalanceMetric);
-  const [metric, setMetric] = useState<Metric>(balance);
+  const [metric, setMetric] = useState<CompareMetric>(balance);
   const [exampleDiffs, setExampleDiffs] = useState(false);
 
   useEffect(() => {
@@ -238,17 +237,7 @@ function Comparison({
     );
   const makeBaseline = (id: string) => setIds((cur) => [id, ...cur.filter((x) => x !== id)]);
 
-  const allYears = [...new Set(results.flatMap((r) => r?.periods.map((p) => p.year) ?? []))].sort(
-    (a, b) => a - b,
-  );
-  const seriesFor = (r: ProjectionResult | undefined) =>
-    allYears.map((y) => {
-      const p = r?.periods.find((x) => x.year === y);
-      if (!p) return null;
-      if (metric === "withdrawableCash") return withdrawableCash(p, basis);
-      const v = p.totals[metric];
-      return conv(p, v, basis, metric);
-    });
+  const overlay = compareSeries(results, metric, basis, f.locale);
 
   const metrics = results.map((r, i) =>
     r ? compareMetrics(r, chosen[i]?.plan, doc?.household.people) : null,
@@ -388,11 +377,19 @@ function Comparison({
                 {chosen.map((c, i) => {
                   const r = results[i];
                   if (!r) return null;
+                  const gap = fundingNote(r, "real", f);
+                  const last = r.periods.at(-1);
                   return (
                     <p key={c.id}>
                       <strong>{c.name}</strong> · {milestoneName(c)} retirement milestone:{" "}
                       {r.summary.retirementYear ?? "not reached"}.{" "}
                       {workSummary(r, people, f.hidden)}
+                      {last ? ` Plan ends ${formatMonth(closingMonth(last), f.locale)}.` : null}
+                      {gap && (
+                        <span className="block">
+                          <PrivateText>{gap}</PrivateText>
+                        </span>
+                      )}
                     </p>
                   );
                 })}
@@ -402,31 +399,30 @@ function Comparison({
           <Card>
             <CardHeader
               eyebrow="Overlay"
-              title={`${METRIC_LABEL[metric]} by year`}
+              title={`${METRIC_LABEL[metric]} ${isBalance(metric) ? "at period end" : "by period"}`}
               actions={
-                details.show ? (
-                  <Select
-                    aria-label="Metric"
-                    value={metric}
-                    onValueChange={(value) => {
-                      setMetric(value);
-                      if (
-                        value === "netWorth" ||
-                        value === "withdrawableCash" ||
-                        value === "liquidNetWorth"
-                      )
-                        setBalance(value);
-                    }}
-                    options={(Object.keys(METRIC_LABEL) as Metric[]).map((m) => ({
-                      value: m,
-                      label: METRIC_LABEL[m],
-                    }))}
-                    className="w-[160px]"
-                  />
-                ) : null
+                <Select
+                  aria-label="Metric"
+                  value={metric}
+                  onValueChange={(value) => {
+                    setMetric(value);
+                    if (isBalance(value)) setBalance(value);
+                  }}
+                  options={(Object.keys(METRIC_LABEL) as CompareMetric[]).map((m) => ({
+                    value: m,
+                    label: METRIC_LABEL[m],
+                  }))}
+                  className="w-[211px]"
+                />
               }
             />
             <CardBody>
+              <p className="text-[12px] text-ink-2">
+                {basis === "real" ? "Today’s money" : "Future money"} ·{" "}
+                {isBalance(metric)
+                  ? BALANCE_DEFINITIONS[metric]
+                  : "Actual period totals, including partial years."}
+              </p>
               {queries.some((q) => q.isLoading) ? <ChartLoading height={300} /> : null}
               {queries.map((q, i) =>
                 q.error ? (
@@ -439,17 +435,19 @@ function Comparison({
               )}
               {results.some(Boolean) ? (
                 <SeriesChart
-                  labels={allYears.map(String)}
+                  labels={overlay.labels}
                   format="money"
                   locale={f.locale}
                   currency={f.currency}
                   height={320}
                   zoom
-                  ariaLabel={`${METRIC_LABEL[metric]} for each selected plan; the first plan is the dashed baseline`}
+                  ariaLabel={`${METRIC_LABEL[metric]} ${isBalance(metric) ? "at period end" : "by period"} for each selected plan in ${basis === "real" ? "today’s" : "future"} money. The first plan is the dashed baseline`}
                   series={chosen.map((c, i) => ({
                     name: i === 0 ? `${c.name} (baseline)` : c.name,
                     color: (t) => (i === 0 ? t.ink3 : slotColor(t.theme, [0, 2, 1, 4][i - 1]!)),
-                    values: seriesFor(results[i]),
+                    values: overlay.values[i]!,
+                    connectNulls: true,
+                    symbol: results[i]?.periods.length === 1,
                     dashed: i === 0,
                     width: i === 0 ? 1.75 : 2.25,
                   }))}
@@ -589,9 +587,9 @@ function Comparison({
                 <div className="border-t border-border px-4 py-2 text-[11.5px] text-ink-3">
                   The rate uses the first full year with investment withdrawals from the retirement
                   milestone shown above. Another person may still be working. Withdrawable balances
-                  include open accounts available for withdrawal, before tax. Money in today's
-                  terms. Green/red marks better/worse than the baseline where there is a clear
-                  direction.
+                  include open accounts that allow withdrawals, before taxes or penalties. Money in
+                  today's terms. Green/red marks better/worse than the baseline where there is a
+                  clear direction.
                 </div>
               </Card>
 

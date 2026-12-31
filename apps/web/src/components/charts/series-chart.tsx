@@ -24,6 +24,8 @@ export interface TimeSeries {
   transparent?: boolean;
   z?: number;
   symbol?: boolean;
+  /** Join consecutive observations when another series adds dates between them. */
+  connectNulls?: boolean;
 }
 
 export interface SeriesChartProps {
@@ -258,7 +260,7 @@ export function SeriesChart(props: SeriesChartProps) {
             showSymbol: !!s.symbol,
             // Endpoint symbols sit on the axis min/max; don't clip them.
             clip: xValues ? false : undefined,
-            connectNulls: false,
+            connectNulls: s.connectNulls ?? false,
             lineStyle: {
               width: s.transparent ? 0 : (s.width ?? 2),
               color: c,

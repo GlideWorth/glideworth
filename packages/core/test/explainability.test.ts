@@ -134,7 +134,7 @@ describe("every warning code has a plain-English message with its year and cause
     const run = runs.SHORTFALL_DEPLETED!;
     const w = run.warnings.find((x) => x.code === "SHORTFALL")!;
     expect(w.template).toMatch(
-      /^In 2028, \{shortfall\} of expenses could not be funded: .*cannot be withdrawn from yet/,
+      /^In 2028, \{shortfall\} of expenses could not be funded\. Accounts with \{locked\} at period end cannot be drawn on this period/,
     );
     expect(w.message).toMatch(/^In 2028, £[\d,]+ of expenses could not be funded/);
     expect(w.message).not.toMatch(/\{|\d+\.\d{2}/);

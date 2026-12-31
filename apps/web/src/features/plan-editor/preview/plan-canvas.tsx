@@ -29,7 +29,9 @@ import { axisStyle, baseOption, type ChartTokens } from "../../../components/cha
 import { Button } from "../../../components/ui/button";
 import { Segmented } from "../../../components/ui/segmented";
 import { cn } from "../../../lib/cn";
-import { formatMoney } from "../../../lib/format";
+import { PrivateText } from "../../../components/ui/private-text";
+import { BALANCE_LABELS, BALANCE_DEFINITIONS, fundingNote } from "../../../lib/liquidity";
+import { formatMoney, speakAmounts } from "../../../lib/format";
 import type { BalanceMetric } from "../../../lib/money";
 import { Select } from "../../../components/ui/select";
 import { usePreferences, useUpdatePreferences } from "../../../lib/preferences";
@@ -105,11 +107,10 @@ function setCursor(month: number | null, periodEnd = month) {
 // The card
 // ---------------------------------------------------------------------------------------------
 
-const BALANCE_OPTIONS: { value: BalanceMetric; label: string }[] = [
-  { value: "netWorth", label: "Total net worth" },
-  { value: "liquidNetWorth", label: "Liquid net worth" },
-  { value: "withdrawableCash", label: "Withdrawable cash" },
-];
+const BALANCE_OPTIONS = (Object.keys(BALANCE_LABELS) as BalanceMetric[]).map((value) => ({
+  value,
+  label: BALANCE_LABELS[value],
+}));
 
 export function BalanceSelector() {
   const metric = useUi((s) => s.balanceMetric);
@@ -120,19 +121,36 @@ export function BalanceSelector() {
       value={metric}
       onValueChange={setMetric}
       options={BALANCE_OPTIONS}
-      className="w-[175px]"
+      className="w-[211px]"
     />
   );
 }
 
-export function FundingNote({ result }: { result: ProjectionResult | null }) {
-  const cash = useUi((s) => s.balanceMetric === "withdrawableCash");
+export function FundingNote({
+  result,
+  basis,
+  breakdown = false,
+}: {
+  result: ProjectionResult | null;
+  basis: ValueBasis;
+  breakdown?: boolean;
+}) {
+  const metric = useUi((s) => s.balanceMetric);
+  const f = useFormat();
+  const gap = result && fundingNote(result, basis, f);
   return (
-    <p className="mt-1 text-[11.5px] text-ink-3">
-      {result?.summary.success ? "All years funded. " : null}
-      Annual totals can hide monthly cash gaps.
-      {cash ? " Cash includes only open accounts that allow withdrawals in that period." : null}
-    </p>
+    <div className="mt-1 text-[11.5px] text-ink-3">
+      <p>
+        Period-end balances. {BALANCE_DEFINITIONS[breakdown ? "netWorth" : metric]}{" "}
+        {result?.summary.success ? "All years funded. " : null}
+        Annual totals can hide monthly cash gaps.
+      </p>
+      {gap && (
+        <p className="mt-1 text-ink-2">
+          <PrivateText>{gap}</PrivateText>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -213,7 +231,7 @@ export function PlanCanvas({
             basis={basis}
             height={height}
           />
-          <FundingNote result={result} />
+          <FundingNote result={result} basis={basis} />
           <Legend change={!!change && !sameProjection(change.before.result, change.after.result)} />
         </div>
       )}
@@ -307,9 +325,7 @@ function ChangeNote({
               </li>
             ) : null}
             {!chips.length && !chance.pending ? (
-              <li className="text-[12px] text-ink-3">
-                The headline numbers stayed the same; the line moved a little.
-              </li>
+              <li className="text-[12px] text-ink-3">The headline numbers stayed the same.</li>
             ) : null}
           </ul>
           <div className="ml-auto flex items-center gap-1">
@@ -435,7 +451,7 @@ export function CanvasChart({
 }) {
   const f = useFormat();
   const metric = useUi((s) => s.balanceMetric);
-  const label = BALANCE_OPTIONS.find((o) => o.value === metric)!.label;
+  const label = BALANCE_LABELS[metric];
   const points = useMemo(() => periodPoints(result, basis, metric), [result, basis, metric]);
   const showBefore = !!change && !sameProjection(change.before.result, change.after.result);
   const beforePoints = useMemo(
@@ -453,11 +469,19 @@ export function CanvasChart({
             const v = valueAt(points, at);
             return v === null
               ? []
-              : [{ id: m.id, name: m.name, month: at, value: v, label: m.kind === "retirement" }];
+              : [
+                  {
+                    id: m.id,
+                    name: f.hidden ? "Milestone" : m.name,
+                    month: at,
+                    value: v,
+                    label: m.kind === "retirement",
+                  },
+                ];
           }),
         scale.x,
       ),
-    [plan.milestones, tctx, scale, points],
+    [plan.milestones, tctx, scale, points, f.hidden],
   );
   const retired = shadeRetired ? retiredFrom(plan, tctx) : null;
   const build = useCallback(
@@ -483,7 +507,7 @@ export function CanvasChart({
       <Chart
         build={build}
         height={height}
-        ariaLabel={`${label}, ${basis === "real" ? "in today's money" : "in future money"}${showBefore ? ", with the line from before your last change" : ""}`}
+        ariaLabel={`${label} at period end, ${basis === "real" ? "in today's money" : "in future money"}${showBefore ? ", with the line from before your last change" : ""}`}
       />
       <Cursor
         scale={scale}
@@ -733,7 +757,7 @@ function Cursor({
   };
 
   const text = point
-    ? describePoint(point, tctx, before, marks, (v) => f.money(v), metric, f.locale)
+    ? describePoint(point, tctx, before, marks, (v) => f.money(v), metric, f.locale, f.hidden)
     : null;
   const x = month === null ? 0 : scale.x(month);
   const flip = x > scale.width - 240;
@@ -818,15 +842,18 @@ function describePoint(
   money: (v: number) => string,
   metric: BalanceMetric,
   locale: string,
+  hidden: boolean,
 ): { lines: ReactNode; spoken: string } {
   const ages = tctx.people
     .filter((x) => p.ages[x.id] !== undefined)
-    .map((x) => {
+    .map((x, i) => {
       const age = Math.floor(p.ages[x.id]!);
-      return tctx.people.length > 1 ? `${x.name} ${age}` : `age ${age}`;
+      return tctx.people.length > 1
+        ? `${hidden ? "Person " + (i + 1) : x.name} ${age}`
+        : `age ${age}`;
     })
     .join(", ");
-  const was = before?.find((b) => b.year === p.year);
+  const was = before?.find((b) => b.month === p.month);
   const here = marks.filter((m) => m.month >= p.startMonth && m.month < p.month).map((m) => m.name);
   const partial = p.month - p.startMonth < 12;
   const head =
@@ -855,7 +882,7 @@ function describePoint(
     .filter(Boolean)
     .join(". ");
   return {
-    spoken,
+    spoken: speakAmounts(spoken),
     lines: (
       <>
         <div className="num font-semibold whitespace-nowrap text-ink">{head}</div>

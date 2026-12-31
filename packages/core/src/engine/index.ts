@@ -19,6 +19,9 @@ export {
   savingsRateOver,
   savingsRateWhileWorking,
   spendingIn,
+  allowsWithdrawal,
+  nextAccessPeriod,
+  withdrawableAccounts,
   withdrawableCash,
   withdrawalRateOf,
 } from "./metrics.js";

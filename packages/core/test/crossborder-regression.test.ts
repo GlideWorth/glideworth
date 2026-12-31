@@ -110,7 +110,9 @@ const BEFORE: Record<string, string> = {
   "sample-us:plan-main": "8f012433846ac1f3",
   // Also re-recorded 2026-12-10 for the early-withdrawal warning's wording ("at age 54", not
   // "at age 54.3").
-  "sample-us:plan-early": "16041d83ba1f18b8",
+  // Re-recorded 2026-12-31 for SHORTFALL wording. Compared all 31 projections against
+  // b9774078. Only this plan changed, in 25 warning messages, templates and trace messages.
+  "sample-us:plan-early": "3c39efb8b6983bf7",
   // Re-recorded when the sample's State Pension moved from 67 to 68 (Sam is born 1978; Pensions Act 2007).
   "sample-uk:uk-plan-main": "557874701927927f",
   "sample-de:de-plan-main": "601a96a5196b9a75",

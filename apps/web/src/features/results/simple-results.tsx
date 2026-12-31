@@ -165,7 +165,7 @@ export function SimpleProjectionCard({
             <SimpleLegend />
           </>
         )}
-        <FundingNote result={result} />
+        <FundingNote result={result} basis={basis} breakdown={breakdown} />
         <p className="mt-1.5 text-[11.5px] text-ink-3">
           {breakdown
             ? "What you have, split by type of account. Select any year to open it."

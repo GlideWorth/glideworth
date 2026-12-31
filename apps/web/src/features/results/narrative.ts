@@ -4,6 +4,7 @@
  * insights.explainProjection is available its findings are shown alongside.
  */
 import type { PeriodResult, ProjectionResult, ValueBasis } from "@glideworth/core";
+import { fundingNote, periodDates } from "../../lib/liquidity";
 import { formatWarning } from "../../lib/warning-text";
 import { conv, type EntityIndex } from "./model";
 import { saleMoneySaved, savedExceptSales, soldAssetNames } from "./sale-money";
@@ -33,6 +34,7 @@ export function yearNarrative(
   index: EntityIndex,
   money: (v: number, compact?: boolean) => string,
   pct: (v: number) => string,
+  locale = "en",
 ): NarrativeLine[] {
   const p = result.periods[i];
   if (!p) return [];
@@ -47,8 +49,10 @@ export function yearNarrative(
 
   out.push({
     tone: "neutral",
-    text: `${p.months < 12 ? `In the ${p.months} months of ${p.year}` : `In ${p.year}`} the household received ${m(T.income)} of income and spent ${m(T.spending)}. Taxes were ${m(T.taxes)}${T.income > 0 ? ` (an effective rate of ${pct(p.taxes.effectiveRate)})` : ""}.`,
+    text: `In ${periodDates(p, locale)} the household received ${m(T.income)} of income and spent ${m(T.spending)}. Taxes were ${m(T.taxes)}${T.income > 0 ? ` (an effective rate of ${pct(p.taxes.effectiveRate)})` : ""}.`,
   });
+  const gap = fundingNote(result, basis, { locale, money }, p);
+  if (gap) out.push({ tone: "negative", text: gap });
   if (T.shortfall > 0.005) {
     // A cash gap can exceed the unpaid expense lines, e.g. when tax is also due.
     const paid = p.expenses.reduce((sum, e) => sum + e.funded, 0);
@@ -96,7 +100,7 @@ export function yearNarrative(
     if (ms) out.push({ tone: "positive", text: `Milestone reached: ${index.milestoneLabel(ms)}.` });
   }
   for (const w of result.warnings
-    .filter((x) => x.periodIndex === i && x.severity !== "info")
+    .filter((x) => x.periodIndex === i && x.severity !== "info" && !(gap && x.code === "SHORTFALL"))
     .slice(0, 3))
     out.push({
       tone: "warning",

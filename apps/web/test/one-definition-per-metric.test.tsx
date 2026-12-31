@@ -7,6 +7,7 @@ import {
   buildSimulationInput,
   firstFullRetirementIndex,
   loanPaymentsIn,
+  PlannedRealAsset,
   type ProjectionResult,
   retirementWithdrawalRate,
   savingsRateOver,
@@ -19,7 +20,7 @@ import { describe, expect, it, vi } from "vitest";
 import { spendingTiles } from "../src/features/cashflow/sankey";
 import { compareMetrics } from "../src/features/compare/compare-model";
 import { fiMetrics } from "../src/features/dashboard/dashboard-view";
-import { buildEntityIndex } from "../src/features/results/model";
+import { buildEntityIndex, timelineEvents } from "../src/features/results/model";
 import { yearNarrative } from "../src/features/results/narrative";
 import { localPartnerSummary } from "../src/features/summary/partner-summary-view";
 import { firstFullYear } from "../src/lib/money";
@@ -106,4 +107,68 @@ describe("savings rate", () => {
     expect(fi.savingsRate).toBe(fy.totals.savingsRate);
     expect(savingsRateOver([fy])).toBeCloseTo(fy.totals.savingsRate!, 12);
   });
+});
+
+it("shows unpaid expenses separately from purchases and never announces FI after depletion", () => {
+  const stressed = {
+    ...plan,
+    expenses: plan.expenses.map((e) =>
+      "value" in e.amount ? { ...e, amount: { ...e.amount, value: e.amount.value * 3 } } : e,
+    ),
+  };
+  const r = simulate({ ...input, plan: stressed });
+  const i = r.periods.findIndex((p) => p.status === "shortfall" && p.totals.spending === 0);
+  expect(i).toBeGreaterThan(-1);
+  const story = yearNarrative(r, i, "nominal", index, money, pct)
+    .map((l) => l.text)
+    .join(" ");
+  expect(story).not.toMatch(/purchases|Milestone reached: Financial independence/i);
+  expect(story).toContain(`${money(r.periods[i]!.totals.expenses)} requested`);
+  expect(story).toContain("$0 paid");
+  expect(story).toContain(`${money(r.periods[i]!.totals.shortfall)} unpaid`);
+  expect(fiMetrics(r, stressed, doc.household.people).fiMonth).toBeNull();
+  expect(compareMetrics(r, stressed, doc.household.people).fiYear).toBeNull();
+});
+
+it("distinguishes the Report target from the work-optional date even when the target is never met", () => {
+  const fi = fiMetrics(result, plan, doc.household.people);
+  expect(fi.fi.via).toBe("work-stops");
+  const target = result.milestones.find((m) => m.milestoneId === "ms-fi")!;
+  expect(target.status).toBe("never");
+  expect(index.milestoneLabel(target)).toBe(
+    "Financial independence target (liquid net worth >= 25× annual spending)",
+  );
+  const early = {
+    ...plan,
+    milestones: plan.milestones.map((m) =>
+      m.id === "ms-fi"
+        ? {
+            ...m,
+            criteria: m.criteria.map((c) =>
+              c.kind === "metric" && c.threshold.kind === "multipleOf"
+                ? { ...c, threshold: { ...c.threshold, multiple: 12 } }
+                : c,
+            ),
+          }
+        : m,
+    ),
+  };
+  const r = simulate({ ...input, plan: early });
+  expect(
+    timelineEvents(r, early).some((e) => e.label.includes("target (liquid net worth >= 12×")),
+  ).toBe(true);
+});
+
+it("names the actual cash paid for a planned purchase separately", () => {
+  const car = PlannedRealAsset.parse({
+    id: "car",
+    name: "Car",
+    type: "car",
+    owner: doc.household.people[0]!.id,
+    purchase: { at: { kind: "date", date: "2027-01" }, price: { value: 5000, basis: "nominal" } },
+  });
+  const r = simulate({ ...input, plan: { ...plan, plannedRealAssets: [car] } });
+  const i = r.periods.findIndex((p) => p.year === 2027);
+  const story = yearNarrative(r, i, "nominal", index, money, pct);
+  expect(story.some((line) => line.text.includes("Car purchase · $5,000 paid"))).toBe(true);
 });

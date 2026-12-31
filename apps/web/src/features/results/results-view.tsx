@@ -131,7 +131,14 @@ export function ResultsView() {
         ) : null
       }
     >
-      {verdict ? <VerdictBanner verdict={verdict} /> : null}
+      {verdict ? (
+        <>
+          <VerdictBanner verdict={verdict} />
+          <p className="text-xs text-ink-2">
+            Funding is checked annually. Monthly cash availability is unknown.
+          </p>
+        </>
+      ) : null}
       {result && last && simple ? (
         <div className="grid grid-cols-1 gap-x-4 gap-y-4 rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 shadow-card sm:grid-cols-3 sm:gap-x-6">
           <Stat
@@ -313,7 +320,7 @@ export function ResultsView() {
                         m.status === "reached" ? "size-3.5 text-ochre" : "size-3.5 text-ink-3"
                       }
                     />
-                    <span>{m.name}</span>
+                    <span>{index.milestoneLabel(m)}</span>
                   </span>
                   <span className="num text-ink-2">
                     {m.month ? milestoneWhen(m.month, resolvedByYear(m), f.locale) : "Never"}

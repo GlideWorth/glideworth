@@ -307,6 +307,13 @@ strategies and flex cuts are pure exports of `engine/strategy.ts`.
   spending (from expense events, today's money) over the remaining plan (or `averageYears`), plus
   outflows with no event (real-asset running costs, loan/debt payments) carried forward at this
   period's level, loan/debt payments only until the outstanding balance would be repaid.
+- The financial-independence target comparing liquid net worth against a multiple of current
+  annual spending uses requested spending, including unpaid bills, with the same exclusions as
+  the Spending metric. Custom milestones still use paid spending. The target date is separate
+  from the qualified work-optional date returned by `financialIndependence`.
+- Cash flow shows income, withdrawals and net sale proceeds as receipts. The unfunded ledger
+  link balances requested costs separately. Annual totals cannot establish cash availability
+  within a month or the dates of recurring payments.
 - `before` criteria are true from the plan start until the referenced month.
 - Milestone effects apply from the first period starting at or after the milestone month. A person
   is alive through their death month (death effect or, in a couple, their life-expectancy

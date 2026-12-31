@@ -144,7 +144,28 @@ export interface AccountMeta {
   owner: string;
   qualifiedAge?: number;
 }
+/** A raw target can fire even when a later shortfall rules out independence. */
+export function milestoneLabel(m: ProjectionResult["milestones"][number], plan?: Plan): string {
+  const def = plan?.milestones.find((d) => d.id === m.milestoneId);
+  if (def?.kind !== "financial-independence" && !/^(financial independence|fi|fire)$/i.test(m.name))
+    return m.name;
+  const criterion = def?.criteria.length === 1 ? def.criteria[0] : undefined;
+  const title =
+    m.name === "Financial independence" ? "Financial independence target" : `Target · ${m.name}`;
+  if (
+    criterion?.kind !== "metric" ||
+    criterion.metric.kind !== "liquidNetWorth" ||
+    criterion.threshold.kind !== "multipleOf"
+  )
+    return title;
+  const th = criterion.threshold;
+  const measure = th.of === "essentialSpending" ? "essential spending" : th.of;
+  const period = th.measurement === "average" ? "average annual" : "annual";
+  return `${title} (liquid net worth ${criterion.comparator} ${th.multiple}× ${period} ${measure})`;
+}
+
 export interface EntityIndex {
+  milestoneLabel: (m: ProjectionResult["milestones"][number]) => string;
   accounts: Map<string, AccountMeta>;
   accountOrder: string[];
   assets: Map<string, string>;
@@ -187,7 +208,15 @@ export function buildEntityIndex(
   }));
   const ownerName = (id: string) =>
     id === "joint" ? "Joint" : (people.find((p) => p.id === id)?.name ?? id);
-  return { accounts, accountOrder: order, assets, debts, people, ownerName };
+  return {
+    milestoneLabel: (m) => milestoneLabel(m, plan),
+    accounts,
+    accountOrder: order,
+    assets,
+    debts,
+    people,
+    ownerName,
+  };
 }
 
 /** Make sure every account seen in the result is indexed (handles accounts created mid-plan). */
@@ -584,7 +613,7 @@ export function timelineEvents(result: ProjectionResult, plan?: Plan): TimelineE
   for (const m of result.milestones) {
     if (m.status !== "reached" || m.periodIndex === null) continue;
     if (plan && !shown.has(m.milestoneId)) continue;
-    out.push({ periodIndex: m.periodIndex, label: m.name, type: "milestone" });
+    out.push({ periodIndex: m.periodIndex, label: milestoneLabel(m, plan), type: "milestone" });
   }
   const P = result.periods;
   const first = new Map<string, number>();

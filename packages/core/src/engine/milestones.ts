@@ -20,7 +20,7 @@ import {
 } from "./context.js";
 import { formatMonth, type MonthIndex, monthAtAge, parseMonth } from "./dates.js";
 import { DEFAULT_SPENDING_DEFINITION } from "./metrics.js";
-import { loanLineSpendingShare } from "./spending.js";
+import { loanLineSpendingShare, spendingOf } from "./spending.js";
 import type { PeriodTotals } from "./types.js";
 
 export type Resolved = MonthIndex | null | "pending";
@@ -204,6 +204,7 @@ function metricValue(
 }
 
 function threshold(
+  milestone: Milestone,
   ctx: EngineContext,
   c: Extract<MilestoneCriterion, { kind: "metric" }>,
   t: PeriodTotals,
@@ -214,9 +215,16 @@ function threshold(
     return th.amount.basis === "real" ? th.amount.value * ps.piEnd : th.amount.value;
   if (th.measurement === "average")
     return th.multiple * averageProjected(ctx, ps, th.of, th.averageYears);
+  // An unpaid bill cannot lower the FI target. Custom triggers still measure actual spending.
+  const fiTarget =
+    milestone.kind === "financial-independence" &&
+    c.metric.kind === "liquidNetWorth" &&
+    c.comparator === ">=";
   const base =
     th.of === "spending"
-      ? t.spending
+      ? fiTarget && t.shortfall > 0
+        ? spendingOf(ctx, ps, "requested")
+        : t.spending
       : th.of === "expenses"
         ? t.expenses
         : ps.expenseLines
@@ -405,7 +413,11 @@ export function evaluateDynamicMilestones(
       }
       const ok = holdsAt(ctx, st.def, at, (c) =>
         c.kind === "metric"
-          ? compare(metricValue(ctx, c, totals), c.comparator, threshold(ctx, c, totals, ps))
+          ? compare(
+              metricValue(ctx, c, totals),
+              c.comparator,
+              threshold(st.def, ctx, c, totals, ps),
+            )
           : false,
       );
       if (ok) {

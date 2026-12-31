@@ -17,8 +17,8 @@ import {
 import { formatMonth } from "./dates.js";
 import { leftoverTarget } from "./flows.js";
 import { fxAt } from "./indices.js";
-import { DEFAULT_SPENDING_DEFINITION, withdrawalRateOf } from "./metrics.js";
-import { loanLineSpendingShare } from "./spending.js";
+import { withdrawalRateOf } from "./metrics.js";
+import { spendingOf } from "./spending.js";
 import { evaluateDynamicMilestones } from "./milestones.js";
 import { updatePerformance } from "./strategy.js";
 import { moneyWarning } from "./warnings.js";
@@ -102,21 +102,6 @@ function expenseLedger(ctx: EngineContext, ps: PeriodState): void {
       });
     }
   }
-}
-
-/**
- * The Spending metric (DEFAULT_SPENDING_DEFINITION in metrics.ts, or
- * SimulationOptions.spendingDefinition when given).
- */
-function spendingOf(ctx: EngineContext, ps: PeriodState): number {
-  const def = ctx.options.spendingDefinition ?? DEFAULT_SPENDING_DEFINITION;
-  let s = 0;
-  for (const e of ps.expenseLines) {
-    if (e.spendingType === "not-spending" || e.funded <= 0) continue;
-    s += e.funded * loanLineSpendingShare(ctx, e, def);
-  }
-  if (def.includeTaxes) s += ps.taxes.total;
-  return s;
 }
 
 /** Income lines that are deposits by an employer or the government, not household income. */
@@ -217,7 +202,7 @@ function computeTotals(ctx: EngineContext, ps: PeriodState): PeriodTotals {
     passiveIncome,
     earnedIncome,
     expenses,
-    spending: spendingOf(ctx, ps),
+    spending: spendingOf(ctx, ps, "funded"),
     taxes: ps.taxes.total,
     contributions,
     withdrawals,

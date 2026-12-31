@@ -116,8 +116,31 @@ describe("financialIndependence", () => {
     const fi = financialIndependence(r, { milestones: plan.milestones, people });
     expect(fi.status).toBe("not-reached");
     expect(fi.notReachedReason).toBe(`Money runs short in ${r.summary.firstShortfallYear}`);
-    // The engine's 25× milestone is met once the money is gone (25× nothing): that is not independence.
-    expect(r.milestones.find((m) => m.milestoneId === "ms-fi")?.status).toBe("reached");
+    expect(r.periods.some((p) => p.status === "shortfall" && p.totals.spending === 0)).toBe(true);
+    for (const result of [r, run(plan, { lean: true })]) {
+      expect(result.milestones.find((m) => m.milestoneId === "ms-fi")?.status).toBe("never");
+      expect(result.periods.some((p) => p.milestonesReached.includes("ms-fi"))).toBe(false);
+    }
+  });
+
+  it("keeps custom paid-spending triggers and genuine zero-cost periods", () => {
+    const plan = overspends(base.plan);
+    const target = plan.milestones.find((m) => m.id === "ms-fi")!;
+    const custom = run({
+      ...plan,
+      milestones: [
+        ...plan.milestones,
+        { ...target, id: "custom", kind: "custom", name: "Paid spending test" },
+      ],
+    });
+    expect(custom.milestones.find((m) => m.milestoneId === "custom")?.status).toBe("reached");
+    const free = simulate({
+      ...base,
+      finances: { ...base.finances, realAssets: [], debts: [] },
+      plan: { ...base.plan, expenses: [] },
+    });
+    expect(free.periods.some((p) => p.totals.expenses === 0 && p.status === "ok")).toBe(true);
+    expect(free.milestones.find((m) => m.milestoneId === "ms-fi")?.status).toBe("reached");
   });
 
   it("gives the same date from a lean run (no per-period income lines)", () => {

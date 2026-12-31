@@ -36,6 +36,9 @@ export interface SankeyGraph {
   links: SankeyLinkSpec[];
   totals: {
     inflow: number;
+    income: number;
+    sales: number;
+    shortfall: number;
     taxes: number;
     /**
      * Expense ledger lines as asked for (not loan payments or purchases). Not the Spending figure:
@@ -109,8 +112,11 @@ function groupedKey(
     }
     case "tax":
       return { key: "g:tax", label: "Taxes" };
-    case "debt":
     case "asset":
+      return side === "src"
+        ? { key: "g:sales", label: "Asset sales" }
+        : { key: "g:purchases", label: "Asset purchases" };
+    case "debt":
       return { key: "g:debt", label: "Debt & loan payments" };
     default:
       return { key: n.id, label: n.label };
@@ -128,7 +134,17 @@ export function buildSankey(
 ): SankeyGraph {
   const nodes = new Map<string, SankeyNodeSpec>();
   const links = new Map<string, number>();
-  const totals = { inflow: 0, taxes: 0, expenses: 0, saved: 0, withdrawn: 0, debt: 0 };
+  const totals = {
+    inflow: 0,
+    income: 0,
+    sales: 0,
+    shortfall: 0,
+    taxes: 0,
+    expenses: 0,
+    saved: 0,
+    withdrawn: 0,
+    debt: 0,
+  };
   const lo = Math.max(0, Math.min(from, to));
   const hi = Math.min(result.periods.length - 1, Math.max(from, to));
   // A partial year is only annualised when it is shown alone: a range is an actual total.
@@ -138,7 +154,7 @@ export function buildSankey(
     const byId = new Map(p.ledgerNodes.map((n) => [n.id, n]));
     const resolve = (id: string, side: "src" | "dst"): SankeyNodeSpec => {
       const n = byId.get(id) ?? { id, kind: id === POOL ? "pool" : "external", label: id };
-      if (n.kind === "pool") return { key: POOL, label: "Available cash", role: "pool", depth: 1 };
+      if (n.kind === "pool") return { key: POOL, label: "Cash allocation", role: "pool", depth: 1 };
       const role = nodeRole(n as LedgerNode, side);
       const depth = side === "src" ? 0 : 2;
       if (grouping === "grouped") {
@@ -163,12 +179,18 @@ export function buildSankey(
       nodes.set(t.key, t);
       const k = `${s.key}→${t.key}`;
       links.set(k, (links.get(k) ?? 0) + v);
-      // Money in = everything leaving a source node (income, an account, a sale, the shortfall),
-      // whether it passes through the pool or goes straight to its destination (an employer pension
-      // contribution, a bill paid from an account). Account-to-account transfers are internal.
+      // The gap balances requested outgoings. An asset-to-loan payoff bypasses the
+      // household too, leaving only net proceeds as receipts. Keep both links above.
+      if (e.kind === "shortfall") {
+        totals.shortfall += v;
+        continue;
+      }
+      if (e.kind === "debt-payment" && byId.get(e.from)?.kind === "asset") continue;
       if (e.kind !== "transfer" && s.depth === 0) {
+        if (e.kind === "sale") totals.sales += v;
+        else if (s.role === "withdrawal") totals.withdrawn += v;
+        else totals.income += v;
         totals.inflow += v;
-        if (s.role === "withdrawal") totals.withdrawn += v;
       }
       switch (e.kind) {
         case "tax":
@@ -181,6 +203,7 @@ export function buildSankey(
         case "leftover":
           totals.saved += v;
           break;
+        case "sale":
         case "income":
           // Pay or income sent straight into an account never enters the cash pool. The diagram
           // draws it as "Saved", so the total counts it too.
@@ -188,7 +211,6 @@ export function buildSankey(
           break;
         case "debt-payment":
         case "purchase":
-          // Loan repayments and asset purchases share the "Debt & loan payments" node.
           totals.debt += v;
           break;
         default:

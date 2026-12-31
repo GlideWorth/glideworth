@@ -65,3 +65,59 @@ describe("cash flow: one meaning of saved", () => {
     ).toBe("£9,000 saved of £40,000 after-tax income");
   });
 });
+
+describe("cash receipts exclude missing funding", () => {
+  it("keeps the loan payoff on the diagram but counts only the net sale deposit as receipts", () => {
+    const doc = createSampleDocument();
+    const plan = doc.plans[0]!;
+    const result = simulate(buildSimulationInput(doc, plan.id));
+    const p = result.periods[0]!;
+    p.ledgerNodes = (["asset", "account", "debt"] as const).map((kind) => ({
+      id: kind,
+      kind,
+      label: kind,
+    }));
+    p.ledger = [
+      { from: "asset", to: "debt", kind: "debt-payment", amount: 40000 },
+      { from: "asset", to: "account", kind: "sale", amount: 60000 },
+    ];
+    const graph = buildSankey(result, 0, 0, "nominal", "grouped", buildEntityIndex(doc, plan));
+    expect(graph.links).toHaveLength(2);
+    expect(graph.totals).toMatchObject({
+      sales: 60000,
+      inflow: 60000,
+      saved: 60000,
+      debt: 0,
+      income: 0,
+    });
+  });
+
+  it.each([
+    [50206, 0, 0, 11069],
+    [0, 0, 0, 61275],
+    [30000, 10000, 21275, 0],
+  ])("income %i, withdrawals %i, sale %i, gap %i", (income, withdrawn, sales, shortfall) => {
+    const doc = createSampleDocument();
+    const plan = doc.plans[0]!;
+    const result = simulate(buildSimulationInput(doc, plan.id));
+    const p = result.periods[0]!;
+    p.ledgerNodes = (["income", "account", "asset", "shortfall", "pool", "expense"] as const).map(
+      (kind) => ({ id: kind, kind, label: kind }),
+    );
+    p.ledger = [
+      { from: "income", to: "pool", kind: "income", amount: income },
+      { from: "account", to: "pool", kind: "withdrawal", amount: withdrawn },
+      { from: "asset", to: "pool", kind: "sale", amount: sales },
+      { from: "shortfall", to: "pool", kind: "shortfall", amount: shortfall },
+      { from: "pool", to: "expense", kind: "expense", amount: 61275 },
+    ];
+    for (const grouping of ["grouped", "detail"] as const) {
+      const graph = buildSankey(result, 0, 0, "nominal", grouping, buildEntityIndex(doc, plan));
+      expect(graph.totals.inflow).toBe(61275 - shortfall);
+      expect(graph.totals).toMatchObject({ income, withdrawn, sales, shortfall });
+      expect(graph.links.filter((l) => l.target === "pool").reduce((s, l) => s + l.value, 0)).toBe(
+        61275,
+      );
+    }
+  });
+});

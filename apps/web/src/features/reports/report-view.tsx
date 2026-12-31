@@ -272,6 +272,7 @@ export function ReportView() {
                 </div>
               ))}
             </div>
+            {fi ? <p className="mt-2 text-sm">{fi.fi.explanation}</p> : null}
             {mc && !mc.example ? <ReturnsBasisNote result={mc.result} className="mt-2" /> : null}
           </Section>
 
@@ -332,7 +333,7 @@ export function ReportView() {
                 <tbody>
                   {result.milestones.map((m) => (
                     <tr key={m.milestoneId} className="border-b border-border last:border-0">
-                      <td className="py-1">{m.name}</td>
+                      <td className="py-1">{index.milestoneLabel(m)}</td>
                       <td className="num py-1 text-right">
                         {m.month ? milestoneWhen(m.month, resolvedByYear(m), f.locale) : "Never"}
                       </td>

@@ -27,7 +27,7 @@ export function PartialYearToggle({ periods }: { periods: readonly { months: num
       options={[
         {
           value: "actual",
-          label: "Actual months",
+          label: "Actual period totals",
           title: "Show a partial first or last year as the months it covers",
         },
         {

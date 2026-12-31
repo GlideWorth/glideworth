@@ -1,6 +1,10 @@
 /** The engine side of the Spending metric (the definition itself is in metrics.ts). */
-import type { EngineContext } from "./context.js";
-import { loanPaymentSpendingShare, type SpendingDefinition } from "./metrics.js";
+import type { EngineContext, PeriodState } from "./context.js";
+import {
+  DEFAULT_SPENDING_DEFINITION,
+  loanPaymentSpendingShare,
+  type SpendingDefinition,
+} from "./metrics.js";
 import type { ExpenseLine } from "./types.js";
 
 /**
@@ -30,4 +34,23 @@ export function loanLineSpendingShare(
     return loanPaymentSpendingShare("debt-payment", def, d?.p.interest ?? 0, d?.p.payments ?? 0);
   }
   return 1;
+}
+
+/**
+ * The Spending metric (DEFAULT_SPENDING_DEFINITION in metrics.ts, or
+ * SimulationOptions.spendingDefinition when given).
+ */
+export function spendingOf(
+  ctx: EngineContext,
+  ps: PeriodState,
+  amount: "requested" | "funded",
+): number {
+  const def = ctx.options.spendingDefinition ?? DEFAULT_SPENDING_DEFINITION;
+  let s = 0;
+  for (const e of ps.expenseLines) {
+    if (e.spendingType === "not-spending" || e[amount] <= 0) continue;
+    s += e[amount] * loanLineSpendingShare(ctx, e, def);
+  }
+  if (def.includeTaxes) s += ps.taxes.total;
+  return s;
 }

@@ -50,11 +50,12 @@ describe("bug 14: cash-flow Saved tile", () => {
     const direct = toAccounts.reduce((s, e) => s + e.amount, 0);
     expect(direct).toBeGreaterThan(5000);
     expect(first.totals.saved).toBeGreaterThanOrEqual(direct);
-    // Every year: money in = taxes + expense lines + saved + debt.
+    // Every year: receipts + unfunded gap = taxes + expense lines + saved + debt.
     for (let i = 0; i < result.periods.length; i++) {
       const t = buildSankey(result, i, i, "nominal", "grouped", index).totals;
       const out = t.taxes + t.expenses + t.saved + t.debt;
-      expect(Math.abs(t.inflow - out), `year index ${i}`).toBeLessThan(1);
+      expect(t.shortfall).toBeCloseTo(result.periods[i]!.totals.shortfall, 2);
+      expect(Math.abs(t.inflow + t.shortfall - out), `year index ${i}`).toBeLessThan(1);
     }
   });
 });

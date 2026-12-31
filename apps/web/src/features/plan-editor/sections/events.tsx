@@ -1073,6 +1073,12 @@ function EventSheetBody({ kind, id, onClose }: { kind: Kind; id: string; onClose
           )}
         </FormField>
       )}
+      {event.frequency === "quarterly" && event.type !== "hourly" ? (
+        <p className="text-xs text-ink-2">
+          Quarterly is a rate. Each active month counts for one third of the amount. The projection
+          does not schedule quarterly payments.
+        </p>
+      ) : null}
     </>
   );
   const fHours = (

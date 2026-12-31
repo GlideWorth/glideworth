@@ -242,12 +242,14 @@ function YearDetailBody({
             ) : (
               <Badge tone="accent">Fully funded</Badge>
             )}
-            {p.milestonesReached.map((id) => (
-              <Badge key={id} tone="ochre">
-                <Flag className="size-3" />{" "}
-                {result.milestones.find((x) => x.milestoneId === id)?.name ?? id}
-              </Badge>
-            ))}
+            {p.milestonesReached.map((id) => {
+              const milestone = result.milestones.find((m) => m.milestoneId === id);
+              return (
+                <Badge key={id} tone="ochre">
+                  <Flag className="size-3" /> {milestone ? index.milestoneLabel(milestone) : id}
+                </Badge>
+              );
+            })}
             <Badge>{basis === "real" ? "Today's money" : "Future money"}</Badge>
           </div>
         </div>

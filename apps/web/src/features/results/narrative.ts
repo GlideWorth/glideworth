@@ -47,15 +47,22 @@ export function yearNarrative(
 
   out.push({
     tone: "neutral",
-    // "Spent" is the headline Spending figure shown beside this text (loan payments included); the
-    // rest of the outgoings (asset purchases, lines marked "not spending", anything left unpaid) are
-    // named separately so the sentence agrees with the stats above it.
-    text: `${p.months < 12 ? `In the ${p.months} months of ${p.year}` : `In ${p.year}`} the household received ${m(T.income)} of income and spent ${m(T.spending)}${
-      T.expenses - T.spending > 0.5
-        ? `, plus ${m(T.expenses - T.spending)} of purchases and other costs not counted as spending`
-        : ""
-    }; taxes were ${m(T.taxes)}${T.income > 0 ? ` (an effective rate of ${pct(p.taxes.effectiveRate)})` : ""}.`,
+    text: `${p.months < 12 ? `In the ${p.months} months of ${p.year}` : `In ${p.year}`} the household received ${m(T.income)} of income and spent ${m(T.spending)}. Taxes were ${m(T.taxes)}${T.income > 0 ? ` (an effective rate of ${pct(p.taxes.effectiveRate)})` : ""}.`,
   });
+  if (T.shortfall > 0.005) {
+    // A cash gap can exceed the unpaid expense lines, e.g. when tax is also due.
+    const paid = p.expenses.reduce((sum, e) => sum + e.funded, 0);
+    const unpaid = Math.max(0, T.expenses - paid);
+    const affected = p.expenses.filter((e) => e.requested - e.funded > 0.005).map((e) => e.label);
+    out.push({
+      tone: "negative",
+      text: `Expenses · ${m(T.expenses)} requested, ${m(paid)} paid, ${m(unpaid)} unpaid${affected.length ? ` (including ${joinNames(affected.slice(0, 3))})` : ""}.`,
+    });
+  }
+  for (const e of p.expenses) {
+    if (e.sourceKind === "asset-purchase" && e.funded > 0.005)
+      out.push({ tone: "neutral", text: `${e.label} · ${m(e.funded)} paid toward the purchase.` });
+  }
 
   const contrib = ledgerByKind(p, "contribution");
   // Money from selling a home or other asset is paid into accounts like a contribution, but it is
@@ -86,21 +93,7 @@ export function yearNarrative(
   }
   for (const id of p.milestonesReached) {
     const ms = result.milestones.find((x) => x.milestoneId === id);
-    if (ms) out.push({ tone: "positive", text: `Milestone reached: ${ms.name}.` });
-  }
-  if (T.shortfall > 0.5) {
-    const cut = p.expenses.filter((e) => e.requested - e.funded > 0.5);
-    out.push({
-      tone: "negative",
-      text: `${m(T.shortfall)} of planned spending could not be funded${
-        cut.length
-          ? ` (${cut
-              .map((e) => e.label)
-              .slice(0, 3)
-              .join(", ")} were cut)`
-          : ""
-      }. Liquid accounts were exhausted or locked.`,
-    });
+    if (ms) out.push({ tone: "positive", text: `Milestone reached: ${index.milestoneLabel(ms)}.` });
   }
   for (const w of result.warnings
     .filter((x) => x.periodIndex === i && x.severity !== "info")

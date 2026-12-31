@@ -401,7 +401,8 @@ export const HELP = {
   growFromToday:
     "Apply growth from plan start. Turn off to start growth when payments begin. With growth off until then, today’s money still converts at start-date prices.",
   change: "How the amount changes each year. Grow from today controls when growth starts.",
-  frequency: "How often this amount is paid. Yearly totals are computed for you.",
+  frequency:
+    "Recurring amounts are rates prorated over active months. Payment dates are not modelled.",
   endExclusive:
     "The event stops at the start of this month. Tick “through” to include the end month.",
   spendingType:

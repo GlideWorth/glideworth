@@ -132,7 +132,7 @@ function SankeyChart({
     <Chart
       build={build}
       height={Math.max(380, Math.min(720, graph.nodes.length * 30))}
-      ariaLabel="Sankey diagram of money flowing from income sources and withdrawals through available cash to taxes, spending, savings and debt payments."
+      ariaLabel="Sankey diagram of money flowing from income, withdrawals, asset sales and any unfunded gap to taxes, spending, savings and debt payments."
     />
   );
 }
@@ -268,7 +268,7 @@ export function CashFlowView() {
         <>
           {spanMode === "year" ? (
             <SimpleLead
-              headline={`In ${p.year}, ${f.money(graph.totals.inflow, true)} comes in.`}
+              headline={`${periodLabel(p, { annualise })} · ${f.money(graph.totals.inflow, true)} in receipts${graph.totals.shortfall > 0 ? `, ${f.money(graph.totals.shortfall, true)} unfunded` : ""}`}
               detail={`${f.money(graph.totals.taxes, true)} goes in tax, ${f.money(spendParts?.spending ?? 0, true)} on spending${spendParts && spendParts.loans > 0.5 ? " (loan payments included)" : ""}, and ${f.money(graph.totals.saved, true)} into savings and pensions. Move the slider to see another year.`}
             />
           ) : null}
@@ -381,16 +381,26 @@ export function CashFlowView() {
                 </span>
               </div>
             </div>
+            <div className="border-b border-border px-4 py-3 text-sm">
+              <div className="flex flex-wrap gap-x-5 gap-y-1">
+                <span>Income {f.money(graph.totals.income)}</span>
+                <span>Withdrawals {f.money(graph.totals.withdrawn)}</span>
+                <span>Net sale proceeds {f.money(graph.totals.sales)}</span>
+                <strong className={graph.totals.shortfall > 0 ? "text-negative" : undefined}>
+                  Unfunded {f.money(graph.totals.shortfall)}
+                </strong>
+              </div>
+              <p className="mt-1 text-xs text-ink-2">
+                Annual projection. Recurring rates are prorated over active months. Monthly cash
+                availability is unknown.
+              </p>
+            </div>
             {details.show ? (
               <div className="grid grid-cols-2 gap-4 border-b border-border px-4 py-3 sm:grid-cols-3 lg:grid-cols-6">
                 <Stat
                   label="Money in"
                   value={f.money(graph.totals.inflow, true)}
-                  sub={
-                    graph.totals.withdrawn > 0.5
-                      ? `incl. ${f.money(graph.totals.withdrawn, true)} withdrawn`
-                      : "Income, nothing withdrawn"
-                  }
+                  sub="Excludes unfunded expenses"
                 />
                 <Stat label="Taxes" value={f.money(graph.totals.taxes, true)} />
                 <Stat

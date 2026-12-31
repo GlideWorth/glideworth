@@ -446,7 +446,8 @@ export function DashboardView() {
   const upcoming = (result?.milestones ?? [])
     .filter((m) => m.status === "reached" && m.month)
     .sort((a, b) => a.month!.localeCompare(b.month!))
-    .slice(0, 6);
+    .slice(0, 6)
+    .map((m) => ({ ...m, name: index.milestoneLabel(m) }));
   const startYear = result?.periods[0]?.year ?? 0;
 
   return (

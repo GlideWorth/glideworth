@@ -1,6 +1,7 @@
 import {
   compareTrialOutcomes,
   MARKET_DATASETS,
+  SAMPLING_METHOD_LABEL,
   type MarketDatasetId,
   type MarketPath,
   type MonteCarloResult,
@@ -467,7 +468,7 @@ export function TrialExplorer({
           });
           return { market, result };
         })()
-      : runTrialDetail(input, settings, trial);
+      : runTrialDetail(input, { ...settings, seed: mc.seed }, trial);
     run
       .then((r) => live && setDetail({ trial, ...r }))
       .catch((e) => live && setErr(e))
@@ -707,6 +708,8 @@ export function ChanceView() {
         example: false,
         at: Date.now(),
         householdMark: inputMark(input),
+        householdId: input.household.id,
+        settings,
       });
       setTrial(null);
       setStatus("done");
@@ -726,14 +729,26 @@ export function ChanceView() {
       planVersion: plan.version,
       example: true,
       at: Date.now(),
-      ...(input ? { householdMark: inputMark(input) } : {}),
+      ...(input ? { householdId: input.household.id, householdMark: inputMark(input) } : {}),
     });
     setError(null);
     setStatus("done");
     setTrial(null);
   }, [det, plan, settings, put, input]);
 
-  const cats = settings.outcomeCategories;
+  const runSettings = stored?.settings ?? settings;
+  const cats = runSettings.outcomeCategories;
+  const goal = mc?.successDefinition ?? stored?.settings?.success;
+  const objective =
+    goal?.kind === "all-funded"
+      ? "Fund every year"
+      : goal?.kind === "never-depleted"
+        ? "Keep liquid savings above zero"
+        : goal?.kind === "liquid-floor"
+          ? `Keep liquid savings at or above ${f.money(goal.floor)} in today's money`
+          : goal?.kind === "end-floor"
+            ? `Finish with at least ${f.money(goal.floor)} in ${goal.metric === "netWorth" ? "net worth" : "liquid savings"} in today's money`
+            : "Goal unavailable";
   const metrics = mc ? availableMetrics(mc) : [];
   const rate = mc?.successRate ?? 0;
   // (i) colour follows the success bands in Settings → Planning defaults.
@@ -897,6 +912,21 @@ export function ChanceView() {
               </EmptyState>
             </Card>
           ) : null}
+          {mc && stored && !example ? (
+            <div className="text-[12.5px] text-ink-2">
+              <p>
+                {objective} · Last run {new Date(stored.at).toLocaleString(f.locale)} · Plan version{" "}
+                {stored.planVersion} · {SAMPLING_METHOD_LABEL[mc.method]} {mc.dataset} ·{" "}
+                {mc.trials.toLocaleString(f.locale)} trials · Seed {mc.seed ?? "unavailable"}
+              </p>
+              <p>
+                {stored.temporary
+                  ? "Storage unavailable. Reloading or closing this tab loses this result."
+                  : "Saved only in this tab for this plan version and current finances."}{" "}
+                Changing settings affects the next run.
+              </p>
+            </div>
+          ) : null}
           {mc && stored?.stale ? (
             <StaleChanceNote
               updating={demoPhase === "running" || status === "running"}
@@ -1019,7 +1049,7 @@ export function ChanceView() {
                           mc={mc}
                           det={det}
                           input={input}
-                          settings={settings}
+                          settings={runSettings}
                           example={example}
                           trial={trial}
                           onTrial={setTrial}
@@ -1071,7 +1101,7 @@ export function ChanceView() {
                     />
                     <TrialTable
                       mc={mc}
-                      settings={settings}
+                      settings={runSettings}
                       filter={filter}
                       selected={trial}
                       onSelect={setTrial}

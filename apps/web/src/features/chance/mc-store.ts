@@ -3,7 +3,7 @@
  * it without re-running. A real run is also written to session storage (see chance-memory) so a
  * reload of this tab keeps it; example previews are memory only.
  */
-import type { MonteCarloResult } from "@glideworth/core";
+import type { MonteCarloResult, MonteCarloSettings } from "@glideworth/core";
 import { create } from "zustand";
 import { rememberChanceRun } from "./chance-memory";
 
@@ -12,6 +12,9 @@ export interface ChanceRun {
   planVersion: number;
   example: boolean;
   at: number;
+  householdId?: string;
+  settings?: MonteCarloSettings;
+  temporary?: boolean;
   /**
    * Mark of the household and current finances the run read (chance-memory `householdMark`).
    * The plan version covers plan edits; this covers balances, people, exchange rates and the rest
@@ -31,8 +34,10 @@ export function chanceFor(
   run: ChanceRun | undefined,
   planVersion: number | undefined,
   householdMark: string | undefined,
+  householdId?: string,
 ): ChanceView | undefined {
   if (!run || planVersion === undefined || run.planVersion !== planVersion) return undefined;
+  if (householdId && run.householdId && householdId !== run.householdId) return undefined;
   return { ...run, stale: householdMark !== undefined && run.householdMark !== householdMark };
 }
 
@@ -50,8 +55,8 @@ export const useMcStore = create<McStore>()((set) => ({
   byPlan: {},
   demoPhase: {},
   put: (planId, e) => {
-    set((s) => ({ byPlan: { ...s.byPlan, [planId]: e } }));
-    rememberChanceRun(planId, e);
+    const temporary = !rememberChanceRun(planId, e);
+    set((s) => ({ byPlan: { ...s.byPlan, [planId]: { ...e, temporary } } }));
   },
   setDemoPhase: (planId, phase) =>
     set((s) => {

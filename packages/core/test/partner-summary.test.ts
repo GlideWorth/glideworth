@@ -173,3 +173,84 @@ describe("buildPartnerSummary", () => {
     expect(roundForPartner(449)).toBe(400);
   });
 });
+
+describe("retired household's first full year", () => {
+  function brief(frequency?: "once" | "yearly", temporary = false) {
+    const input = buildSimulationInput(createSampleDocument(), SAMPLE_PLAN_ID);
+    input.plan.milestones[0]!.criteria = [{ kind: "date", date: "2026-10", when: "at" }];
+    input.finances.realAssets = [];
+    input.finances.debts = [];
+    const living = input.plan.expenses[0]!;
+    input.plan.expenses = [
+      { ...living, frequency: "yearly", amount: { value: 38000, basis: "real" } },
+    ];
+    if (frequency)
+      input.plan.expenses.push({
+        ...living,
+        id: "gift",
+        name: "Gift",
+        frequency,
+        amount: { value: 15000, basis: "real" },
+        range: {
+          endInclusive: false,
+          start: { kind: "date", date: "2027-01", offsetMonths: 0 },
+          end: temporary
+            ? { kind: "date", date: "2029-01", offsetMonths: 0 }
+            : { kind: "planEnd", offsetMonths: 0 },
+        },
+      });
+    const result = simulate(input);
+    return buildPartnerSummary({
+      input,
+      result,
+      monteCarlo: { successRate: 0.558, trials: 1000, successDefinition: { kind: "all-funded" } },
+    });
+  }
+
+  it("separates a one-time gift from recurring spending and keeps the year total", () => {
+    const s = brief("once");
+    expect(s.spending.yearly).toBeCloseTo(53000);
+    expect(s.spending.text).toContain("$38,000 a year");
+    expect(s.spending.text).toContain("$15,000");
+    expect(s.spending.text).toMatch(/one-off.*Gift.*2027/);
+    expect(s.stopWork.text).toContain("already retired");
+    expect(s.headline).not.toContain("can stop working");
+    expect(s.confidence.text).toContain("The plan could go either way");
+    expect(s.confidence.text).toContain("at least one year");
+  });
+
+  it("can fund retirement from income without reaching a portfolio target", () => {
+    const input = buildSimulationInput(createSampleDocument(), SAMPLE_PLAN_ID);
+    input.plan.milestones[0]!.criteria = [{ kind: "date", date: "2026-10", when: "at" }];
+    input.plan.milestones.find((m) => m.id === "ms-fi")!.criteria = [
+      {
+        kind: "metric",
+        metric: { kind: "liquidNetWorth" },
+        comparator: ">=",
+        threshold: { kind: "amount", amount: { value: 1_000_000_000, basis: "real" } },
+      },
+    ];
+    input.plan.income = [
+      {
+        ...input.plan.income[2]!,
+        amount: { value: 25000, basis: "real" },
+        range: input.plan.expenses[0]!.range,
+      },
+    ];
+    const result = simulate(input);
+    expect(result.milestones.find((m) => m.milestoneId === "ms-fi")!.month).toBeNull();
+    const summary = buildPartnerSummary({ input, result });
+    expect(summary.spending.allFunded).toBe(true);
+    expect(summary.stopWork.text).toContain("already retired");
+    expect(summary.headline).not.toMatch(/financial independence|never/i);
+  });
+
+  it("keeps recurring gifts in the annual amount and flags temporary costs", () => {
+    expect(brief().spending.text).toContain("$38,000 a year");
+    expect(brief("yearly").spending.text).toContain("$53,000 a year");
+    const text = brief("yearly", true).spending.text;
+    expect(text).toContain("$38,000 a year");
+    expect(text).toMatch(/temporary.*Gift/);
+    expect(text).not.toContain("one-off");
+  });
+});

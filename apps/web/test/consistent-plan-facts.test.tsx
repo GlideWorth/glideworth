@@ -12,12 +12,14 @@ import {
   type Plan,
   type ProjectionResult,
   simulate,
+  runMonteCarlo,
 } from "@glideworth/core";
 import { createSampleDocument } from "@glideworth/core/samples";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useMcStore } from "../src/features/chance/mc-store";
+import { inputMark } from "../src/features/chance/chance-memory";
+import { chanceFor, useMcStore } from "../src/features/chance/mc-store";
 import { checkInChance, planChance, runForVersion } from "../src/features/chance/plan-chance";
 import { fiMetrics } from "../src/features/dashboard/dashboard-view";
 import { auditPlan } from "../src/features/results/core-bridge";
@@ -125,6 +127,49 @@ describe("finding 11: one chance of success for every page", () => {
     expect(planChance(undefined, null)).toBeNull();
   });
 
+  it("keeps example trials scoped to the household whose projection they use", async () => {
+    setAnalysis(doc, plan, result);
+    const { ChanceView } = await import("../src/features/chance/chance-page");
+    wrap(<ChanceView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Preview with example data" }));
+    const run = useMcStore.getState().byPlan[plan.id];
+    expect(chanceFor(run, plan.version, inputMark(input), doc.household.id)?.example).toBe(true);
+    expect(chanceFor(run, plan.version, "different", "other-household")).toBeUndefined();
+  });
+
+  it("shows the completed run's goal and sample after a direct Chance reload", async () => {
+    setAnalysis(doc, plan, result);
+    view = "simple";
+    const settings = {
+      ...plan.monteCarlo,
+      trials: 100,
+      seed: 17,
+      success: { kind: "liquid-floor" as const, floor: 5000 },
+    };
+    const run = runMonteCarlo(input, settings);
+    useMcStore.getState().put(plan.id, {
+      result: run,
+      settings,
+      planVersion: plan.version,
+      householdId: doc.household.id,
+      householdMark: inputMark(input),
+      example: false,
+      at: 1,
+    });
+    useMcStore.setState({ byPlan: {} });
+    try {
+      const { ChanceView } = await import("../src/features/chance/chance-page");
+      wrap(<ChanceView />);
+      expect(
+        await screen.findByText(/Keep liquid savings.*5,000.*Plan version.*100 trials.*Seed 17/),
+      ).toBeTruthy();
+      expect(screen.getByText(/Saved only in this tab/)).toBeTruthy();
+      expect(screen.queryByText("No run yet")).toBeNull();
+    } finally {
+      sessionStorage.clear();
+    }
+  });
+
   it("Plan in brief quotes the run the dashboard shows", () => {
     const without = localPartnerSummary(input, result, null)!;
     expect(without.confidence.text).toMatch(/has not been worked out/);
@@ -136,9 +181,13 @@ describe("finding 11: one chance of success for every page", () => {
   it("Plan in brief and the dashboard both show a run stored for the plan", async () => {
     setAnalysis(doc, plan, result);
     act(() =>
-      useMcStore
-        .getState()
-        .put(plan.id, { result: fakeRun(0.37), planVersion: plan.version, example: false, at: 1 }),
+      useMcStore.getState().put(plan.id, {
+        result: fakeRun(0.37),
+        planVersion: plan.version,
+        example: false,
+        at: 1,
+        householdMark: inputMark(input),
+      }),
     );
     const { PartnerSummaryView } = await import("../src/features/summary/partner-summary-view");
     wrap(<PartnerSummaryView />);

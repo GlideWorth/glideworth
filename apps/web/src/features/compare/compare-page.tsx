@@ -554,7 +554,7 @@ function Comparison({
                         {chosen.map((c) => {
                           const e =
                             c.kind === "plan"
-                              ? chanceFor(mcByPlan[c.id], c.plan.version, mark)
+                              ? chanceFor(mcByPlan[c.id], c.plan.version, mark, doc?.household.id)
                               : undefined;
                           return (
                             <TD key={c.id} numeric className="px-2 sm:px-3">

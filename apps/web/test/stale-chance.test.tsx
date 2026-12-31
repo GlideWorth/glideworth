@@ -9,7 +9,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inputMark } from "../src/features/chance/chance-memory";
 import { chanceFor, useMcStore } from "../src/features/chance/mc-store";
-import { checkInChance } from "../src/features/chance/plan-chance";
+import { checkInChance, planChance, realRunResult } from "../src/features/chance/plan-chance";
 import { useAutoChanceOfSuccess, useRememberedChance } from "../src/features/demo/demo-chance";
 import { reportChance } from "../src/features/reports/report-view";
 
@@ -114,5 +114,50 @@ describe("the check-in figure and the report", () => {
     expect(reportChance(mc, null, pct)).toBe("88% · 1000 trials");
     expect(reportChance(mc, null, pct, true)).toMatch(/^88% · 1000 trials · out of date/);
     expect(reportChance(undefined, 0.8, pct, true)).toMatch(/at the last check-in · out of date/);
+  });
+});
+
+describe("reloading an analysis page without mounting the plan editor", () => {
+  function reload() {
+    useMcStore
+      .getState()
+      .put(plan.id, { ...oldRun, householdId: doc.household.id, settings: plan.monteCarlo });
+    useMcStore.setState({ byPlan: {} });
+  }
+  it("restores the run and its settings from this tab", () => {
+    reload();
+    render(<Probe input={before} />);
+    expect(screen.getByText("0.88 current")).toBeTruthy();
+    expect(useMcStore.getState().byPlan[plan.id]?.settings).toEqual(plan.monteCarlo);
+  });
+  it("does not present stale risk as current in the family brief", () => {
+    expect(
+      realRunResult(planChance(chanceFor(oldRun, plan.version, inputMark(after)), null)),
+    ).toBeNull();
+  });
+  it("marks the latest result temporary and clears an older run if storage fills up", () => {
+    reload();
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    try {
+      useMcStore.getState().put(plan.id, { ...oldRun, householdId: doc.household.id, at: 2 });
+      expect(useMcStore.getState().byPlan[plan.id]?.temporary).toBe(true);
+      useMcStore.setState({ byPlan: {} });
+      render(<Probe input={before} />);
+      expect(screen.getByText("none")).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("hides a different household's run even in memory", () => {
+    useMcStore.getState().put(plan.id, { ...oldRun, householdId: doc.household.id });
+    render(<Probe input={{ ...before, household: { ...before.household, id: "other" } }} />);
+    expect(screen.getByText("none")).toBeTruthy();
+  });
+  it("rejects changed finances on reload", () => {
+    reload();
+    render(<Probe input={after} />);
+    expect(screen.getByText("none")).toBeTruthy();
   });
 });

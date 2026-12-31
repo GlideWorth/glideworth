@@ -95,7 +95,8 @@ export function PartnerSummaryView() {
   const planId = plan?.id;
   const mark = useHouseholdMark();
 
-  const mc = realRunResult(usePlanChance(plan));
+  const chance = usePlanChance(plan);
+  const mc = realRunResult(chance);
   const local = useMemo(
     (): PartnerSummary | undefined =>
       input && result ? localPartnerSummary(input, result, mc) : undefined,
@@ -145,14 +146,18 @@ export function PartnerSummaryView() {
             </h1>
           </header>
 
-          <Block title="When can we stop working?">
+          <Block title="Retirement">
             <p>{m(s.stopWork.text)}</p>
           </Block>
           <Block title="How much can we spend?">
             <p>{m(s.spending.text)}</p>
           </Block>
           <Block title="How sure is it?">
-            <p>{m(s.confidence.text)}</p>
+            <p>
+              {local && chance?.stale
+                ? "The last chance of success is out of date after changes to Current finances. Run it again to see the current risk."
+                : m(s.confidence.text)}
+            </p>
             {s.confidence.basis ? (
               <p className="mt-1 text-[13px] text-ink-2">{s.confidence.basis}</p>
             ) : null}

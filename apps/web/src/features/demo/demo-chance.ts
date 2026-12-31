@@ -58,7 +58,7 @@ export function cancelDemoChanceRun(): void {
 export function useRememberedChance(
   plan: { id: string; version: number } | undefined,
   /** What the pages simulate now; a run that read another household is marked `stale`. */
-  input?: { household: object; finances: unknown },
+  input?: { household: { id: string }; finances: unknown },
 ): ChanceView | undefined {
   const put = useMcStore((s) => s.put);
   const stored = useMcStore((s) => (plan ? s.byPlan[plan.id] : undefined));
@@ -68,23 +68,28 @@ export function useRememberedChance(
     () => (household && finances ? inputMark({ household, finances }) : undefined),
     [household, finances],
   );
+  const householdId = household?.id;
   const planId = plan?.id;
   const planVersion = plan?.version;
   const editorHousehold = useEditorStore((s) => (s.ready ? s.householdId : null));
   useLayoutEffect(() => {
     if (planId === undefined || planVersion === undefined) return;
-    if (stored && stored.planVersion === planVersion) return;
-    const saved = isDemo() ? readDemoChance() : readSavedChance(planId);
+    if (chanceFor(stored, planVersion, mark, householdId)) return;
+    const saved = isDemo()
+      ? readDemoChance()
+      : readSavedChance(planId, householdId && mark ? { id: householdId, mark } : undefined);
     if (!saved || saved.planId !== planId || saved.planVersion !== planVersion) return;
     put(planId, {
+      ...(householdId ? { householdId } : {}),
+      ...(saved.settings ? { settings: saved.settings } : {}),
       result: saved.result,
       planVersion: saved.planVersion,
       example: false,
       at: saved.at,
       ...(saved.householdMark ? { householdMark: saved.householdMark } : {}),
     });
-  }, [planId, planVersion, stored, put, editorHousehold]);
-  return chanceFor(stored, planVersion, mark);
+  }, [planId, planVersion, stored, put, editorHousehold, householdId, mark]);
+  return chanceFor(stored, planVersion, mark, householdId);
 }
 
 /** Wait this long after the last change before re-running, so typing in a sheet runs it once. */
@@ -102,7 +107,12 @@ export function useAutoChanceOfSuccess(input: SimulationInput | undefined, plan:
     if (!plan || !input) return;
     const demo = isDemo();
     const mark = inputMark(input);
-    const live = chanceFor(useMcStore.getState().byPlan[plan.id], plan.version, mark);
+    const live = chanceFor(
+      useMcStore.getState().byPlan[plan.id],
+      plan.version,
+      mark,
+      input.household.id,
+    );
     if (live && !live.stale) return;
     if (live?.example) return;
     if (!live) {
@@ -115,6 +125,8 @@ export function useAutoChanceOfSuccess(input: SimulationInput | undefined, plan:
         saved.householdMark === mark
       ) {
         put(plan.id, {
+          ...(saved.settings ? { settings: saved.settings } : {}),
+          householdId: input.household.id,
           result: saved.result,
           planVersion: saved.planVersion,
           example: false,
@@ -129,7 +141,11 @@ export function useAutoChanceOfSuccess(input: SimulationInput | undefined, plan:
       return;
     }
     const settings = live
-      ? { ...plan.monteCarlo, trials: live.result.trials, seed: live.result.seed }
+      ? {
+          ...(live.settings ?? plan.monteCarlo),
+          trials: live.result.trials,
+          seed: live.result.seed,
+        }
       : plan.monteCarlo;
     const ac = new AbortController();
     const token = {};
@@ -145,8 +161,15 @@ export function useAutoChanceOfSuccess(input: SimulationInput | undefined, plan:
           .then((result) => {
             if (ac.signal.aborted) return;
             const at = Date.now();
-            put(planId, { result, planVersion, example: false, at, householdMark: mark });
-            if (demo) writeDemoChance({ planId, planVersion, result, at, householdMark: mark });
+            put(planId, {
+              result,
+              planVersion,
+              example: false,
+              at,
+              householdMark: mark,
+              householdId: input.household.id,
+              settings,
+            });
           })
           .catch((e: unknown) => {
             if (e instanceof McCancelled || ac.signal.aborted) return;

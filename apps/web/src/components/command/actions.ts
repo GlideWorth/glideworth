@@ -9,6 +9,7 @@ import { withResolvedBranches } from "../../lib/branch-plans";
 import { isDemo } from "../../lib/demo";
 import { formatPercent } from "../../lib/format";
 import type { Workspace } from "../../lib/workspace";
+import { householdMark } from "../../lib/household-mark";
 import { usePrefs } from "../../stores/prefs";
 import { resolvedTheme, useUi } from "../../stores/ui";
 import { dismissToast, toast } from "../ui/toaster";
@@ -106,9 +107,15 @@ export async function runChance(doc: GlideworthDocument, plan: Plan, onView?: ()
       signal: ac.signal,
       ...(prefs.workers > 0 ? { workers: prefs.workers } : {}),
     });
-    useMcStore
-      .getState()
-      .put(plan.id, { result, planVersion: plan.version, example: false, at: Date.now() });
+    useMcStore.getState().put(plan.id, {
+      result,
+      planVersion: plan.version,
+      example: false,
+      at: Date.now(),
+      settings,
+      householdId: input.household.id,
+      householdMark: householdMark(input.household, input.finances),
+    });
     dismissToast(id);
     const locale = doc.settings.locale ?? doc.household.locale;
     toast({

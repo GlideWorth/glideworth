@@ -12,10 +12,9 @@ import type { MonteCarloResult } from "@glideworth/core";
 import { useLayoutEffect } from "react";
 import { useChangesSinceCheckin } from "../checkins/checkins";
 import { useRememberedChance } from "../demo/demo-chance";
-import { useEditorStore } from "../plan-editor/state/doc-store";
 import { useWorkspace } from "../../lib/workspace";
-import { readSavedChance } from "./chance-memory";
-import { type ChanceRun, type ChanceView, useMcStore } from "./mc-store";
+import { readSavedChance, useHouseholdMark } from "./chance-memory";
+import { chanceFor, type ChanceRun, type ChanceView, useMcStore } from "./mc-store";
 
 export type PlanChance = (
   | { sub: "run" | "example"; rate: number; trials: number; run: ChanceRun }
@@ -96,7 +95,7 @@ export function usePlanChance(
 
 /** A real (not example) run's result, for text that quotes the figure and its trials. */
 export function realRunResult(chance: PlanChance | null): MonteCarloResult | null {
-  return chance?.sub === "run" ? chance.run.result : null;
+  return chance?.sub === "run" && !chance.stale ? chance.run.result : null;
 }
 
 /**
@@ -107,14 +106,18 @@ export function realRunResult(chance: PlanChance | null): MonteCarloResult | nul
 export function useRememberedChances(plans: readonly { id: string; version: number }[]): void {
   const put = useMcStore((s) => s.put);
   const byPlan = useMcStore((s) => s.byPlan);
-  const household = useEditorStore((s) => (s.ready ? s.householdId : null));
+  const household = useWorkspace().data?.doc.household.id;
+  const mark = useHouseholdMark();
   const key = plans.map((p) => `${p.id}@${p.version}`).join(",");
   useLayoutEffect(() => {
+    if (!household || !mark) return;
     for (const p of plans) {
-      if (runForVersion(byPlan[p.id], p.version)) continue;
-      const saved = readSavedChance(p.id);
+      if (chanceFor(byPlan[p.id], p.version, mark, household)) continue;
+      const saved = readSavedChance(p.id, { id: household, mark });
       if (!saved || saved.planVersion !== p.version) continue;
       put(p.id, {
+        householdId: household,
+        ...(saved.settings ? { settings: saved.settings } : {}),
         result: saved.result,
         planVersion: saved.planVersion,
         example: false,
@@ -124,5 +127,5 @@ export function useRememberedChances(plans: readonly { id: string; version: numb
     }
     // `key` stands for `plans`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, byPlan, put, household]);
+  }, [key, byPlan, put, household, mark]);
 }

@@ -13,7 +13,8 @@ import {
   retirementResolution,
 } from "../engine/milestone-facts.js";
 import { firstFullRetirementIndex, spendingIn } from "../engine/metrics.js";
-import type { ProjectionResult, SimulationInput } from "../engine/types.js";
+import type { MonteCarloResult } from "../stochastic/types.js";
+import { toBasis, type ProjectionResult, type SimulationInput } from "../engine/types.js";
 import type { Plan } from "../schema/plan.js";
 import type { RateSpec } from "../schema/time.js";
 import type { Finding } from "./contracts.js";
@@ -25,6 +26,7 @@ export const PARTNER_SUMMARY_SURVIVOR_AGES = [70, 80, 90] as const;
 
 /** The Monte Carlo fields the summary reads (a `MonteCarloResult` fits). */
 export interface PartnerSummaryMonteCarlo {
+  successDefinition?: MonteCarloResult["successDefinition"];
   successRate: number;
   trials: number;
   /** Set when the run replayed history shifted to the plan's own returns (`MonteCarloResult`). */
@@ -226,6 +228,9 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
   const resolved = retirementResolution(plan.milestones, input.household.people, result);
   const retirementYear = result.summary.retirementYear;
   const ages = agesAtMilestone(resolved, people);
+  const retired =
+    result.summary.retirementMonth != null &&
+    result.summary.retirementMonth === result.periods[0]?.startMonth;
   let stopText: string;
   if (retirementYear === null) {
     stopText = retirementDef
@@ -237,7 +242,9 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
       (a) =>
         `${a.name} is ${fig(`retirementAge.${a.personId}`, "age", a.exact, `projection.milestones[${retirementDef?.id}].ages.${a.personId}`)}`,
     );
-    stopText = `You can stop working in ${y}${ageBits.length ? `, when ${listNames(ageBits)}` : ""}.`;
+    stopText = retired
+      ? "The plan starts with you already retired."
+      : `You can stop working in ${y}${ageBits.length ? `, when ${listNames(ageBits)}` : ""}.`;
   }
 
   // ------------------------------------------------------------------ how much can we spend
@@ -259,11 +266,45 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
       yearly,
       `projection.periods[${spendIdx}].totals.spending (today's money)`,
     );
-    const when =
-      retirementYear !== null
-        ? `after you stop working (in ${fig("spendingYear", "year", spendPeriod.year, `projection.periods[${spendIdx}].year`)})`
-        : `this year (${fig("spendingYear", "year", spendPeriod.year, `projection.periods[${spendIdx}].year`)})`;
-    spendText = `The plan spends about ${amount} a year ${when}, in today's money.`;
+    const year = fig(
+      "spendingYear",
+      "year",
+      spendPeriod.year,
+      `projection.periods[${spendIdx}].year`,
+    );
+    // Split the same funded, base-currency lines the engine counted, never the requested amounts.
+    let extra = 0;
+    const exceptions: string[] = [];
+    for (const [i, line] of spendPeriod.expenses.entries()) {
+      if (line.sourceKind !== "expense" || line.spendingType === "not-spending" || line.funded <= 0)
+        continue;
+      const event = plan.expenses.find((e) => e.id === line.sourceId);
+      if (!event) continue;
+      const once = event.frequency === "once";
+      const end = event.range.end;
+      if (!once && (end.kind === "never" || (end.kind === "planEnd" && end.offsetMonths >= 0)))
+        continue;
+      const paid = toBasis(line.funded, spendPeriod, "real", "flow");
+      extra += paid;
+      const cost = fig(
+        `extra.${i}`,
+        "money",
+        paid,
+        `projection.periods[${spendIdx}].expenses[${i}].funded (today's money)`,
+      );
+      exceptions.push(`${cost} for the ${once ? "one-off" : "temporary"} expense “${line.label}”`);
+    }
+    const regular = extra
+      ? fig(
+          "regularSpending",
+          "money",
+          Math.max(0, yearly - extra),
+          `projection.periods[${spendIdx}].totals.spending less one-off and temporary expenses (today's money)`,
+        )
+      : amount;
+    const pace = spendPeriod.months === 12 ? " a year" : "";
+    const plus = exceptions.length ? `, plus ${listNames(exceptions)}` : "";
+    spendText = `The plan allows about ${regular}${pace}${plus} in ${year}, in today's money.`;
     spendText += result.summary.success
       ? " Every year's spending is paid for to the end of the plan."
       : ` On the plan's own assumptions the money runs short in ${fig("firstShortfallYear", "year", firstShortfallYear ?? 0, "projection.summary.firstShortfallYear")}.`;
@@ -284,8 +325,15 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
     const pct = fig("successRate", "percent", mc.successRate, "monteCarlo.successRate");
     const n = fig("trials", "count", mc.trials, "monteCarlo.trials");
     const basis = mc.returnsAdjustment?.label;
+    const verdict = level === "uncertain" ? LEVEL_TEXT[level] : `is ${LEVEL_TEXT[level]}`;
+    const funded = mc.successDefinition?.kind === "all-funded";
+    const goal = funded ? "funds every year" : "meets the selected goal";
+    const failure =
+      funded && mc.successRate < 1
+        ? " In the other simulations, at least one year has a shortfall."
+        : "";
     confidence = {
-      text: `The plan is ${LEVEL_TEXT[level]}: it pays for everything in ${pct} of ${n} simulated futures with different markets and inflation.`,
+      text: `The plan ${verdict}. It ${goal} in ${pct} of ${n} simulated futures.${failure}`,
       level,
       successRate: mc.successRate,
       trials: mc.trials,
@@ -376,7 +424,7 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
     risks.push({
       id: "sequence",
       source: "monteCarlo.sequenceRisk.buckets[0].successRate",
-      text: `Bad timing: if markets are poor in the first ${fig("risk.sequence.years", "count", mc.sequenceRisk.years, "monteCarlo.sequenceRisk.years")} years ${mc.sequenceRisk.anchor === "retirement" ? "after you stop working" : "of the plan"}, the plan works in only ${fig("risk.sequence.successRate", "percent", worstBucket.successRate, "monteCarlo.sequenceRisk.buckets[0].successRate")} of those futures.`,
+      text: `Bad timing: if markets are poor in the first ${fig("risk.sequence.years", "count", mc.sequenceRisk.years, "monteCarlo.sequenceRisk.years")} years ${mc.sequenceRisk.anchor === "retirement" && !retired ? "after you stop working" : "of the plan"}, the plan works in only ${fig("risk.sequence.successRate", "percent", worstBucket.successRate, "monteCarlo.sequenceRisk.buckets[0].successRate")} of those futures.`,
     });
   for (const sev of ["critical", "warning"] as const)
     for (const f of (src.findings ?? []).filter((x) => x.severity === sev))
@@ -409,7 +457,8 @@ export function buildPartnerSummary(src: PartnerSummaryInput): PartnerSummary {
 
   // ------------------------------------------------------------------ headline
   const headBits: string[] = [];
-  if (retirementYear !== null) headBits.push(`you can stop working in ${retirementYear}`);
+  if (retirementYear !== null && !retired)
+    headBits.push(`you can stop working in ${retirementYear}`);
   if (confidence.successRate !== null)
     headBits.push(
       `the plan works in ${fmtPercent(wholePercent(confidence.successRate), { locale })} of simulated futures`,

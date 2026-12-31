@@ -22,6 +22,7 @@ export interface SavedChance {
   planVersion: number;
   result: MonteCarloResult;
   at: number;
+  settings?: ChanceRun["settings"];
   /** Mark of the household's contents the run read (absent in runs saved before it existed). */
   householdMark?: string;
 }
@@ -70,9 +71,10 @@ export function parseSavedChance(raw: string | null): SavedChance | null {
   }
 }
 
-function writeBlob(key: string, saved: SavedChance): void {
+function writeBlob(key: string, saved: SavedChance): boolean {
   try {
     sessionStorage.setItem(key, JSON.stringify(saved));
+    return true;
   } catch {
     // A full result (every trial) can exceed the quota. The headline figures are enough to restore.
     try {
@@ -80,20 +82,30 @@ function writeBlob(key: string, saved: SavedChance): void {
         key,
         JSON.stringify({ ...saved, result: { ...saved.result, trialSummaries: [] } }),
       );
+      return true;
     } catch {
-      // Blocked or still full: this page still has the run in memory.
+      // Don't let a previous run with different settings reappear on reload.
+      try {
+        sessionStorage.removeItem(key);
+      } catch {
+        /* Storage is blocked. */
+      }
+      return false;
     }
   }
 }
 
 /** Read the run saved for this plan, if the household is still as it was. In the demo there is one shared slot. */
-export function readSavedChance(planId: string): SavedChance | null {
+export function readSavedChance(
+  planId: string,
+  scope?: { id: string; mark: string },
+): SavedChance | null {
   try {
     if (isDemo()) {
       const saved = parseSavedChance(sessionStorage.getItem(DEMO_KEYS.chance));
       return saved && saved.planId === planId ? saved : null;
     }
-    const hh = currentHousehold();
+    const hh = scope ?? currentHousehold();
     if (!hh) return null;
     const saved = parseSavedChance(sessionStorage.getItem(workspaceChanceKey(hh.id, planId)));
     if (!saved || saved.planId !== planId || saved.householdMark !== hh.mark) return null;
@@ -104,19 +116,25 @@ export function readSavedChance(planId: string): SavedChance | null {
 }
 
 /** Persist a finished run. Example previews stay in memory only. */
-export function rememberChanceRun(planId: string, run: ChanceRun): void {
-  if (run.example) return;
+export function rememberChanceRun(planId: string, run: ChanceRun): boolean {
+  if (run.example) return false;
   const saved = {
     planId,
     planVersion: run.planVersion,
     result: run.result,
     at: run.at,
+    settings: run.settings,
     ...(run.householdMark ? { householdMark: run.householdMark } : {}),
   };
   if (isDemo()) return writeBlob(DEMO_KEYS.chance, saved);
-  const hh = currentHousehold();
-  if (!hh) return;
-  writeBlob(workspaceChanceKey(hh.id, planId), {
+  // An analysis route can open without the editor ever loading. Use the original
+  // simulation input even if the user changed workspaces while workers ran.
+  const hh =
+    run.householdId && run.householdMark
+      ? { id: run.householdId, mark: run.householdMark }
+      : currentHousehold();
+  if (!hh) return false;
+  return writeBlob(workspaceChanceKey(hh.id, planId), {
     ...saved,
     householdMark: run.householdMark ?? hh.mark,
   });

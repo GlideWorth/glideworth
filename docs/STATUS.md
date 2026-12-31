@@ -138,6 +138,13 @@ in its Monte Carlo settings. Saved plans cannot show whether their method was ch
 was switched automatically. What the shift keeps from US history: the size and order of its swings, its crashes
 and inflation shocks, and how shares, bonds and inflation moved together; not the level of its returns.
 
+**Browser simulations.** Chance of success remembers the latest run and its settings in the current
+tab. Reloading restores it for the same household, finances and saved plan version. An independent tab
+does not share it. If storage is full, the app tries saving without individual trial rows and warns on
+the Chance page if the result only survives in memory. Plan in brief uses a current run and separates
+one-off and temporary expense lines from the annual amount in the illustrated year. The structured
+`spending.yearly` field still gives the full projected total for that year.
+
 ### Tax-year coverage
 
 Later years carry the last known rates forward and index thresholds with inflation (or per the threshold policy);

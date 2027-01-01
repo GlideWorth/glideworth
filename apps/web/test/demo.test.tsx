@@ -7,8 +7,11 @@
 import { createSampleDocument } from "@glideworth/core/samples";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NAV, FOOTER_NAV } from "../src/components/layout/nav";
+import { usePalette } from "../src/features/plan-editor/components/palette-store";
+import { SECTIONS } from "../src/features/plan-editor/state/intent";
 import { loadDemoDocument } from "../src/features/demo/demo-data";
 import { sectionsForMode } from "../src/features/settings/sections";
 import {
@@ -106,6 +109,7 @@ afterEach(() => {
   cleanup();
   setDemoModeForTests(false);
   useUi.getState().setNavOpen(false);
+  usePalette.setState({ open: false, loaded: false });
   vi.unstubAllGlobals();
 });
 
@@ -137,9 +141,118 @@ describe("the /demo route", () => {
   it("keeps the app's links under /demo", async () => {
     const { router } = await openDemo("/demo/results");
     expect(router.state.location.pathname).toBe("/results");
-    const plans = await screen.findAllByRole("link", { name: "Plans" });
+    const plans = await screen.findAllByRole("link", { name: "My plans" });
     expect(plans.map((a) => a.getAttribute("href"))).toContain("/demo/plans");
     expect(plans.every((a) => a.getAttribute("href")?.startsWith("/demo/"))).toBe(true);
+  });
+});
+
+describe("shared navigation on the sample plan", () => {
+  function checkMenu(root: HTMLElement) {
+    const main = within(root).getByRole("navigation", { name: "Main" });
+    const groups = within(main).getAllByRole("group");
+    expect(groups).toHaveLength(NAV.length);
+    NAV.forEach(({ group, items }, i) => {
+      expect(groups[i]).toBe(within(main).getByRole("group", { name: group }));
+      const links = within(groups[i]!).getAllByRole("link");
+      expect(links).toHaveLength(items.length);
+      items.forEach(({ label, to }, j) => {
+        expect(links[j]).toBe(within(groups[i]!).getByRole("link", { name: label }));
+        expect(links[j]!.getAttribute("href")).toBe(`/demo${to}`);
+      });
+    });
+    for (const { label, to } of FOOTER_NAV) {
+      const link = within(root).getByRole("link", { name: label });
+      expect(main.contains(link)).toBe(false);
+      expect(link.getAttribute("href")).toBe(`/demo${to}`);
+    }
+    expect(within(main).getByRole("link", { current: "page" }).getAttribute("href")).toBe(
+      "/demo/plans",
+    );
+  }
+
+  it("keeps named groups, routes and a single current page in the rail and phone drawer", async () => {
+    await openDemo("/demo/plans");
+    const rail = await screen.findByRole("complementary", { name: "Sidebar" });
+    const bottom = screen.getByRole("navigation", { name: "Primary" });
+    for (const label of ["Dashboard", "Current finances", "My plans", "Results"])
+      expect(within(bottom).getByRole("link", { name: label })).toBeTruthy();
+    for (const mode of ["Detailed", "Simple"]) {
+      fireEvent.click(within(bottom).getByRole("button", { name: /More/ }));
+      const drawer = await screen.findByRole("dialog", { name: "Navigation" });
+      const radio = within(drawer).getByRole("radio", { name: mode });
+      fireEvent.click(radio);
+      await waitFor(() => expect(radio.getAttribute("aria-checked")).toBe("true"));
+      checkMenu(drawer);
+      fireEvent.keyDown(drawer, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      checkMenu(rail);
+    }
+  });
+
+  it("uses the same visible links on the expanded sidebar", async () => {
+    const media = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      ...media(query),
+      matches: query.startsWith("(min-width:"),
+    }));
+    await openDemo("/demo/plans");
+    const sidebar = await screen.findByRole("complementary", { name: "Sidebar" });
+    for (const mode of ["Detailed", "Simple"]) {
+      const radio = within(sidebar).getByRole("radio", { name: mode });
+      fireEvent.click(radio);
+      await waitFor(() => expect(radio.getAttribute("aria-checked")).toBe("true"));
+      checkMenu(sidebar);
+    }
+  });
+
+  it("switches density in the editor without renaming tabs or marking My plans current", async () => {
+    await openDemo("/demo/plans/active");
+    const tabs = await screen.findByRole("tablist", { name: "Plan sections" });
+    expect(tabs.getAttribute("aria-orientation")).toBe("horizontal");
+    const main = screen.getByRole("navigation", { name: "Main" });
+    expect(within(main).getByRole("link", { current: "page" }).getAttribute("href")).toBe(
+      "/demo/plans/active",
+    );
+    const labels = () =>
+      within(tabs)
+        .getAllByRole("tab")
+        .map((t) => t.textContent?.replace(/\d+$/, ""));
+    const expected = SECTIONS.filter((s) => s.id !== "timeline").map((s) => s.label);
+    expect(labels()).toEqual(expected);
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Simple view" }));
+    await screen.findByRole("button", { name: "Switch to Detailed view" });
+    expect(labels()).toEqual(expected);
+  });
+
+  it("finds each page once in menu order and accepts previous terms in search", async () => {
+    await openDemo("/demo/plans");
+    await screen.findByRole("navigation", { name: "Main" });
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: "k" });
+    const input = await screen.findByRole("combobox", { name: "Search pages, plans and actions" });
+    const pages = [...NAV.flatMap((g) => g.items), ...FOOTER_NAV];
+    fireEvent.change(input, { target: { value: "go to" } });
+    const options = screen.getAllByRole("option").map((o) => o.querySelector("span")?.textContent);
+    expect(options.filter((label) => pages.some((p) => p.label === label))).toEqual(
+      pages.map((p) => p.label),
+    );
+    for (const [query, label] of [
+      ["plan editor", "Edit plan"],
+      ["ideas and checks", "Insights"],
+      ["flows", "Savings and transfers"],
+      ["spending", "Expenses"],
+    ]) {
+      fireEvent.change(input, { target: { value: query } });
+      expect(screen.getByRole("option", { name: new RegExp(`^${label}\\b`) })).toBeTruthy();
+    }
+    fireEvent.change(input, { target: { value: "flows" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    const tab = await screen.findByRole("tab", { name: /^Savings and transfers/, selected: true });
+    expect(tab).toBeTruthy();
+    const main = screen.getByRole("navigation", { name: "Main" });
+    expect(within(main).getByRole("link", { current: "page" })).toBe(
+      within(main).getByRole("link", { name: "Edit plan" }),
+    );
   });
 });
 

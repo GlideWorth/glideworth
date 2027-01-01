@@ -182,7 +182,7 @@ export function FlowsSection({ onOpen }: { onOpen: (id: string) => void }) {
         eyebrow="Where surplus goes, in order"
         title={
           <span className="flex items-center gap-1">
-            Flows{" "}
+            Savings and transfers{" "}
             <HelpTip>
               Each year, income minus spending, debt payments and tax is the surplus. It fills these
               from the top. Drag to change priority.

@@ -262,13 +262,13 @@ describe("Dashboard in Simple view", () => {
         .getAllByRole("link")
         .map((a) => a.getAttribute("href")),
     ).toEqual(["/plans/active", "/finances"]);
-    expect(within(next).getByText("Change your plan")).toBeTruthy();
-    expect(within(next).getByText("Update what you have")).toBeTruthy();
+    expect(within(next).getByText("Edit plan")).toBeTruthy();
+    expect(within(next).getByText("Current finances")).toBeTruthy();
     // Kept cards, with plain labels.
     expect(screen.getByText("Upcoming milestones")).toBeTruthy();
     expect(screen.getByText("Things to check")).toBeTruthy();
     expect(screen.getByText("Worth a look")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Ideas and checks/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Insights/ })).toBeTruthy();
   });
 
   it("leads with when the money runs short for a plan with a shortfall", async () => {

@@ -99,7 +99,7 @@ export function PlanSwitcher({ className }: { className?: string }) {
               to="/plans"
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none data-[highlighted]:bg-surface-2"
             >
-              <ListTree className="size-3.5 text-ink-3" /> Manage plans
+              <ListTree className="size-3.5 text-ink-3" /> My plans
             </Link>
           </M.Item>
           {plan ? (
@@ -109,7 +109,7 @@ export function PlanSwitcher({ className }: { className?: string }) {
                 params={{ planId: plan.id }}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none data-[highlighted]:bg-surface-2"
               >
-                <SlidersHorizontal className="size-3.5 text-ink-3" /> Edit {plan.name}
+                <SlidersHorizontal className="size-3.5 text-ink-3" /> Edit plan
               </Link>
             </M.Item>
           ) : null}

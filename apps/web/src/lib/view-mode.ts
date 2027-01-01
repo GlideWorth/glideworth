@@ -1,20 +1,17 @@
 /**
- * Simple / Detailed view. Simple shows the essentials with plainer labels; Detailed is every page and
- * setting. The choice only changes what is shown: plan data is never changed or hidden by it, and every
- * page still opens from a direct link.
+ * Simple folds secondary details. Both views have the same pages and editor sections.
  *
  * Stored with the person's own preferences (`viewMode`, per account on hosted, per instance user on
  * self-hosted; see preferences.ts). Not chosen yet = Detailed, so people who used Glideworth before the
  * choice existed see no change. New people choose on the welcome screen, where Simple is preselected.
  */
-import type { ViewMode } from "../components/layout/nav";
 import { usePreferences, useUpdatePreferences } from "./preferences";
 
-export type { ViewMode };
+export type ViewMode = "simple" | "detailed";
 
 export const VIEW_MODES: { value: ViewMode; label: string; hint: string }[] = [
-  { value: "simple", label: "Simple", hint: "Simple: the essentials." },
-  { value: "detailed", label: "Detailed", hint: "Detailed: every page and setting." },
+  { value: "simple", label: "Simple", hint: "Show essentials first. Expand details as needed." },
+  { value: "detailed", label: "Detailed", hint: "Show more charts, tables and controls up front." },
 ];
 
 /** The view in effect for a stored preference (absent = Detailed). */

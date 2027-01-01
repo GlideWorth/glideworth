@@ -28,11 +28,11 @@ export function AppearanceSection() {
       </SectionIntro>
       <SettingsGroup
         title="How much to show"
-        description="Only changes which pages and settings are listed. Your plans and numbers stay exactly the same, and you can switch back at any time (also from the sidebar)."
+        description="Both views have the same pages and settings. You can switch here or in the sidebar without changing your plans or numbers."
       >
         <SettingRow
           label="View"
-          hint="Simple: the essentials. Detailed: every page and setting."
+          hint="Simple shows essentials first. Detailed shows more charts, tables and controls up front."
           where="server"
         >
           <Segmented

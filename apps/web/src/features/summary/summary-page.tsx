@@ -4,5 +4,5 @@ import { lazyPage } from "../../components/charts/lazy-page";
 export const SummaryPage = lazyPage(
   () => import("./partner-summary-view"),
   "PartnerSummaryView",
-  "Summary",
+  "Plan in brief",
 );

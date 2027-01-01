@@ -127,7 +127,7 @@ export function PartnerSummaryView() {
       <style>{PRINT_CSS}</style>
       <div className="summary-noprint flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 shadow-card">
         <span className="text-[12.5px] text-ink-2">
-          One page in plain words. Every number comes from the plan's own results.
+          <strong>Plan in brief</strong> · Every number comes from the plan's own results.
         </span>
         <Button size="sm" variant="primary" onClick={print} disabled={!s}>
           <Printer /> Print / PDF

@@ -415,7 +415,7 @@ export function EstateView() {
   const { plan, doc, result, isLoading, error, index, basis } = useAnalysis();
   return (
     <Page
-      title="Estate and legacy"
+      title="Estate"
       description={
         plan
           ? `What “${plan.name}” leaves behind if the last survivor died in each year: estate tax, costs and what reaches your heirs.`

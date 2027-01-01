@@ -148,9 +148,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
       title="Contributions"
       description={
         plan
-          ? simple
-            ? `How much you save into this account is set in each plan. Showing “${plan.name}”.`
-            : `Saving into this account is planned per plan, as Flows. Showing “${plan.name}”.`
+          ? `How much you save into this account is set in each plan. Showing “${plan.name}”.`
           : "Create a plan to add contributions."
       }
     >
@@ -198,9 +196,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
               );
               toast({
                 title: `Contribution added to “${plan.name}”`,
-                description: simple
-                  ? "Set the amount in the plan, under Savings and transfers."
-                  : "Fine-tune the amount in the plan’s Flows.",
+                description: "Set the amount in the plan, under Savings and transfers.",
               });
             }}
           >
@@ -212,7 +208,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
               params={{ planId: plan.id }}
               onClick={() => setIntent({ kind: "section", section: "flows" })}
             >
-              {simple ? "Open Savings and transfers" : "Open Flows"}
+              Open Savings and transfers
             </Link>
           </Button>
         </div>

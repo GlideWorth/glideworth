@@ -109,7 +109,7 @@ export function NotFound() {
           <Link to="/">Go to the dashboard</Link>
         </Button>
         <Button asChild>
-          <Link to="/plans">All plans</Link>
+          <Link to="/plans">My plans</Link>
         </Button>
       </div>
     </div>

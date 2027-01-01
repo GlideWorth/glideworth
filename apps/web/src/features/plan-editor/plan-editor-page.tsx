@@ -23,7 +23,7 @@ import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { isDemo } from "../../lib/demo";
 import { formatMonth } from "../../lib/format";
-import { useViewMode } from "../../lib/view-mode";
+import { LG, useMediaQuery } from "../../lib/use-media";
 import { useFormat } from "../../lib/workspace";
 import { useUi } from "../../stores/ui";
 import { PlanDetailsFields } from "../plans/plans-page";
@@ -54,7 +54,6 @@ import {
   SECTION_OF_ITEM,
   SECTIONS,
   type SectionId,
-  SIMPLE_LABELS,
   useConsumeIntent,
 } from "./state/intent";
 import { timeContext } from "./state/resolve";
@@ -92,20 +91,20 @@ function PlanEditor() {
   }, [currentId, setActive]);
   if (!ready)
     return (
-      <Page title="Plan editor">
+      <Page title="Edit plan">
         <div className="h-64 animate-pulse rounded-xl bg-surface-2" />
       </Page>
     );
   if (!plan)
     return (
-      <Page title="Plan editor">
+      <Page title="Edit plan">
         <Card>
           <EmptyState
             icon={ListTree}
             title={planId ? "This plan no longer exists" : "No plan to edit yet"}
             action={
               <Button variant="primary" asChild>
-                <Link to="/plans">Go to plans</Link>
+                <Link to="/plans">My plans</Link>
               </Button>
             }
           >
@@ -150,12 +149,7 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
     return () => ro.disconnect();
   }, []);
   const [section, setSection] = useState<SectionId>("income");
-  const view = useViewMode().mode;
-  // Simple lists every section, with a plainer label where the usual one is jargon.
-  const nav =
-    view === "simple"
-      ? NAV.map((s) => ({ id: s.id, label: SIMPLE_LABELS.get(s.id) ?? s.label }))
-      : NAV;
+  const vertical = useMediaQuery(LG);
   const [open, setOpen] = useState<Open>(null);
   const [timelineCollapsed, setTimelineCollapsed] = useState(false);
   const addEvent = useAddEvent();
@@ -235,6 +229,7 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
   return (
     <ScopeProvider value={scope}>
       <Page
+        eyebrow="Edit plan"
         title={plan.name}
         description={
           <span className="flex flex-wrap items-center gap-1.5">
@@ -304,19 +299,19 @@ function PlanEditorBody({ plan }: { plan: PlanT }) {
           <T.Root
             value={section}
             onValueChange={(v) => setSection(v as SectionId)}
-            orientation="vertical"
-            className="grid min-w-0 items-start gap-4 lg:grid-cols-[168px_minmax(0,1fr)]"
+            orientation={vertical ? "vertical" : "horizontal"}
+            className="grid min-w-0 items-start gap-4 lg:grid-cols-[196px_minmax(0,1fr)]"
           >
             <T.List
               aria-label="Plan sections"
               className="-mx-1 flex gap-0.5 overflow-x-auto px-1 pb-1 lg:sticky lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
               style={{ top: pinnedHeight + 12 }}
             >
-              {nav.map((s) => (
+              {NAV.map((s) => (
                 <T.Trigger
                   key={s.id}
                   value={s.id}
-                  className="shrink-0 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium whitespace-nowrap pointer-coarse:min-h-11 text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-card"
+                  className="shrink-0 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium whitespace-nowrap lg:whitespace-normal pointer-coarse:min-h-11 text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-card"
                 >
                   <span className="flex items-center justify-between gap-2">
                     {s.label}

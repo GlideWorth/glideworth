@@ -197,7 +197,7 @@ export function ReportView() {
       {result && plan && doc && last ? (
         <>
           <header className="report-block flex flex-col gap-1">
-            <div className="eyebrow">Glideworth plan report</div>
+            <div className="eyebrow">Full report</div>
             <h1 className="display text-[30px] leading-tight font-semibold">{plan.name}</h1>
             <div className="text-[13px] text-ink-2">
               {doc.household.name} · prepared {generated} ·{" "}

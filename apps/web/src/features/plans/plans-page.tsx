@@ -105,7 +105,7 @@ function PlansContent() {
   const keys = (plans ?? []).map((p) => planKey(p.id));
   return (
     <Page
-      title="Plans"
+      title="My plans"
       description="Scenarios built on top of your current finances. Compare them, branch them, keep the one you live by as the main plan."
       actions={
         <div className="flex flex-wrap items-center gap-2">

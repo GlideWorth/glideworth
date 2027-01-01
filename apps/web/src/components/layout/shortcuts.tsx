@@ -10,22 +10,11 @@ import { Fragment, useEffect, useRef } from "react";
 import { useUi } from "../../stores/ui";
 import { recordSnapshot, toggleBasis, toggleHideAmounts, toggleTheme } from "../command/actions";
 import { Kbd, modKey } from "../ui/kbd";
+import { NAV_PAGES } from "./nav";
 
-export const GO_TO: { key: string; to: string; label: string }[] = [
-  { key: "d", to: "/", label: "Dashboard" },
-  { key: "f", to: "/finances", label: "Current finances" },
-  { key: "h", to: "/progress", label: "Progress (history)" },
-  { key: "p", to: "/plans", label: "Plans" },
-  { key: "e", to: "/plans/active", label: "Plan editor" },
-  { key: "r", to: "/results", label: "Results" },
-  { key: "c", to: "/chance", label: "Chance of success" },
-  { key: "o", to: "/cashflow", label: "Cash flow" },
-  { key: "t", to: "/taxes", label: "Taxes" },
-  { key: "m", to: "/compare", label: "Compare" },
-  { key: "i", to: "/insights", label: "Insights" },
-  { key: "x", to: "/import", label: "Import & export" },
-  { key: "s", to: "/settings", label: "Settings" },
-];
+export const GO_TO = NAV_PAGES.flatMap(({ shortcut, to, label }) =>
+  shortcut ? [{ key: shortcut, to, label }] : [],
+);
 
 interface ShortcutGroup {
   title: string;

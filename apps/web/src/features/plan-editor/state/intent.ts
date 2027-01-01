@@ -1,5 +1,5 @@
 /**
- * Cross-page intents: "open the plan editor on Flows", "add an ISA" from the command palette or
+ * Cross-page intents: "open the plan editor on Savings and transfers", "add an ISA" from the command palette or
  * a link on another page. The target page consumes the intent once on mount.
  */
 import type {
@@ -18,7 +18,7 @@ export const SECTIONS = [
   { id: "milestones", label: "Milestones" },
   { id: "income", label: "Income" },
   { id: "expenses", label: "Expenses" },
-  { id: "flows", label: "Flows" },
+  { id: "flows", label: "Savings and transfers" },
   { id: "accounts", label: "Accounts" },
   { id: "assets", label: "Property & debts" },
   { id: "withdrawals", label: "Withdrawals" },
@@ -29,15 +29,6 @@ export const SECTIONS = [
   { id: "details", label: "Plan details" },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]["id"];
-
-/**
- * Plainer labels Simple view uses for plan-editor sections whose usual label is jargon. Both views
- * list every section in the same order.
- */
-export const SIMPLE_LABELS: ReadonlyMap<SectionId, string> = new Map<SectionId, string>([
-  ["expenses", "Spending"],
-  ["flows", "Savings and transfers"],
-]);
 
 export type Intent =
   | { kind: "section"; section: SectionId }

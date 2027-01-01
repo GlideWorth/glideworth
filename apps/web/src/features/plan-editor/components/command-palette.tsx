@@ -141,7 +141,7 @@ export function CommandPalette() {
     for (const p of plans ?? [])
       out.push({
         id: `plan:${p.id}`,
-        group: "Plans",
+        group: "My plans",
         label: p.name,
         hint: p.isMain ? "Main plan" : p.status === "archived" ? "Archived" : undefined,
         icon: ListTree,
@@ -169,8 +169,9 @@ export function CommandPalette() {
         id: `sec:${s.id}`,
         group: "Plan sections",
         label: s.label,
+        hint: "Edit plan",
         icon: SlidersHorizontal,
-        keywords: "go section edit",
+        keywords: `go section edit ${s.id} ${s.id === "expenses" ? "spending" : ""}`,
         run: () => toPlan({ kind: "section", section: s.id }),
       });
     for (const t of incomeTypeMenu(country).home)
@@ -271,20 +272,6 @@ export function CommandPalette() {
       run: () => toFinances({ kind: "edit-household" }),
     });
     out.push({
-      id: "go-fin",
-      group: "Go to",
-      label: "Current finances",
-      icon: Wallet,
-      run: () => void navigate({ to: "/finances" }),
-    });
-    out.push({
-      id: "go-plans",
-      group: "Go to",
-      label: "All plans",
-      icon: ListTree,
-      run: () => void navigate({ to: "/plans" }),
-    });
-    out.push({
       id: "go-new",
       group: "Go to",
       label: "New plan…",
@@ -294,20 +281,6 @@ export function CommandPalette() {
         setIntent({ kind: "new-plan" });
         void navigate({ to: "/plans" });
       },
-    });
-    out.push({
-      id: "go-results",
-      group: "Go to",
-      label: "Results",
-      icon: ArrowRight,
-      run: () => void navigate({ to: "/results" }),
-    });
-    out.push({
-      id: "go-dash",
-      group: "Go to",
-      label: "Dashboard",
-      icon: ArrowRight,
-      run: () => void navigate({ to: "/" }),
     });
     out.push({
       id: "undo",
@@ -366,6 +339,7 @@ export function CommandPalette() {
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- the palette exists to be typed into
               autoFocus
               role="combobox"
+              aria-label="Search pages, plans and actions"
               aria-expanded="true"
               aria-controls="glideworth-palette-list"
               aria-activedescendant={results[sel] ? `cmd-${results[sel]!.id}` : undefined}
@@ -425,7 +399,7 @@ export function CommandPalette() {
                     />
                     <span className="min-w-0 flex-1 truncate">
                       <PrivateText>{c.label}</PrivateText>
-                    </span>
+                    </span>{" "}
                     {c.hint ? (
                       <span
                         className={cn(

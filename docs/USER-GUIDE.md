@@ -81,7 +81,7 @@ while one set on a date or an age shows its month ("Retirement Mar 2041"). Curre
 loan out month by month, can give the month within that year ("paid off Oct 2045"). Ages at a milestone are
 whole years on the day it is reached, the same on every page.
 
-**One figure on every page.** The dashboard, Plan in brief, the report and Compare show the same chance of
+**One figure on every page.** The dashboard, Plan in brief, Full report and Compare plans show the same chance of
 success: your latest run on the plan as it is now (or the last check-in's, when you have not run it since).
 The dashboard's "Things to check" and Insights' "Checks on your inputs" run the same checks, and Plan in brief
 lists the most important of them among its risks.
@@ -108,7 +108,20 @@ the plan. Prefer today's money when you think about whether you can afford a lif
 2060 is not a pound today. Be careful when you type "£2,000 a month": the frequency matters as much as the
 number.
 
-**Simple and Detailed view.** Glideworth has two views, and both list every page and setting in the same place.
+**Finding a page.** The sidebar and the phone menu use the same groups in Simple and Detailed.
+On a phone, tap **More** to open the full menu.
+
+- **Overview** includes Dashboard and Progress.
+- **Planning** includes Current finances, My plans and Edit plan. Open **My plans** to create or branch
+  a plan. **Edit plan** opens the active plan.
+- **Projections** includes Results, Cash flow, Taxes and Estate.
+- **Analysis** includes Chance of success, Compare plans, Insights and Custom charts.
+- **Reports** includes Plan in brief and Full report.
+
+**Import & export** and **Settings** stay at the bottom. Press **Cmd+K** or **Ctrl+K** to search for
+a page or an editor section. Older names such as “Plan editor” and “Flows” still work in search.
+
+**Simple and Detailed view.** Both views list the same pages, editor sections and settings in the same order.
 **Simple** uses plain words and keeps busy pages short: a page that could overwhelm leads with a sentence or two
 that answers its question and its one key chart, and folds the rest (extra charts, controls and big tables)
 under **Show details**. Nothing is out of reach; it is one click further. **Detailed** shows everything at once,
@@ -129,18 +142,18 @@ What each page leads with:
   withdrawals by account type.
 - **Taxes**: the tax you pay over the plan and as a share of your income, then tax by type each year. Details:
   rates, bands, the year inspector, the lifetime table and the sources.
-- **Compare**: how much more or less each plan ends with than the first one, and when you stop working in each,
+- **Compare plans**: how much more or less each plan ends with than the first one, and when you stop working in each,
   then the chart. Details: every figure side by side, what differs and where the difference comes from.
-- **Estate and legacy**: what would reach your heirs at the year on the slider, then the chart. Details: tax,
+- **Estate**: what would reach your heirs at the year on the slider, then the chart. Details: tax,
   what the estate is made of, the year inspector and who gets what.
 - **Chance of success**: the gauge and how the replays end. Details: the method and settings, the spread of
   outcomes, single replays, failures and every trial.
-- **Ideas and checks**: why the plan works, checks on your inputs and the goal-seek solvers. Details: tax
+- **Insights**: why the plan works, checks on your inputs and the goal-seek solvers. Details: tax
   strategy, Roth conversions, other ways to run the plan, scenarios, survivor, sensitivity and guardrails.
 - **Custom charts**: tick what to draw and see it. Details: chart style, today's or future money, and axes.
 
-Report and Import & export look the same in both views (Report uses plainer wording in Simple). The plan editor
-lists every section in both views; Simple calls Expenses "Spending" and Flows "Savings and transfers".
+Full report uses plainer wording in Simple. In both views, open **Edit plan → Expenses** for spending
+and **Edit plan → Savings and transfers** to decide where surplus income goes.
 
 **Results in Simple view.** The Results page opens with one sentence on whether every year's spending is covered
 (or the year the money runs short), then a single line of what you have over time, the same chart as the plan
@@ -164,13 +177,13 @@ couple, "until Jordan is 94"), or the year the money runs short. Under it are th
 (net worth today, and how much it has moved since you last recorded it), **Stop working** (the year, and how many
 years away) and **Chance it lasts** (with **Run it** until it has been run). The chart is the same single line as
 Simple Results, with **Show what it's made of** to see the breakdown by account type. Then come two next steps,
-**Change your plan** and **Update what you have**, the check-in card, upcoming milestones and things to check.
+**Edit plan** and **Current finances**, the check-in card, upcoming milestones and things to check.
 Financial independence, Withdrawal rate, Spending in a year, the Coast FI line, Assets & liabilities, Plans and
 Quick actions are in Detailed. **Financial independence** is when work becomes optional: the earlier of the year your
 savings reach your financial-independence milestone (say, 25 times spending) and the year work stops in a plan
 whose money then lasts to the end. A fully funded plan always has a date, even if the 25× target is never met,
 because pensions and benefits can cover part of the spending. When there is no date, the tile says why ("Money runs
-short in 2061", "Work continues to 2080"). Compare, the report and check-ins show the same year. Simple's dashboard layout is fixed, so **Customise** appears only in Detailed, and
+short in 2061", "Work continues to 2080"). Compare plans, Full report and check-ins show the same year. Simple's dashboard layout is fixed, so **Customise** appears only in Detailed, and
 what you choose there is kept as it is when you switch.
 
 **Before creating your plan.** Guided setup skips empty investment and pension accounts unless you choose to keep them.
@@ -212,7 +225,7 @@ interest and repayments; the lender's country, when payments start and what pays
 folded. Property shows its details and mortgage; how its value changes, running costs, rent, selling and notes
 are folded.
 
-**Loan payments under Spending.** The plan editor's Spending section also lists the mortgage and loan payments
+**Loan payments under Expenses.** The plan editor's Expenses section also lists the mortgage and loan payments
 from Current finances (a property's loan, a credit card, a student loan and so on), below your expenses, with
 when each one ends ("until 2045") or "does not pay it off" when the payment never clears the balance. You do not
 enter them as expenses: the projection pays them from the property or debt itself. They are read-only here; the
@@ -238,7 +251,7 @@ figures at the top convert each such item to your household currency with your e
 projection does. An item whose currency has no exchange rate yet is left out of that figure, and the figure says
 so ("€9,000 is not included: EUR has no exchange rate to USD"); add the rate on Current finances.
 
-**The plan editor's chart and timeline.** At the top of the plan editor ("Your plan" in Simple view) a chart
+**The plan editor's chart and timeline.** At the top of **Edit plan**, a chart
 shows what you have over time, and the timeline of your milestones, income, spending and saving sits right under
 it on the same time axis: a bar that ends in 2035 lines up with 2035 on the chart. The chart stays pinned at the
 top while you scroll through the sections below, so you can watch it as you edit. Point at the chart (or click it
@@ -251,7 +264,7 @@ In the timeline each row has one colour (income, spending, saving) and the item'
 thicker bar is a larger yearly amount compared with the other items in its row. Anything that lasts a year or less,
 and single payments, appear as labelled dots in the **One-offs** row. Identical items that follow each other (same
 name and amount) are drawn as one bar; clicking it opens the part you clicked. Saving bars show their place in the
-saving order (#1, #2, …) while the Flows section is open, where that order is set. When a plan has amounts in more
+saving order (#1, #2, …) while the **Savings and transfers** section is open. When a plan has amounts in more
 than one currency, every amount names its currency by its code (AED 5,000/mo, GBP 7,600/yr); amounts are never
 converted on the timeline.
 
@@ -298,11 +311,11 @@ same steps in the web app, or use the API/MCP calls shown.
 1. **Check your finances** (Current finances). Account types matter: an ISA is tax-free, a SIPP is taxed as
    income when drawn (with a quarter tax-free), a GIA pays capital gains and dividend tax. Set realistic
    balances; update them whenever you like (Progress, **Update balances**, records a snapshot).
-2. **Choose how taxes are calculated** (Plan editor, Taxes). The default is a single flat rate per kind of
+2. **Choose how taxes are calculated** (Edit plan → Taxes). The default is a single flat rate per kind of
    income, which is simple but crude. For UK rules choose **estimate** with country United Kingdom: income
    tax and National Insurance by band, the personal allowance and its taper, dividend and savings allowances,
    capital gains tax, ISA and pension allowances, and the State Pension.
-3. **Choose the market history** (Chance of success, Settings, or the Plan editor's Monte Carlo settings). The
+3. **Choose the market history** (Chance of success, Settings, or Edit plan → Chance of success). The
    default is US history since 1928, adjusted so its average returns match your plan's assumptions (see the
    limits below). **UK since 1983** uses UK inflation, gilts and Bank Rate with
    US shares in sterling; it is short and more optimistic than long UK history. See the limits below.
@@ -317,7 +330,7 @@ same steps in the web app, or use the API/MCP calls shown.
    could spend instead of today's £31,600 (about £36,100 on the sample), and offers the change.
 7. **Ask "can I retire earlier?"**. The earliest-retirement solver gives a month and an age (for Sam, about
    56 and a half at 85%). To explore it safely, make a **branch** ("Retire three years earlier"): the main plan
-   is untouched, and **Compare** shows both side by side.
+   is untouched, and **Compare plans** shows both side by side.
 8. **Look for mistakes** (Insights, audit). The audit flags things like "nothing pays for care costs in your
    80s" or a very high early withdrawal rate, and offers a fix you can preview before applying.
 9. **Save what you decide** as a new plan version or branch; undo is always one step back through the history.
@@ -492,14 +505,14 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
 - The settings say which market paths are used in one line: "Market paths: Historical, random start years
   (default)". The other methods (every start year once, block bootstrap, random returns from a normal
   distribution) are under **Advanced**, which is closed unless you open it, both on the Chance of success page
-  and in the Plan editor's Chance of success settings. A plan that already uses another method keeps it, and the
+  and under Edit plan → Chance of success. A plan that already uses another method keeps it, and the
   line names it. The API and MCP offer every method as before.
 - Only the market varies (and, if you switch it on, exchange rates: Chance of success → Settings →
   Exchange-rate risk, a yearly volatility per foreign currency, about 8–10% is typical). Your income,
   spending, tax rules and dates are the plan's, in every trial.
 - A chance of success belongs to the plan **and** your Current finances as they were when it ran. After you
   change a balance, a person, an exchange rate or anything else in Current finances, the figure is marked
-  "Out of date" (on the dashboard, Chance of success, Compare and the report) and a fresh run starts in the
+  "Out of date" (on the dashboard, Chance of success, Compare plans and Full report) and a fresh run starts in the
   background with the same trials and seed; it replaces the old figure when it finishes. A check-in's figure
   is marked the same way when your finances changed after the check-in.
 - The **Historical data set** and **Returns** pickers stay in view. What the chosen history is, where it comes
@@ -513,7 +526,7 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
 
 ### Spending guardrails
 
-Plan editor → Withdrawals → **Risk-based guardrails** cuts or raises flexible spending when the plan drifts
+Edit plan → Withdrawals → **Risk-based guardrails** cuts or raises flexible spending when the plan drifts
 off track. Switching **Use guardrails** on works out, in the background, when that should happen: it runs the
 chance of success for your plan and turns your guardrails (for example 70% and 95%) into two withdrawal
 rates, shown on the card: "Spending is cut when withdrawals go above 8.1% of your investments in a year, and
@@ -634,7 +647,7 @@ Where to find it in the app:
   bought it and past valuations (the UK taxes non-residents only on the gain since April 2015 for homes when you
   give that value). A salary in the UAE can carry the **end-of-service gratuity** (service start, basic-wage
   share). A pension can be marked as a government pension.
-- **Plan editor → Taxes**: with tax estimation on and something abroad, a switch turns the cross-border rules on
+- **Edit plan → Taxes**: with tax estimation on and something abroad, a switch turns the cross-border rules on
   or off.
 - **Taxes**: for a plan with something abroad, what the estimate leaves out comes first, then tax by country and
   reason for the whole plan and the selected year, relief shown as its own negative column so you can see nothing

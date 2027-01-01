@@ -106,7 +106,7 @@ export function SimpleDashboard(p: SimpleDashboardProps) {
           onSelectYear={setSelected}
           more={
             <Link to="/results" className="font-medium text-accent hover:underline">
-              Year by year
+              Results
             </Link>
           }
         />
@@ -122,12 +122,12 @@ export function SimpleDashboard(p: SimpleDashboardProps) {
       <nav aria-label="Next steps" className="grid gap-3 sm:grid-cols-2">
         <NextStep
           to="/plans/active"
-          title="Change your plan"
+          title="Edit plan"
           note="Spend less, work longer or save more, and see what moves."
         />
         <NextStep
           to="/finances"
-          title="Update what you have"
+          title="Current finances"
           note={
             doc?.finances.asOf
               ? `Balances last updated ${formatMonth(doc.finances.asOf, f.locale)}.`

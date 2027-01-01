@@ -295,7 +295,7 @@ function Comparison({
 
   return (
     <Page
-      title="Compare"
+      title="Compare plans"
       description="Two to four plans, branches or what-ifs side by side, in today's or future money."
     >
       {!doc ? <ChartLoading /> : null}

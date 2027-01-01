@@ -245,7 +245,7 @@ function ViewChoice({ value, onChange }: { value: ViewMode; onChange: (v: ViewMo
   return (
     <fieldset className="mb-6 max-w-[640px]">
       <legend className="text-[13px] font-semibold text-ink">
-        How much of the app do you want to see?
+        How much detail do you want to see?
       </legend>
       <p className="mt-0.5 text-[12.5px] text-ink-3">
         You can change this at any time in the sidebar or in Settings. It never changes your plan.
@@ -270,9 +270,7 @@ function ViewChoice({ value, onChange }: { value: ViewMode; onChange: (v: ViewMo
             />
             <span>
               <span className="font-semibold text-ink">{m.label}</span>
-              <span className="block text-ink-2">
-                {m.value === "simple" ? "The essentials." : "Every page and setting."}
-              </span>
+              <span className="block text-ink-2">{m.hint}</span>
             </span>
           </label>
         ))}

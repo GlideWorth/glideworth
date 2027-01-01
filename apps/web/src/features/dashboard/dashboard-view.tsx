@@ -779,7 +779,7 @@ export function DashboardView() {
                   actions={
                     <Button size="sm" variant="ghost" asChild>
                       <Link to="/compare">
-                        Compare <ArrowRight />
+                        Compare plans <ArrowRight />
                       </Link>
                     </Button>
                   }
@@ -809,7 +809,7 @@ export function DashboardView() {
                   Solve & stress-test
                 </Quick>
                 <Quick to="/reports" icon={<Printer />}>
-                  Print plan report
+                  Full report
                 </Quick>
               </CardBody>
             </Card>

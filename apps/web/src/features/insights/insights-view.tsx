@@ -1203,7 +1203,7 @@ export function InsightsView() {
   const simple = details.simple;
   return (
     <Page
-      title={simple ? "Ideas and checks" : "Insights"}
+      title="Insights"
       description={
         simple
           ? "Why the plan works or falls short, checks on what you entered, and the numbers you would need to change."

@@ -83,7 +83,7 @@ describe("account form", () => {
     for (const name of ["Name", "Type", "Owner", "Currency", "Balance", "Provider", "Cost basis"])
       expect(field(name), name).not.toBeNull();
     expect(screen.queryByRole("button", { name: /More options/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /Open Flows/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Open Savings and transfers/ })).toBeTruthy();
   });
 });
 

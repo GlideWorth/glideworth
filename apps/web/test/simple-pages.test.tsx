@@ -167,12 +167,12 @@ const PAGES: {
     detail: "Effective and marginal rate",
   },
   {
-    name: "Compare",
+    name: "Compare plans",
     load: () => import("../src/features/compare/compare-page").then((m) => m.CompareView),
     detail: "Metrics and differences",
   },
   {
-    name: "Estate and legacy",
+    name: "Estate",
     load: () => import("../src/features/estate/estate-page").then((m) => m.EstateView),
     detail: "What passes to whom",
   },
@@ -182,7 +182,7 @@ const PAGES: {
     detail: /Method/,
   },
   {
-    name: "Ideas and checks",
+    name: "Insights",
     load: () => import("../src/features/insights/insights-view").then((m) => m.InsightsView),
     detail: /How do drawdown and tax strategies compare/,
   },
@@ -192,6 +192,7 @@ describe("simplified pages", () => {
   for (const page of PAGES) {
     it(`${page.name}: Simple leads with a summary and reveals the details on click`, async () => {
       await mount("simple", page.load);
+      expect(await screen.findByRole("heading", { level: 1, name: page.name })).toBeTruthy();
       const button = await screen.findByRole("button", { name: /Show details/ });
       expect(button.getAttribute("aria-expanded")).toBe("false");
       expect(screen.queryByText(page.detail)).toBeNull();
@@ -204,6 +205,7 @@ describe("simplified pages", () => {
 
     it(`${page.name}: Detailed shows everything with no Show details button`, async () => {
       await mount("detailed", page.load);
+      expect(await screen.findByRole("heading", { level: 1, name: page.name })).toBeTruthy();
       await waitFor(() => expect(screen.getAllByText(page.detail).length).toBeGreaterThan(0));
       expect(screen.queryByRole("button", { name: /Show details|Hide details/ })).toBeNull();
       expect(screen.queryByRole("region", { name: "In short" })).toBeNull();
@@ -212,7 +214,7 @@ describe("simplified pages", () => {
 
   it("leads with one plain sentence where there is an answer to give", async () => {
     for (const page of PAGES.filter((p) =>
-      ["Progress", "Cash flow", "Taxes", "Compare", "Estate and legacy"].includes(p.name),
+      ["Progress", "Cash flow", "Taxes", "Compare plans", "Estate"].includes(p.name),
     )) {
       await mount("simple", page.load);
       expect((await screen.findByRole("region", { name: "In short" })).textContent).toMatch(/\$/);
@@ -238,7 +240,7 @@ describe("simplified pages", () => {
 
   it("remembers an opened page, and only that page", async () => {
     const taxes = PAGES.find((p) => p.name === "Taxes")!;
-    const estate = PAGES.find((p) => p.name === "Estate and legacy")!;
+    const estate = PAGES.find((p) => p.name === "Estate")!;
     await mount("simple", taxes.load);
     fireEvent.click(screen.getByRole("button", { name: /Show details/ }));
     expect(JSON.parse(localStorage.getItem("glideworth.simple-details")!)).toEqual({ taxes: true });
@@ -290,7 +292,7 @@ describe("plain words in Simple view", () => {
   });
 });
 
-describe("Compare", () => {
+describe("Compare plans", () => {
   const load = () => import("../src/features/compare/compare-page").then((m) => m.CompareView);
   it("keeps a chosen baseline across remounts and active plan changes, scoped to the household", async () => {
     await mount("detailed", load);

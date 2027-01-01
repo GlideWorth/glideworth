@@ -74,7 +74,7 @@ export function ChecksCard({
         actions={
           <Button size="sm" variant="ghost" asChild>
             <Link to="/insights">
-              {simple ? "Ideas and checks" : "Insights"} <ArrowRight />
+              Insights <ArrowRight />
             </Link>
           </Button>
         }

@@ -27,6 +27,8 @@ interface Stop {
   body: string;
 }
 
+const menuAnchors = ['[data-tour="menu-button"]', '[data-tour="bottom-nav-more"]'];
+
 export const TOUR: Stop[] = [
   {
     id: "welcome",
@@ -37,28 +39,32 @@ export const TOUR: Stop[] = [
   {
     id: "overview",
     anchors: ['[data-tour="nav-Overview"]', '[data-tour="bottom-nav"]'],
-    title: "Overview: where you stand",
-    body: "The dashboard, your current finances (accounts, property, debts) and Progress, your real net-worth history.",
+    title: "Overview",
+    body: "Start on the Dashboard for a snapshot of your plan. Progress tracks how your actual net worth changes over time.",
   },
   {
     id: "planning",
-    anchors: [
-      '[data-tour="nav-Planning"]',
-      '[data-tour="menu-button"]',
-      '[data-tour="bottom-nav-more"]',
-    ],
-    title: "Planning: what happens next",
-    body: "Plans hold income, spending, milestones and savings flows. Branch a plan to explore a what-if without touching the original.",
+    anchors: ['[data-tour="nav-Planning"]', ...menuAnchors],
+    title: "Planning",
+    body: "Update balances in Current finances. Open My plans to create or branch a plan, then use Edit plan to change income, expenses and savings.",
+  },
+  {
+    id: "projections",
+    anchors: ['[data-tour="nav-Projections"]', ...menuAnchors],
+    title: "Projections",
+    body: "Follow your plan year by year in Results. Explore Cash flow, Taxes and Estate to see where the money goes.",
   },
   {
     id: "analysis",
-    anchors: [
-      '[data-tour="nav-Analysis"]',
-      '[data-tour="menu-button"]',
-      '[data-tour="bottom-nav-more"]',
-    ],
-    title: "Analysis: how robust is it",
-    body: "Year-by-year results, chance of success across a thousand markets, cash flow, taxes, side-by-side comparisons and plain-language insights.",
+    anchors: ['[data-tour="nav-Analysis"]', ...menuAnchors],
+    title: "Analysis",
+    body: "Check Chance of success across different markets. Use Compare plans to see tradeoffs, Insights to check inputs and Custom charts to explore the numbers.",
+  },
+  {
+    id: "reports",
+    anchors: ['[data-tour="nav-Reports"]', ...menuAnchors],
+    title: "Reports",
+    body: "Choose Plan in brief for a one-page summary or Full report for charts and year-by-year figures. You can print either one.",
   },
   {
     id: "plan",
@@ -80,13 +86,9 @@ export const TOUR: Stop[] = [
   },
   {
     id: "data",
-    anchors: [
-      '[data-tour="nav-data"]',
-      '[data-tour="menu-button"]',
-      '[data-tour="bottom-nav-more"]',
-    ],
+    anchors: ['[data-tour="nav-data"]', ...menuAnchors],
     title: "Your data, your machine",
-    body: "Import from ProjectionLab or CSV, download a full backup, and connect AI assistants under Settings.",
+    body: "Use Import & export to bring in a file or download a backup. Open Settings to change preferences or connect AI assistants.",
   },
 ];
 
@@ -147,6 +149,10 @@ export function Tour() {
 
   useLayoutEffect(() => {
     if (!stop) return;
+    // On a short screen the last groups can be below the sidebar's own scroll area.
+    const anchor = stop.anchors[0];
+    if (anchor?.startsWith('[data-tour="nav-'))
+      document.querySelector(anchor)?.scrollIntoView?.({ block: "nearest" });
     const measure = () => setRect(stop.anchors.length ? visibleRect(stop.anchors) : null);
     measure();
     window.addEventListener("resize", measure);

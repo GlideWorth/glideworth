@@ -2,8 +2,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NAV, navFor } from "../src/components/layout/nav";
-import { SECTIONS, SIMPLE_LABELS } from "../src/features/plan-editor/state/intent";
+import { FOOTER_NAV, NAV, type NavItem } from "../src/components/layout/nav";
+import { GO_TO } from "../src/components/layout/shortcuts";
+import { TOUR } from "../src/components/layout/tour";
+import { SECTIONS } from "../src/features/plan-editor/state/intent";
 import { SETTINGS_SECTIONS } from "../src/features/settings/sections";
 import { effectiveViewMode } from "../src/lib/view-mode";
 import type { Workspace } from "../src/lib/workspace";
@@ -13,47 +15,98 @@ vi.mock("@tanstack/react-router", async (importOriginal) =>
   (await import("./cloud-helpers")).routerMock(importOriginal as never),
 );
 
-const paths = (mode: "simple" | "detailed") =>
-  navFor(mode).flatMap((g) => g.items.map((i) => i.to));
-
 describe("navigation by view", () => {
-  it("Detailed is exactly today's menu", () => {
-    expect(navFor("detailed")).toBe(NAV);
+  it("groups each destination once, in task order, with utilities in the footer", () => {
+    const links = (items: NavItem[]) => items.map(({ label, to }) => [label, to]);
+    expect(NAV.map(({ group, items }) => [group, links(items)])).toEqual([
+      [
+        "Overview",
+        [
+          ["Dashboard", "/"],
+          ["Progress", "/progress"],
+        ],
+      ],
+      [
+        "Planning",
+        [
+          ["Current finances", "/finances"],
+          ["My plans", "/plans"],
+          ["Edit plan", "/plans/active"],
+        ],
+      ],
+      [
+        "Projections",
+        [
+          ["Results", "/results"],
+          ["Cash flow", "/cashflow"],
+          ["Taxes", "/taxes"],
+          ["Estate", "/estate"],
+        ],
+      ],
+      [
+        "Analysis",
+        [
+          ["Chance of success", "/chance"],
+          ["Compare plans", "/compare"],
+          ["Insights", "/insights"],
+          ["Custom charts", "/builder"],
+        ],
+      ],
+      [
+        "Reports",
+        [
+          ["Plan in brief", "/summary"],
+          ["Full report", "/reports"],
+        ],
+      ],
+    ]);
+    expect(links(FOOTER_NAV)).toEqual([
+      ["Import & export", "/import"],
+      ["Settings", "/settings"],
+    ]);
   });
 
-  // Simple view used to hide Progress, Cash flow, Taxes, Compare, Report, Estate, Custom charts and
-  // Import & export. It now lists every page; overwhelming pages fold their details instead.
-  it("Simple lists every page Detailed lists, in the same groups and order", () => {
-    expect(paths("simple")).toEqual(paths("detailed"));
-    expect(navFor("simple").map((g) => g.group)).toEqual(NAV.map((g) => g.group));
-    for (const hidden of [
-      "/progress",
-      "/cashflow",
-      "/taxes",
-      "/compare",
-      "/reports",
-      "/estate",
-      "/builder",
-    ])
-      expect(paths("simple")).toContain(hidden);
+  it("keeps the existing keys and follows the sidebar in shortcut help and the tour", () => {
+    const pages = [...NAV.flatMap((g) => g.items), ...FOOTER_NAV];
+    expect(GO_TO.map(({ key, to }) => [key, to])).toEqual([
+      ["d", "/"],
+      ["h", "/progress"],
+      ["f", "/finances"],
+      ["p", "/plans"],
+      ["e", "/plans/active"],
+      ["r", "/results"],
+      ["o", "/cashflow"],
+      ["t", "/taxes"],
+      ["c", "/chance"],
+      ["m", "/compare"],
+      ["i", "/insights"],
+      ["x", "/import"],
+      ["s", "/settings"],
+    ]);
+    for (const { label, to } of GO_TO) expect(pages.find((p) => p.to === to)?.label).toBe(label);
+    expect(TOUR.map((s) => s.anchors[0]).filter((a) => a?.startsWith('[data-tour="nav-'))).toEqual([
+      ...NAV.map((g) => `[data-tour="nav-${g.group}"]`),
+      '[data-tour="nav-data"]',
+    ]);
   });
 
-  it("Simple swaps in a plainer label only where one helps", () => {
-    const labels = navFor("simple").flatMap((g) => g.items.map((i) => i.label));
-    expect(labels).toContain("Your plan");
-    expect(labels).toContain("Ideas and checks");
-    expect(labels).toContain("Current finances");
-    expect(labels).not.toContain("Plan editor");
-    const changed = navFor("simple")
-      .flatMap((g) => g.items)
-      .filter((i, k) => i.label !== NAV.flatMap((g) => g.items)[k]!.label);
-    expect(changed.map((i) => i.to)).toEqual(["/plans/active", "/insights"]);
-  });
-
-  it("no settings section or plan-editor section is left out of Simple view", () => {
+  it("keeps all settings and editor sections, including the timeline jump", () => {
     expect(SETTINGS_SECTIONS.some((s) => "simple" in s)).toBe(false);
-    expect([...SIMPLE_LABELS.keys()].every((id) => SECTIONS.some((s) => s.id === id))).toBe(true);
-    expect(SIMPLE_LABELS.get("expenses")).toBe("Spending");
+    expect(SECTIONS.map((s) => s.label)).toEqual([
+      "Timeline",
+      "Milestones",
+      "Income",
+      "Expenses",
+      "Savings and transfers",
+      "Accounts",
+      "Property & debts",
+      "Withdrawals",
+      "Assumptions",
+      "Taxes",
+      "Chance of success",
+      "What-if",
+      "Plan details",
+    ]);
   });
 
   it("someone who has not chosen sees Detailed (existing users keep today's app)", () => {

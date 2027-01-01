@@ -6,13 +6,10 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   BookOpen,
-  ChartArea,
   Ellipsis,
   Eye,
   EyeOff,
   Keyboard,
-  LayoutDashboard,
-  ListTree,
   Menu,
   MessageSquare,
   Moon,
@@ -20,7 +17,6 @@ import {
   PanelLeftOpen,
   Search,
   Sun,
-  Wallet,
   X,
 } from "lucide-react";
 import { Dialog as D, DropdownMenu as M } from "radix-ui";
@@ -52,7 +48,7 @@ import { Tooltip, TooltipProvider } from "../ui/tooltip";
 import { ApiProblemHost } from "./api-problems-host";
 import { AuthGate, Splash } from "./auth-gate";
 import { GlideworthMark, Wordmark } from "./logo";
-import { DATA_NAV, type NavItem, navFor, SETTINGS_NAV } from "./nav";
+import { FOOTER_NAV, NAV, NAV_PAGES, type NavItem } from "./nav";
 
 const ChanceHost = lazy(() =>
   import("../../features/demo/demo-chance-host").then((m) => ({ default: m.ChanceHost })),
@@ -86,6 +82,7 @@ function NavLink({
   const link = (
     <Link
       to={item.to}
+      activeOptions={{ exact: true }}
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
       aria-label={collapsed ? item.label : undefined}
@@ -117,15 +114,22 @@ function NavLink({
 }
 
 function NavGroups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
-  const { mode } = useViewMode();
   return (
     <>
-      {navFor(mode).map((g) => (
-        <div key={g.group} className="flex flex-col gap-0.5" data-tour={`nav-${g.group}`}>
+      {NAV.map((g) => (
+        <div
+          key={g.group}
+          role="group"
+          aria-label={g.group}
+          className="flex shrink-0 flex-col gap-0.5"
+          data-tour={`nav-${g.group}`}
+        >
           {collapsed ? (
             <div className="mx-auto my-1 h-px w-5 bg-border" aria-hidden />
           ) : (
-            <div className="eyebrow px-2.5 pb-1">{g.group}</div>
+            <div aria-hidden className="eyebrow px-2.5 pb-1">
+              {g.group}
+            </div>
           )}
           {g.items.map((i) => (
             <NavLink key={i.to} item={i} collapsed={collapsed} onNavigate={onNavigate} />
@@ -140,7 +144,7 @@ function NavGroups({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?:
 function FooterLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   return (
     <>
-      {[DATA_NAV, SETTINGS_NAV].map((item) => (
+      {FOOTER_NAV.map((item) => (
         <NavLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
       ))}
     </>
@@ -209,7 +213,7 @@ function Sidebar() {
         </Link>
       </div>
       <ViewModeToggle collapsed={collapsed} />
-      <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-2.5 py-2" aria-label="Main">
+      <nav className="flex flex-1 flex-col gap-3 overflow-y-auto px-2.5 py-2" aria-label="Main">
         <NavGroups collapsed={collapsed} />
       </nav>
       <div className="flex flex-col gap-0.5 border-t border-border px-2.5 py-2">
@@ -274,7 +278,7 @@ function NavDrawer() {
           ) : null}
           <ViewModeToggle collapsed={false} />
           <nav
-            className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-2.5 py-2"
+            className="flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-2.5 py-2"
             aria-label="Main"
           >
             <NavGroups collapsed={false} onNavigate={close} />
@@ -293,20 +297,15 @@ function NavDrawer() {
   );
 }
 
-const BOTTOM: NavItem[] = [
-  { to: "/", label: "Home", icon: LayoutDashboard, owner: "h" },
-  { to: "/finances", label: "Finances", icon: Wallet, owner: "g" },
-  { to: "/plans", label: "Plans", icon: ListTree, owner: "g" },
-  { to: "/results", label: "Results", icon: ChartArea, owner: "h" },
-];
+const BOTTOM = NAV_PAGES.filter((item) =>
+  ["/", "/finances", "/plans", "/results"].includes(item.to),
+);
 
 /** Phones: four primary destinations plus "More" (the drawer). */
 function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const setNavOpen = useUi((s) => s.setNavOpen);
-  const inBottom = BOTTOM.some(
-    (b) => isNavActive(b, path) || (b.to === "/plans" && /^\/plans\/.+/.test(path)),
-  );
+  const inBottom = BOTTOM.some((b) => isNavActive(b, path));
   return (
     <nav
       aria-label="Primary"
@@ -316,19 +315,20 @@ function BottomNav() {
     >
       <ul className="grid grid-cols-5">
         {BOTTOM.map((b) => {
-          const active = isNavActive(b, path) || (b.to === "/plans" && /^\/plans\/.+/.test(path));
+          const active = isNavActive(b, path);
           return (
             <li key={b.to}>
               <Link
                 to={b.to}
+                activeOptions={{ exact: true }}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-14 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium",
+                  "flex h-14 flex-col items-center gap-0.5 pt-2 text-[10.5px] font-medium",
                   active ? "text-accent" : "text-ink-3",
                 )}
               >
                 <b.icon className="size-[18px]" aria-hidden />
-                {b.label}
+                <span className="text-center leading-tight">{b.label}</span>
               </Link>
             </li>
           );
@@ -339,7 +339,7 @@ function BottomNav() {
             data-tour="bottom-nav-more"
             onClick={() => setNavOpen(true)}
             className={cn(
-              "flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium",
+              "flex h-14 w-full flex-col items-center gap-0.5 pt-2 text-[10.5px] leading-tight font-medium",
               inBottom ? "text-ink-3" : "text-accent",
             )}
             aria-label="More: all pages"

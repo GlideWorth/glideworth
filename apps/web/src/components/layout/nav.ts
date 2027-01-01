@@ -25,86 +25,110 @@ export interface NavItem {
   icon: LucideIcon;
   /** Workstream that owns the page (docs/WORKPLAN.md). */
   owner: string;
-  /** A plainer label used in Simple view, only where the usual one is jargon. */
-  simpleLabel?: string;
+  /** Second key in a "G then …" shortcut. */
+  shortcut?: string;
+  /** Older names still work in search. */
+  keywords?: string;
 }
 
+/** Both views share this order, including in the drawer, search and shortcut help. */
 export const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Overview",
     items: [
-      { to: "/", label: "Dashboard", icon: LayoutDashboard, owner: "h" },
-      { to: "/summary", label: "Plan in brief", icon: HeartHandshake, owner: "h" },
       {
-        to: "/finances",
-        label: "Current finances",
-        icon: Wallet,
-        owner: "g",
+        to: "/",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        owner: "h",
+        shortcut: "d",
+        keywords: "home",
       },
-      { to: "/progress", label: "Progress", icon: TrendingUp, owner: "h" },
+      {
+        to: "/progress",
+        label: "Progress",
+        icon: TrendingUp,
+        owner: "h",
+        shortcut: "h",
+        keywords: "history",
+      },
     ],
   },
   {
     group: "Planning",
     items: [
-      { to: "/plans", label: "Plans", icon: ListTree, owner: "g" },
+      { to: "/finances", label: "Current finances", icon: Wallet, owner: "g", shortcut: "f" },
+      {
+        to: "/plans",
+        label: "My plans",
+        icon: ListTree,
+        owner: "g",
+        shortcut: "p",
+        keywords: "all plans manage plans",
+      },
       {
         to: "/plans/active",
-        label: "Plan editor",
+        label: "Edit plan",
         icon: SlidersHorizontal,
         owner: "g",
-        simpleLabel: "Your plan",
+        shortcut: "e",
+        keywords: "plan editor your plan",
       },
+    ],
+  },
+  {
+    group: "Projections",
+    items: [
+      { to: "/results", label: "Results", icon: ChartArea, owner: "h", shortcut: "r" },
+      { to: "/cashflow", label: "Cash flow", icon: ArrowLeftRight, owner: "h", shortcut: "o" },
+      { to: "/taxes", label: "Taxes", icon: BadgePercent, owner: "h", shortcut: "t" },
+      { to: "/estate", label: "Estate", icon: Landmark, owner: "h", keywords: "estate and legacy" },
     ],
   },
   {
     group: "Analysis",
     items: [
-      { to: "/results", label: "Results", icon: ChartArea, owner: "h" },
-      { to: "/chance", label: "Chance of success", icon: Dices, owner: "h" },
-      { to: "/cashflow", label: "Cash flow", icon: ArrowLeftRight, owner: "h" },
-      { to: "/taxes", label: "Taxes", icon: BadgePercent, owner: "h" },
-      { to: "/compare", label: "Compare", icon: GitCompareArrows, owner: "h" },
+      { to: "/chance", label: "Chance of success", icon: Dices, owner: "h", shortcut: "c" },
+      { to: "/compare", label: "Compare plans", icon: GitCompareArrows, owner: "h", shortcut: "m" },
       {
         to: "/insights",
         label: "Insights",
         icon: Lightbulb,
         owner: "h",
-        simpleLabel: "Ideas and checks",
+        shortcut: "i",
+        keywords: "ideas and checks",
       },
-      { to: "/reports", label: "Report", icon: FileText, owner: "h" },
-      { to: "/estate", label: "Estate and legacy", icon: Landmark, owner: "h" },
       { to: "/builder", label: "Custom charts", icon: ChartSpline, owner: "h" },
+    ],
+  },
+  {
+    group: "Reports",
+    items: [
+      {
+        to: "/summary",
+        label: "Plan in brief",
+        icon: HeartHandshake,
+        owner: "h",
+        keywords: "summary",
+      },
+      { to: "/reports", label: "Full report", icon: FileText, owner: "h" },
     ],
   },
 ];
 
-export const SETTINGS_NAV: NavItem = {
-  to: "/settings",
-  label: "Settings",
-  icon: Settings,
-  owner: "i",
-};
+export const FOOTER_NAV: NavItem[] = [
+  {
+    to: "/import",
+    label: "Import & export",
+    icon: ArrowDownUp,
+    owner: "i",
+    shortcut: "x",
+    keywords: "data backup",
+  },
+  { to: "/settings", label: "Settings", icon: Settings, owner: "i", shortcut: "s" },
+];
 
-/** (i) Import & export centre, listed next to Settings in the sidebar footer and mobile drawer. */
-export const DATA_NAV: NavItem = {
-  to: "/import",
-  label: "Import & export",
-  icon: ArrowDownUp,
-  owner: "i",
-};
-
-export type ViewMode = "simple" | "detailed";
-
-/**
- * The sidebar groups a view shows. Both views list every page in the same order; Simple swaps in a
- * plainer label where one exists. Pages that could overwhelm fold their details in Simple instead
- * (see simple-details.tsx).
- */
-export function navFor(mode: ViewMode): { group: string; items: NavItem[] }[] {
-  if (mode === "detailed") return NAV;
-  return NAV.map((g) => ({
-    group: g.group,
-    items: g.items.map((i) => (i.simpleLabel ? { ...i, label: i.simpleLabel } : i)),
-  }));
-}
+export const NAV_PAGES: (NavItem & { group?: string })[] = [
+  ...NAV.flatMap(({ group, items }) => items.map((item) => ({ ...item, group }))),
+  ...FOOTER_NAV,
+];

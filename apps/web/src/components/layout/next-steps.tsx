@@ -54,7 +54,7 @@ export function computeNextSteps(
       id: "first-plan",
       title: "Create your first plan",
       body: "A plan is a story about the future: income, spending, goals. Start from a template.",
-      action: { label: "Plans", to: "/plans" },
+      action: { label: "My plans", to: "/plans" },
     });
   else {
     if (plan.income.length === 0 && plan.expenses.length === 0)
@@ -62,7 +62,7 @@ export function computeNextSteps(
         id: `cashflow:${plan.id}`,
         title: `Add income and spending to “${plan.name}”`,
         body: "Without them the projection only grows today’s balances.",
-        action: { label: "Open the plan", to: `/plans/${plan.id}` },
+        action: { label: "Edit plan", to: `/plans/${plan.id}` },
       });
     if (!plan.milestones.some((m) => m.kind === "retirement"))
       out.push({

@@ -27,7 +27,7 @@ import { openFeedback, useFeedbackAvailable } from "../../lib/feedback";
 import { useActivePlan } from "../../lib/workspace";
 import { usePrefs } from "../../stores/prefs";
 import { useUi } from "../../stores/ui";
-import { NAV } from "../layout/nav";
+import { NAV_PAGES } from "../layout/nav";
 import {
   downloadBackup,
   recordSnapshot,
@@ -46,9 +46,6 @@ export interface PaletteCommand {
   icon: LucideIcon;
   run: () => void;
 }
-
-/** Paths the plan-editor palette already offers under "Go to". */
-const ALREADY = new Set(["/", "/finances", "/plans", "/results"]);
 
 export function useGlobalCommands(): PaletteCommand[] {
   const navigate = useNavigate();
@@ -167,26 +164,16 @@ export function useGlobalCommands(): PaletteCommand[] {
         // After the palette has closed, so its focus return does not land on the form.
         run: () => setTimeout(openFeedback),
       });
-    for (const g of NAV)
-      for (const item of g.items) {
-        if (ALREADY.has(item.to) || item.to.includes("active")) continue;
-        out.push({
-          id: `nav:${item.to}`,
-          group: "Go to",
-          label: item.label,
-          hint: g.group,
-          icon: ArrowRight,
-          run: go(item.to),
-        });
-      }
-    out.push({
-      id: "nav:/import",
-      group: "Go to",
-      label: "Import & export",
-      icon: ArrowRight,
-      keywords: "data backup",
-      run: go("/import"),
-    });
+    for (const item of NAV_PAGES)
+      out.push({
+        id: `nav:${item.to}`,
+        group: "Go to",
+        label: item.label,
+        hint: item.group,
+        icon: item.icon,
+        keywords: item.keywords,
+        run: go(item.to),
+      });
     out.push({
       id: "nav:/welcome",
       group: "Go to",

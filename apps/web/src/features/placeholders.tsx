@@ -18,11 +18,7 @@ export const CashFlowPage = lazyPage(
 export const TaxesPage = lazyPage(() => import("./taxes/taxes-page"), "TaxesView", "Taxes");
 export const ComparePage = lazyPage(() => import("./compare/compare-page"), "CompareView");
 export const ProgressPage = lazyPage(() => import("./progress/progress-page"), "ProgressView");
-export const EstatePage = lazyPage(
-  () => import("./estate/estate-page"),
-  "EstateView",
-  "Estate and legacy",
-);
+export const EstatePage = lazyPage(() => import("./estate/estate-page"), "EstateView", "Estate");
 export const BuilderPage = lazyPage(
   () => import("./builder/builder-page"),
   "BuilderView",

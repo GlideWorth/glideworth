@@ -13,7 +13,7 @@ import { Wordmark } from "../../components/layout/logo";
 import { Button } from "../../components/ui/button";
 import { confirmAction } from "../../components/ui/confirm-dialog";
 import { Field, Input } from "../../components/ui/input";
-import { NumberInput } from "../../components/ui/number-input";
+import { NumberInput, PercentInput } from "../../components/ui/number-input";
 import { Segmented } from "../../components/ui/segmented";
 import { Select } from "../../components/ui/select";
 import { SwitchField } from "../../components/ui/switch";
@@ -28,6 +28,7 @@ import { useWorkspace } from "../../lib/workspace";
 import { usePrefs } from "../../stores/prefs";
 import { clearHandoff, applyHandoff, readHandoff } from "../cloud/handoff";
 import { HandoffApplied } from "../cloud/handoff-notice";
+import { US_FILING_LABELS, taxAssumption } from "../taxes/tax-assumption";
 import { setupReviews, updateReviews } from "../dashboard/assumption-review";
 import { persistWorkspace } from "../import/persist";
 import { countryFromLocale } from "../import/starter";
@@ -110,6 +111,9 @@ export function SetupPage() {
   const fmt = { locale: a.locale, currency: a.currency };
   const money = (v: number) => formatMoney(v, fmt);
   const sym = currencySymbol(fmt);
+  const preset = countryDefaultsFor(a.country, a.region);
+  const pensionAmount =
+    preset.currency === a.currency ? preset.statePension?.annualAmount : undefined;
   const couple = !!a.partner;
   const [dirty, setDirty] = useState(false);
   const update = (patch: Partial<SetupAnswers>) => {
@@ -183,7 +187,7 @@ export function SetupPage() {
       // The dashboard then lists what setup assumed without asking ("Assumptions we made for you").
       const initial = setupReviews(
         { ...doc, household: { ...doc.household, id: out.householdId } },
-        entered,
+        { ...entered, mix: a.bondShare !== undefined, estimateHandoff: !!estimate },
       );
       updatePreferences.mutate({
         assumptionsCard: "show",
@@ -360,6 +364,9 @@ export function SetupPage() {
                           currency: cd.currency,
                           locale: cd.locale,
                           retirementAge: cd.retirementAge,
+                          includeStatePension: false,
+                          bondShare: undefined,
+                          usFilingStatus: undefined,
                           accounts: suggestedAccounts(country)
                             .slice(0, 3)
                             .map((x, i) => ({
@@ -413,7 +420,9 @@ export function SetupPage() {
                       <Select
                         id={id}
                         value={a.currency}
-                        onValueChange={(currency) => update({ currency })}
+                        onValueChange={(currency) =>
+                          update({ currency, includeStatePension: false })
+                        }
                         options={[...new Set([a.currency, ...CURRENCIES])].map((c) => ({
                           value: c,
                           label: `${c} · ${currencySymbol({ locale: a.locale, currency: c })}`,
@@ -455,6 +464,7 @@ export function SetupPage() {
                       update({
                         partner: on ? { name: "", birthMonth: a.you.birthMonth } : null,
                         partnerRetirementAge: undefined,
+                        usFilingStatus: undefined,
                       })
                     }
                   />
@@ -495,6 +505,7 @@ export function SetupPage() {
                                     ? {
                                         ...x,
                                         type: type as AccountType,
+                                        basis: undefined,
                                         name:
                                           x.name === ACCOUNT_TYPE_INFO[x.type].label || !x.name
                                             ? ACCOUNT_TYPE_INFO[type as AccountType].label
@@ -556,6 +567,42 @@ export function SetupPage() {
                       >
                         <Trash2 />
                       </Button>
+                      {acc.balance > 0 &&
+                        (ACCOUNT_TYPE_INFO[acc.type].tracksCostBasis ||
+                          ACCOUNT_TYPE_INFO[acc.type].tracksContributionBasis) && (
+                          <div className="col-span-2 sm:col-span-4">
+                            <Field
+                              label={
+                                ACCOUNT_TYPE_INFO[acc.type].tracksCostBasis
+                                  ? "Purchase cost (optional)"
+                                  : "Contributions to date (optional)"
+                              }
+                              hint={
+                                ACCOUNT_TYPE_INFO[acc.type].tracksCostBasis
+                                  ? "Blank uses the opening balance. Enter the original cost if known, even if it exceeds the balance."
+                                  : "Blank assumes zero contributions so far. Use your records to separate contributions from growth."
+                              }
+                            >
+                              {(id) => (
+                                <NumberInput
+                                  id={id}
+                                  sensitive
+                                  min={0}
+                                  prefix={sym}
+                                  locale={a.locale}
+                                  value={acc.basis ?? null}
+                                  onValueChange={(v) =>
+                                    update({
+                                      accounts: a.accounts.map((x) =>
+                                        x.key === acc.key ? { ...x, basis: v ?? undefined } : x,
+                                      ),
+                                    })
+                                  }
+                                />
+                              )}
+                            </Field>
+                          </div>
+                        )}
                       {!acc.balance &&
                         ACCOUNT_TYPE_INFO[acc.type].category !== "cash" &&
                         !a.investSurplus && (
@@ -683,6 +730,14 @@ export function SetupPage() {
                     )}
                   </Field>
                 ) : null}
+                {!estimate && pensionAmount != null && (
+                  <SwitchField
+                    label="Include the full State Pension estimate"
+                    hint={`${money(pensionAmount)} per person per year in today’s money. Check each person’s record first. You can enter individual forecasts in Income after setup.`}
+                    checked={!!a.includeStatePension}
+                    onCheckedChange={(includeStatePension) => update({ includeStatePension })}
+                  />
+                )}
                 <p className="text-[12px] text-ink-3">
                   {pensionSummary(a)} Add other income in the plan editor.
                 </p>
@@ -1041,10 +1096,31 @@ function SetupReview({
     <section className="space-y-2 rounded-lg border border-border p-3 text-[13px] text-ink-2">
       <h2 className="font-semibold text-ink">Before you create your plan</h2>
       <p>{pensionSummary(answers)}</p>
+      {answers.country === "US" && plan.tax.mode === "estimate" && (
+        <Field
+          label="US filing status"
+          hint={
+            answers.partner
+              ? "Check how you file. The plan uses one filing status for the household."
+              : "Check the status used to estimate your taxes."
+          }
+        >
+          {(id) => (
+            <Select
+              id={id}
+              value={plan.tax.filingStatus}
+              options={(Object.keys(US_FILING_LABELS) as (keyof typeof US_FILING_LABELS)[]).map(
+                (value) => ({ value, label: US_FILING_LABELS[value] }),
+              )}
+              onValueChange={(usFilingStatus) => update({ usFilingStatus })}
+            />
+          )}
+        </Field>
+      )}
       <p>
         {plan.tax.mode === "estimate"
           ? "Taxes use your location’s rules."
-          : `Flat tax estimates apply, including ${percent(plan.tax.flat.ordinary)} on ordinary income.`}{" "}
+          : taxAssumption(plan.tax, percent) + "."}{" "}
         Inflation starts at {percent(defaults.inflation)} a year.
       </p>
       <p>
@@ -1080,16 +1156,36 @@ function SetupReview({
           })}
         </ol>
       )}
+      {preview.finances.accounts.some(
+        (x) => ACCOUNT_TYPE_INFO[x.type].assetClass === "portfolio",
+      ) && (
+        <Field
+          label="Bonds in your investment mix"
+          hint={`The remaining ${percent(1 - (answers.bondShare ?? 0))} is in shares. This is a starting assumption for investment accounts.`}
+        >
+          {(id) => (
+            <PercentInput
+              id={id}
+              locale={answers.locale}
+              share
+              value={answers.bondShare ?? 0}
+              onValueChange={(v) => update({ bondShare: v ?? 0 })}
+            />
+          )}
+        </Field>
+      )}
       <details>
         <summary className="cursor-pointer">Investment assumptions</summary>
         <p>
-          Investment accounts start in shares. Assumed annual price growth is{" "}
-          {percent(defaults.stockReturn)} for shares and {percent(defaults.bondReturn)} for bonds,
-          before dividends and interest.{" "}
+          Assumed annual price growth is {percent(defaults.stockReturn)} for shares and{" "}
+          {percent(defaults.bondReturn)} for bonds, before dividends and interest.{" "}
+          {plan.assumptions.dividendYield.kind === "fixed" &&
+            `Shares also pay ${percent(plan.assumptions.dividendYield.rate)} in dividends. `}
+          {plan.assumptions.bondYield.kind === "fixed" &&
+            `Bonds also pay ${percent(plan.assumptions.bondYield.rate)} in interest. `}
           {plan.assumptions.cashReturn.kind === "fixed" &&
             `Cash earns ${percent(plan.assumptions.cashReturn.rate)} a year. `}
-          Where an account tracks purchase cost, we start it at today’s balance. Check the original
-          cost in Current finances.
+          Check any unknown purchase costs in Current finances.
         </p>
       </details>
     </section>

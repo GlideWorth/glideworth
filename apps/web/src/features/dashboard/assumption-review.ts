@@ -6,7 +6,7 @@ import {
   type UserPreferences,
 } from "@glideworth/core";
 import { householdMark } from "../../lib/household-mark";
-import { taxAssumption } from "../taxes/tax-assumption";
+import { US_FILING_LABELS, taxAssumption } from "../taxes/tax-assumption";
 import { assumptionsMadeForYou, type AssumptionItem, type Formatters } from "./assumptions-made";
 
 export type Receipt = NonNullable<UserPreferences["assumptionReviews"]>[number];
@@ -63,7 +63,11 @@ export function reviewItems(
       ". " +
       (tax.mode === "flat"
         ? "Location-based brackets are off."
-        : "Check your filing status and the rules included."),
+        : doc.household.location.country === "US" && tax.mode === "estimate"
+          ? "US filing status is " +
+            US_FILING_LABELS[tax.filingStatus] +
+            ". Check that it fits your household."
+          : "Check your filing status and the rules included."),
     inputs: [
       doc.household.location,
       tax.mode,
@@ -179,16 +183,32 @@ export function reviewItems(
 const noDisplay: Formatters = { money: () => "", percent: () => "", moneyIn: () => "" };
 export function setupReviews(
   doc: GlideworthDocument,
-  entered: { retirement: boolean; length: boolean; partner: boolean },
+  entered: {
+    retirement: boolean;
+    length: boolean;
+    partner: boolean;
+    mix?: boolean;
+    estimateHandoff?: boolean;
+  },
 ): Receipt[] {
   return reviewItems(doc, doc.plans[0]!, noDisplay).map(({ id, action, receipt }) => {
+    const intent = action.intent;
+    const holding =
+      intent.kind === "open-finance-item"
+        ? doc.finances.accounts.find((x) => x.id === intent.id)
+        : undefined;
     const chosen =
-      id === "length"
-        ? entered.length
-        : id === "retirement" &&
-          (action.intent.kind === "open-item" && action.intent.item === "income"
-            ? entered.partner
-            : entered.retirement);
+      id === "basis"
+        ? !entered.estimateHandoff &&
+          (holding?.costBasis !== undefined || holding?.contributionBasis !== undefined)
+        : id === "shares"
+          ? entered.mix
+          : id === "length"
+            ? entered.length
+            : id === "retirement" &&
+              (action.intent.kind === "open-item" && action.intent.item === "income"
+                ? entered.partner
+                : entered.retirement);
     const estimate =
       id === "basis" || id === "tax" || (id === "pension" && action.intent.kind === "open-item");
     return { ...receipt, source: chosen ? "entered" : estimate ? "estimate" : "default" };
@@ -204,9 +224,9 @@ export function newFinanceReviews(doc: GlideworthDocument, id: string): Receipt[
         .filter(
           ({ action }) => action.intent.kind === "open-finance-item" && action.intent.id === id,
         )
-        .map(({ id: kind, receipt }): Receipt => ({
+        .map(({ receipt }): Receipt => ({
           ...receipt,
-          source: kind === "basis" ? "default" : "example",
+          source: "default",
         })),
     );
 }

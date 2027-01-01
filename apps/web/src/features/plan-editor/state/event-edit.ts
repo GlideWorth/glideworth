@@ -1,29 +1,10 @@
-/**
- * Edits to income and expense events that must not invent a second copy of a default.
- * A salary left at its starting name and amount, then switched to Bonus, becomes an annual bonus
- * rather than another "Sam's salary" of £45,000. Two salaries that do share a name are labelled
- * apart in the bonus's salary list.
- */
-
+/** Names for income and expense entries, including duplicates. */
 export function uniqueEventName(name: string, taken: readonly string[]): string {
   const used = new Set(taken);
   if (!used.has(name)) return name;
   let n = 2;
   while (used.has(`${name} (${n})`)) n++;
   return `${name} (${n})`;
-}
-
-/** Drop name and amount when they are still the previous type's factory defaults. */
-export function defaultsToReplace(
-  current: { name: string; amount: { value: number; basis: string } },
-  previous: { name: string; amount: { value: number; basis: string } },
-): { name: boolean; amount: boolean } {
-  return {
-    name: current.name === previous.name,
-    amount:
-      current.amount.value === previous.amount.value &&
-      current.amount.basis === previous.amount.basis,
-  };
 }
 
 /**

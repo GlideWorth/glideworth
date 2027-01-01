@@ -1,7 +1,7 @@
 /**
  * Plan templates must not invent income. Outside the UK the government pension depends on the person's
  * own record (US Social Security, Canada's CPP, ...), so a template or guided setup adds none; the UK
- * full new State Pension is set by law and is still added.
+ * full new State Pension is available by explicit choice.
  */
 import { describe, expect, it } from "vitest";
 import { buildSetupDocument, defaultAnswers } from "../src/features/onboarding/build-document";
@@ -11,10 +11,11 @@ import { buildPlanFromTemplate, PLAN_TEMPLATES } from "../src/features/plans/tem
 const NOW = new Date(Date.UTC(2026, 10, 15));
 const GOVERNMENT = new Set(["state-pension", "social-security", "ca-cpp", "ca-oas"]);
 
-function setup(country: string, region?: string) {
+function setup(country: string, region?: string, includeStatePension?: boolean) {
   return buildSetupDocument(
     {
       ...defaultAnswers(country, NOW),
+      includeStatePension,
       ...(region ? { region } : {}),
       you: { name: "Robin", birthMonth: "1985-04" },
       partner: { name: "Kim", birthMonth: "1987-09" },
@@ -44,15 +45,18 @@ describe("no placeholder government pension", () => {
     });
   }
 
-  it("UK: still adds the full new State Pension for each person (set by law)", () => {
-    const doc = setup("GB");
+  it("UK: requires opt-in when a household has not supplied a pension record", () => {
+    expect(setup("GB").plans[0]!.income.filter((i) => GOVERNMENT.has(i.type))).toEqual([]);
+  });
+  it("UK: adds the full new State Pension for each person when selected", () => {
+    const doc = setup("GB", undefined, true);
     const sp = doc.plans[0]!.income.filter((i) => i.type === "state-pension");
     expect(sp).toHaveLength(2);
     for (const i of sp) expect(i.amount.value).toBeGreaterThan(10_000);
   });
 });
 
-describe("adding a government pension in the plan editor", () => {
+describe("government pension template values", () => {
   it("starts at 0 outside the UK instead of an invented amount", () => {
     const doc = setup("US", "CA");
     const inc = newIncome("social-security", doc, doc.plans[0]);

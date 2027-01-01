@@ -519,7 +519,7 @@ export function applyHandoff(h: Handoff, now: Date = new Date()) {
     );
   }
   if (country === "GB") {
-    // Setup's UK template otherwise adds a full State Pension even for someone who entered zero.
+    // Only a full pension can be carried across with this switch.
     a.includeStatePension = tool === "uk-fire" && Number(v.sp) === 100;
     if (a.includeStatePension) use("sp", "full State Pension");
     else if (Number(v.sp) === 0) use("sp", "no State Pension");

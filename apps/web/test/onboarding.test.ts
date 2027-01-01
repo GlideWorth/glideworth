@@ -1,3 +1,4 @@
+import { reviewItems } from "../src/features/dashboard/assumption-review";
 import { buildSimulationInput, GlideworthDocument, simulate } from "@glideworth/core";
 import { describe, expect, it } from "vitest";
 import {
@@ -75,6 +76,7 @@ describe("guided setup → document", () => {
     // Production QA: born January 1980 (State Pension age 68 under the Pensions Act 2007) started at 67.
     const doc = buildSetupDocument(
       answers({
+        includeStatePension: true,
         you: { name: "Robin", birthMonth: "1980-01" },
         partner: { name: "Kim", birthMonth: "1960-08" },
       }),
@@ -213,7 +215,8 @@ describe("income promises", () => {
     expect(pensionSummary(defaultAnswers(country, NOW))).toContain(label + " is excluded");
   });
   it("reflects the UK pension choice", () => {
-    expect(pensionSummary(answers())).toContain("include the full");
+    expect(pensionSummary(answers({ includeStatePension: true }))).toContain("include the full");
+    expect(pensionSummary(answers())).toContain("excluded");
     expect(pensionSummary(answers({ includeStatePension: false }))).toContain("excluded");
   });
   it("keeps surplus out of a sole locked account", () => {
@@ -222,4 +225,60 @@ describe("income promises", () => {
     });
     expect(doc.finances.accounts.map((x) => x.type)).toEqual(["uk-workplace-pension", "savings"]);
   });
+});
+
+describe("personal inputs", () => {
+  it("distinguishes an unknown purchase cost and contributions from a confirmed zero or a loss", () => {
+    const a = answers({
+      country: "US",
+      region: "CO",
+      currency: "USD",
+      accounts: [
+        { key: "a", type: "taxable", name: "Unknown", balance: 6000, owner: "me" },
+        { key: "b", type: "taxable", name: "Loss", balance: 6000, owner: "me", basis: 7200 },
+        { key: "c", type: "taxable", name: "Zero", balance: 6000, owner: "me", basis: 0 },
+        { key: "d", type: "roth-ira", name: "Roth", balance: 10000, owner: "me" },
+      ],
+    });
+    const doc = buildSetupDocument(a, { now: NOW });
+    expect(doc.finances.accounts.slice(0, 3).map((x) => x.costBasis)).toEqual([undefined, 7200, 0]);
+    expect(doc.finances.accounts[3]!.contributionBasis).toBeUndefined();
+    const first = simulate(buildSimulationInput(doc, doc.plans[0]!.id)).periods[0]!;
+    expect(
+      first.accounts.find((x) => x.accountId === "acc-unknown")?.costBasis,
+    ).toBeGreaterThanOrEqual(6000);
+  });
+  it("applies the investment mix explicitly selected during setup", () => {
+    const doc = buildSetupDocument(answers({ bondShare: 0.35 }), { now: NOW });
+    expect(doc.plans[0]!.assumptions.bondAllocation).toMatchObject({ kind: "fixed", share: 0.35 });
+  });
+});
+
+it("uses an explicit US filing status in the plan and dashboard and ignores it after a move", () => {
+  const a = answers({
+    country: "US",
+    region: "CO",
+    currency: "USD",
+    accounts: [],
+    usFilingStatus: "head-of-household",
+  });
+  const doc = buildSetupDocument(a, { now: NOW });
+  const plan = doc.plans[0]!;
+  expect(plan.tax.filingStatus).toBe("head-of-household");
+  expect(
+    reviewItems(doc, plan, { money: String, percent: String }).find((r) => r.id === "tax")?.text,
+  ).toContain("Head of household");
+  const uk = buildSetupDocument(
+    { ...a, country: "GB", region: "ENG", currency: "GBP" },
+    { now: NOW },
+  );
+  expect(uk.plans[0]!.tax.filingStatus).toBe("single");
+});
+
+it("never books the full GBP pension as the same number of dollars", () => {
+  const a = answers({ includeStatePension: true, currency: "USD" });
+  expect(
+    buildSetupDocument(a, { now: NOW }).plans[0]!.income.some((i) => i.type === "state-pension"),
+  ).toBe(false);
+  expect(pensionSummary(a)).toContain("GBP");
 });

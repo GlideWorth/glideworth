@@ -1,3 +1,4 @@
+import { newRealAsset, newAccount, newDebt } from "../src/features/plan-editor/state/defaults";
 /**
  * Current finances in Simple view: the account, property and debt forms show what every item needs
  * up front and fold the rest into "More options", as the plan editor's forms do. Detailed shows
@@ -135,4 +136,70 @@ describe("plain words in the Simple forms", () => {
       for (const term of JARGON) expect(text, String(term)).not.toMatch(term);
     });
   }
+});
+
+describe("new household entries", () => {
+  it("starts without a purchase, mortgage, rent or household bills until supplied", () => {
+    const doc = createSampleDocument();
+    const home = newRealAsset("house", doc, true);
+    expect(home.currentValue).toBe(0);
+    expect(home.purchasePrice).toBeUndefined();
+    expect(home.loan?.balance).toBe(0);
+    expect(home.loan?.monthlyPayment.value).toBe(0);
+    expect(home.behaviour.insurance.kind).toBe("none");
+    expect(home.behaviour.maintenance.kind).toBe("none");
+    expect(home.behaviour.propertyTax).toBeUndefined();
+    expect(newRealAsset("rental-property", doc).behaviour.rental?.enabled).not.toBe(true);
+    expect(newAccount("taxable", doc).costBasis).toBeUndefined();
+    expect(newDebt("credit-card", doc)).toMatchObject({
+      balance: 0,
+      interest: { apr: 0 },
+      monthlyPayment: { value: 0 },
+    });
+  });
+  it("shows the cash cost of optional property estimates before applying them", () => {
+    const doc = createSampleDocument();
+    const home = { ...newRealAsset("house", doc), currentValue: 500000 };
+    doc.finances.realAssets = [home];
+    loadDocument(doc, "sample");
+    show("simple", <AssetSheet id={home.id} onClose={() => {}} />);
+    const add = screen.getByRole("button", { name: /Add maintenance estimate/ });
+    expect(add.textContent).toContain("5,000");
+    fireEvent.click(add);
+    const saved = useEditorStore.getState().draft!.finances.realAssets[0]!;
+    expect(saved.behaviour.maintenance).toEqual({ kind: "percentOfValue", rate: 0.01 });
+    expect(saved.behaviour.propertyTax).toBeUndefined();
+    expect(saved.behaviour.insurance.kind).toBe("none");
+  });
+  it("shows what an unknown cost means before expanding advanced fields", () => {
+    const doc = createSampleDocument();
+    const account = { ...newAccount("taxable", doc), balance: 50000, costBasis: undefined };
+    doc.finances.accounts = [account];
+    loadDocument(doc, "sample");
+    show("simple", <AccountSheet id={account.id} onClose={() => {}} />);
+    expect(screen.getByText(/Purchase cost unknown/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Enter purchase cost" }));
+    expect(screen.getByLabelText("Cost basis")).toBeTruthy();
+  });
+});
+
+it("does not add tax, rent or borrowing when opening manual entry fields", () => {
+  const doc = createSampleDocument();
+  const home = { ...newRealAsset("house", doc), currentValue: 500_000 };
+  doc.finances.realAssets = [home];
+  loadDocument(doc, "sample");
+  show("detailed", <AssetSheet id={home.id} onClose={() => {}} />);
+  for (const name of ["Property tax", "Let this out", "Financed"])
+    fireEvent.click(screen.getByRole("switch", { name }));
+  const saved = useEditorStore.getState().draft!.finances.realAssets[0]!;
+  expect(saved.behaviour.propertyTax?.cost).toEqual({ kind: "percentOfValue", rate: 0 });
+  expect(saved.behaviour.rental?.income).toMatchObject({
+    kind: "amountPerMonth",
+    amount: { value: 0 },
+  });
+  expect(saved.loan).toMatchObject({
+    balance: 0,
+    interest: { apr: 0 },
+    monthlyPayment: { value: 0 },
+  });
 });

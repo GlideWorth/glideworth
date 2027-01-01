@@ -48,6 +48,10 @@ import { HELP, REAL_ASSET_TYPES_LABEL } from "../plan-editor/state/labels";
 import { type Issues, scopeIssues, useIssues } from "../plan-editor/state/validation";
 import { updateFinances, useDraftDoc, useNowFxRates, useReferencePlan } from "./use-finances";
 
+// Illustrative shortcuts, never a location-specific tax rule or an automatic expense.
+const upkeepEstimate = 0.01;
+const propertyTaxEstimate = 0.01;
+
 export function AssetSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
@@ -308,7 +312,7 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
           </FormField>
           <FormField
             label="Purchase price"
-            hint="Check the original cost before relying on gains at sale. New assets start with an example purchase price."
+            hint="If unknown, leave blank. The projection uses current value as purchase cost, which can understate gains on sale."
             error={issues.get("purchasePrice")}
           >
             {(fid) => (
@@ -352,9 +356,9 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                 loan: on
                   ? {
                       id: newId("loan"),
-                      balance: Math.round(a.currentValue * 0.6),
-                      interest: { apr: 0.045, method: "compound", compounding: "monthly" },
-                      monthlyPayment: { value: 1000, basis: "nominal" },
+                      balance: 0,
+                      interest: { apr: 0, method: "compound", compounding: "monthly" },
+                      monthlyPayment: { value: 0, basis: "nominal" },
                     }
                   : undefined,
               }),
@@ -373,6 +377,76 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
         ) : null}
       </FormSection>
 
+      {["house", "rental-property", "commercial-property"].includes(asset.type) && (
+        <div className="rounded-lg border border-border p-3 text-[12.5px] text-ink-2">
+          <p>
+            Add only costs missing from your spending. The estimates below are examples. Check local
+            bills.
+            {asset.behaviour.insurance.kind === "none" && " No insurance charge is included here."}
+            {asset.behaviour.usage === "investment" &&
+              !asset.behaviour.rental?.enabled &&
+              " No rent is included here."}
+            {simple
+              ? " Open More options to enter bills or rent."
+              : " Use Running costs to enter bills."}
+          </p>
+          {asset.currentValue > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {asset.behaviour.maintenance.kind === "none" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="h-auto whitespace-normal"
+                  onClick={() =>
+                    update(
+                      (a) => ({
+                        ...a,
+                        behaviour: {
+                          ...a.behaviour,
+                          maintenance: { kind: "percentOfValue", rate: upkeepEstimate },
+                        },
+                      }),
+                      "Add estimated maintenance",
+                    )
+                  }
+                >
+                  Add maintenance estimate · {f.percent(upkeepEstimate, 0)} (
+                  {m(asset.currentValue * upkeepEstimate)}/year)
+                </Button>
+              )}
+              {!asset.behaviour.propertyTax &&
+                (asset.country ?? doc.household.location.country) !== "GB" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-auto whitespace-normal"
+                    onClick={() =>
+                      update(
+                        (a) => ({
+                          ...a,
+                          behaviour: {
+                            ...a.behaviour,
+                            propertyTax: {
+                              cost: { kind: "percentOfValue", rate: propertyTaxEstimate },
+                              assessedValue: { kind: "marketValue" },
+                              reassessment: { kind: "auto" },
+                            },
+                          },
+                        }),
+                        "Add estimated property tax",
+                      )
+                    }
+                  >
+                    Add property tax estimate · {f.percent(propertyTaxEstimate, 0)} (
+                    {m(asset.currentValue * propertyTaxEstimate)}/year)
+                  </Button>
+                )}
+            </div>
+          )}
+        </div>
+      )}
       {active.length || overrides.length ? (
         <section
           aria-label="Automatic annual cash flows"
@@ -400,9 +474,8 @@ function AssetSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
             </p>
           )}
           <p className="mt-1">
-            Plans using current finances include these amounts automatically. New assets start with
-            example amounts and rates. Check your own bills and local assessment. Avoid counting
-            rent or costs already in your budget.
+            Plans using current finances include these amounts automatically. Check your own bills
+            and local assessment. Avoid counting rent or costs already in your budget.
           </p>
           {active.some((k) => k === "propertyTax" || k === "maintenance" || k === "insurance") && (
             <details className="mt-2">
@@ -495,14 +568,14 @@ export function AssetBehaviourSections({
         />
         <SwitchField
           label="Property tax"
-          hint="Annual tax on the property’s value (US-style). UK council tax is better entered as a housing expense."
+          hint="Enter your annual rate or charge. UK council tax is better entered as a housing expense."
           checked={!!b.propertyTax}
           onCheckedChange={(on) =>
             set(
               "propertyTax",
               on
                 ? {
-                    cost: { kind: "percentOfValue", rate: 0.01 },
+                    cost: { kind: "percentOfValue", rate: 0 },
                     assessedValue: { kind: "marketValue" },
                     reassessment: { kind: "auto" },
                   }
@@ -626,14 +699,17 @@ export function AssetBehaviourSections({
       <FormSection title="Rental income">
         <SwitchField
           label="Let this out"
-          hint="Rental income is taxed and counts as passive income."
+          hint="Enter your rent and check how much of the property is rented and for how long."
           checked={!!b.rental?.enabled}
           onCheckedChange={(on) =>
             set(
               "rental",
               {
                 enabled: on,
-                income: b.rental?.income ?? { kind: "percentOfValue", rate: 0.05 },
+                income: b.rental?.income ?? {
+                  kind: "amountPerMonth",
+                  amount: { value: 0, basis: "real" },
+                },
                 occupancy: b.rental?.occupancy ?? 1,
                 rentedShare: b.rental?.rentedShare ?? 1,
                 management: b.rental?.management ?? { kind: "none" },
@@ -666,11 +742,11 @@ export function AssetBehaviourSections({
                           ...b.rental!,
                           income:
                             k === "percentOfValue"
-                              ? { kind: k, rate: 0.05 }
+                              ? { kind: k, rate: 0 }
                               : {
                                   kind: k,
                                   amount: {
-                                    value: k === "amountPerMonth" ? 1200 : 14_400,
+                                    value: 0,
                                     basis: "real",
                                   },
                                 },
@@ -979,6 +1055,15 @@ export function InterestPaymentFields({
   });
   return (
     <div className="grid gap-3">
+      {(balance === 0 || interest.apr === 0 || payment.value === 0) && (
+        <p className="text-[12px] text-ink-2">
+          {balance === 0
+            ? "Enter the outstanding balance, interest rate and payment from your statement."
+            : "Check your statement."}
+          {interest.apr === 0 ? " No interest is being charged." : ""}
+          {payment.value === 0 ? " No monthly payment is scheduled." : ""}
+        </p>
+      )}
       <FieldGrid>
         <FormField label="Balance outstanding" error={issues.get("balance")}>
           {(id) => (

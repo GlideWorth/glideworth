@@ -97,8 +97,8 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
         ...a,
         type,
         behaviour: untouched ? fresh.behaviour : a.behaviour,
-        costBasis: ti.tracksCostBasis ? (a.costBasis ?? a.balance) : undefined,
-        contributionBasis: ti.tracksContributionBasis ? (a.contributionBasis ?? 0) : undefined,
+        costBasis: ti.tracksCostBasis ? a.costBasis : undefined,
+        contributionBasis: ti.tracksContributionBasis ? a.contributionBasis : undefined,
       }),
       "Change account type",
     );
@@ -363,7 +363,32 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
             </FieldGrid>
           </FormSection>
           {contributions}
-          <MoreOptions changed={changed.length} forceOpen={hiddenHasError(issues, SIMPLE_SHOWN)}>
+          <MoreOptions
+            changed={changed.length}
+            forceOpen={hiddenHasError(issues, SIMPLE_SHOWN)}
+            renderShortcut={(expand) =>
+              info.tracksCostBasis || info.tracksContributionBasis ? (
+                <div className="mb-2 text-[12px] text-ink-2">
+                  <p>
+                    {info.tracksCostBasis
+                      ? account.costBasis === undefined
+                        ? "Purchase cost unknown. Gains start from the opening balance."
+                        : "Purchase cost for calculating gains is " +
+                          f.moneyIn(account.costBasis, account.currency ?? f.currency) +
+                          "."
+                      : account.contributionBasis === undefined
+                        ? "Contributions unknown. The projection assumes zero to date."
+                        : "Contributions to date are " +
+                          f.moneyIn(account.contributionBasis, account.currency ?? f.currency) +
+                          "."}
+                  </p>
+                  <Button type="button" size="sm" variant="ghost" onClick={expand}>
+                    {info.tracksCostBasis ? "Enter purchase cost" : "Enter contributions to date"}
+                  </Button>
+                </div>
+              ) : null
+            }
+          >
             <FormSection title="More about this account">
               <FieldGrid>
                 <ItemCountryField
@@ -426,7 +451,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
                     hint={
                       account.balance > 0 && account.costBasis !== undefined
                         ? `${f.percent(account.costBasis / account.balance, 0)} of balance · gain ${f.moneyIn(account.balance - account.costBasis, account.currency ?? f.currency)}`
-                        : undefined
+                        : "Blank uses the opening balance as purchase cost."
                     }
                   >
                     {(fid) => (
@@ -449,6 +474,11 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
                   <FormField
                     label="Contributions to date"
                     help={HELP.contributionBasis}
+                    hint={
+                      account.contributionBasis === undefined
+                        ? "Blank uses zero contributions to date."
+                        : undefined
+                    }
                     error={issues.get("contributionBasis")}
                   >
                     {(fid) => (
@@ -668,7 +698,7 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
                   hint={
                     account.balance > 0 && account.costBasis !== undefined
                       ? `${f.percent(account.costBasis / account.balance, 0)} of balance · gain ${f.moneyIn(account.balance - account.costBasis, account.currency ?? f.currency)}`
-                      : undefined
+                      : "Blank uses the opening balance as purchase cost."
                   }
                 >
                   {(fid) => (
@@ -691,6 +721,11 @@ function AccountSheetBody({ id, onClose }: { id: string; onClose: () => void }) 
                 <FormField
                   label="Contributions to date"
                   help={HELP.contributionBasis}
+                  hint={
+                    account.contributionBasis === undefined
+                      ? "Blank uses zero contributions to date."
+                      : undefined
+                  }
                   error={issues.get("contributionBasis")}
                 >
                   {(fid) => (

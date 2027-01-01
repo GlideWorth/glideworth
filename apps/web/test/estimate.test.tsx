@@ -305,3 +305,61 @@ describe("the public estimate and review", () => {
     expect(readEstimate()).toEqual(example);
   });
 });
+
+it("saves only the selected pension, mix and savings choices from all six guided steps", async () => {
+  vi.spyOn(navigator, "language", "get").mockReturnValue("en-GB");
+  const server = mockFetch({
+    "GET /api/v1/households": { items: [] },
+    "GET /api/v1/settings": {},
+    "PATCH /api/v1/settings": {},
+    "GET /api/v1/me/preferences": {},
+    "PATCH /api/v1/me/preferences": ({ body }) => body as object,
+    "POST /api/v1/import": {
+      format: "glideworth",
+      dryRun: false,
+      imported: true,
+      householdId: "hh-main",
+      issues: [],
+      stats: {},
+    },
+  });
+  await open("/welcome/setup");
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const set = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  await screen.findByRole("heading", { name: "Where you live" });
+  next();
+  set("First name", "Alex");
+  next();
+  set("Workplace pension balance", "50000");
+  next();
+  const include = screen.getByRole("switch", { name: "Include the full State Pension estimate" });
+  expect(include.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(include);
+  next();
+  set("Everyday essentials", "1200");
+  next();
+  expect(screen.getByText(/We include the full/)).toBeTruthy();
+  expect(
+    screen
+      .getByRole("switch", { name: "Use suggested savings rules" })
+      .getAttribute("aria-checked"),
+  ).toBe("false");
+  set("Bonds in your investment mix", "35");
+  expect(server.last("POST /api/v1/import")).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Create my plan" }));
+  await waitFor(() => expect(server.last("PATCH /api/v1/me/preferences")).toBeTruthy());
+  const body = server.last("POST /api/v1/import")!.body as {
+    data: ReturnType<typeof buildSetupDocument>;
+  };
+  const plan = body.data.plans[0]!;
+  expect(plan.income.filter((i) => i.type === "state-pension")).toHaveLength(1);
+  expect(plan.assumptions.bondAllocation).toMatchObject({ kind: "fixed", share: 0.35 });
+  expect(plan.flows).toEqual([]);
+  expect(server.last("PATCH /api/v1/me/preferences")!.body).toMatchObject({
+    assumptionReviews: expect.arrayContaining([
+      expect.objectContaining({ source: "entered", reviewed: false }),
+      expect.objectContaining({ source: "estimate", reviewed: false }),
+    ]),
+  });
+});

@@ -21,6 +21,7 @@ function setupDoc(country: string, region?: string) {
   return buildSetupDocument(
     {
       ...defaultAnswers(country, NOW),
+      includeStatePension: country === "GB",
       ...(region ? { region } : {}),
       you: { name: "Robin", birthMonth: "1985-04" },
       accounts: [],
@@ -184,9 +185,21 @@ describe("review history", () => {
     doc.finances.debts.push(debt);
     doc.finances.accounts.push(account);
     const created = newFinanceReviews(doc, asset.id);
-    expect(created.map((r) => r.source)).toEqual(["example", "example"]);
+    expect(created.map((r) => r.source)).toEqual(["default", "default"]);
+    asset.currentValue = 300000;
+    asset.behaviour.maintenance = { kind: "percentOfValue", rate: 0.01 };
+    asset.behaviour.propertyTax = {
+      cost: { kind: "percentOfValue", rate: 0.01 },
+      assessedValue: { kind: "marketValue" },
+      reassessment: { kind: "auto" },
+    };
+    asset.behaviour.insurance = { kind: "amountPerYear", amount: { value: 400, basis: "real" } };
+    const edited = reviewItems(doc, plan, f, created).find((x) => x.id === "asset")!.receipt;
+    expect(edited.source).toBe("changed");
     const history = updateReviews(
+      // An explicitly chosen set of costs replaces the blank defaults.
       created,
+      edited,
       ...newFinanceReviews(doc, debt.id),
       ...newFinanceReviews(doc, account.id),
     ).map((r) => ({ ...r, reviewed: true }));

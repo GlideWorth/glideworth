@@ -15,6 +15,7 @@ const NOW = new Date(Date.UTC(2026, 10, 15));
 const doc = buildSetupDocument(
   {
     ...defaultAnswers("GB", NOW),
+    includeStatePension: true,
     you: { name: "Robin", birthMonth: "1985-04" },
     accounts: [],
     salary: { me: 50_000, partner: 0 },

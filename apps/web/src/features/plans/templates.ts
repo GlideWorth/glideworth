@@ -62,6 +62,12 @@ function savingsFlows(ctx: Ctx, plan: Plan) {
         name: `Pension: ${pension.name}`,
         accountId: pension.id,
         owner: pension.owner,
+        // This amount is only offered as part of an explicit strategy or an example plan.
+        method: {
+          kind: "amount" as const,
+          amount: { value: 400, basis: "real" as const },
+          frequency: "monthly" as const,
+        },
         mandatory: true,
       });
   }

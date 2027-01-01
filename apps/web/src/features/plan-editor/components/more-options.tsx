@@ -69,12 +69,14 @@ export function hiddenHasError(issues: Issues, shown: readonly string[]): boolea
 export function MoreOptions({
   changed,
   forceOpen = false,
+  renderShortcut,
   children,
 }: {
   /** How many settings inside differ from a new item's defaults. */
   changed: number;
   /** Open while a field inside has an error. */
   forceOpen?: boolean;
+  renderShortcut?: (expand: () => void) => ReactNode;
   children: ReactNode;
 }) {
   const [chosen, setChosen] = useState(false);
@@ -83,6 +85,7 @@ export function MoreOptions({
   const what = changed === 1 ? "1 setting changed" : `${changed} settings changed`;
   return (
     <section className="border-b border-border py-3 last:border-b-0">
+      {!open && renderShortcut?.(() => setChosen(true))}
       <button
         type="button"
         aria-expanded={open}

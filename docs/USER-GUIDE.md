@@ -194,6 +194,22 @@ Existing plans keep their own rules. The quick estimate keeps its single investm
 For a couple you can set a separate age for the partner's salary to stop. Other rules tied to Retirement
 still follow the main retirement date.
 
+**Check personal amounts.** US setup shows the filing status used for tax estimates. Adding a
+partner initially selects joint filing. Choose the status that fits your household. When you create a plan in guided setup, the full UK State Pension estimate
+is optional. Include it only if it fits each person’s forecast. If your plan uses another currency,
+add the pension in GBP after setup and check the exchange rate. You can enter the share held in bonds
+and, for relevant accounts, the original purchase cost or contributions to date. Blank purchase costs
+use the opening balance and blank contributions use zero. Enter a known zero explicitly. A blank
+property purchase price uses the current value. Those approximations can affect the tax on a sale or
+withdrawal. The quick estimate keeps its original assumptions when you save it.
+
+New entries in Current finances start without example balances or mortgage payments. Check the interest
+rate and payment against your statement. In the property editor, add a maintenance or property tax
+estimate only if you need it. The preview shows each annual charge before you add it. Enter rent and
+insurance separately. Individual income and spending entries start at zero. Changing the type keeps the amount.
+New savings rules, debt overpayments and transfers also start at zero. Sample households and
+plan templates still include examples. Existing plans keep their saved amounts.
+
 **Assumptions we made for you.** After guided setup, the dashboard shows three things to check
 at a time. Expand **More to review** for the rest, including the tax method, investment mix,
 annual rates, pension income, borrowing terms and purchase costs where applicable. Choose **Keep**
@@ -460,7 +476,7 @@ understood. The file can be separated by commas, semicolons, tabs or `|`.
 - The first year's amounts equal what you entered; later years grow by inflation (or by the change you set).
   Amounts entered in today's money are inflated to the year they are paid.
 - **Automatic property costs.** In Current finances, open the property to see yearly amounts and the
-  percentages used. These are editable examples. If your budget already includes an item, expand
+  percentages used. New properties start without these charges. Older plans may have editable examples. If your budget already includes an item, expand
   **Already in your budget?** and remove just that automatic cost. Review any plan overrides separately.
 - **Money from a sale.** When a home or other asset is sold (on its sale date, or by **Sell if needed** to cover
   a shortfall), open that year in Results for the price, fees, loan payoff and net proceeds before tax.

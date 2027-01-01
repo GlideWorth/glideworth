@@ -447,7 +447,7 @@ export function newFlow(kind: Flow["kind"], ctx: Ctx, plan?: Plan): Flow {
           ? `Overpay ${asset.name} loan`
           : "Extra debt payment",
       targetId: debt?.id ?? asset?.id ?? "",
-      method: { kind: "amount", amount: { value: 200, basis: "real" }, frequency: "monthly" },
+      method: { kind: "amount", amount: { value: 0, basis: "real" }, frequency: "monthly" },
     });
   }
   if (kind === "transfer") {
@@ -459,7 +459,7 @@ export function newFlow(kind: Flow["kind"], ctx: Ctx, plan?: Plan): Flow {
       name: "Transfer",
       fromAccountId: from?.id ?? "",
       to: { kind: "account", accountId: to?.id ?? "" },
-      amount: { kind: "amount", amount: { value: 1_000, basis: "real" }, frequency: "yearly" },
+      amount: { kind: "amount", amount: { value: 0, basis: "real" }, frequency: "yearly" },
     });
   }
   const limited = target ? ACCOUNT_TYPE_INFO[target.type].hasContributionLimit : false;
@@ -468,7 +468,7 @@ export function newFlow(kind: Flow["kind"], ctx: Ctx, plan?: Plan): Flow {
     kind: "contribution",
     name: target ? `Save into ${target.name}` : "Savings",
     accountId: target?.id ?? "",
-    method: { kind: "amount", amount: { value: 400, basis: "real" }, frequency: "monthly" },
+    method: { kind: "amount", amount: { value: 0, basis: "real" }, frequency: "monthly" },
     limit: limited ? { kind: "jurisdiction" } : { kind: "none" },
   });
 }
@@ -529,8 +529,6 @@ export function newAccount(type: AccountType, ctx: Ctx): Account {
     type,
     owner,
     balance: 0,
-    ...(info.tracksCostBasis ? { costBasis: 0 } : {}),
-    ...(info.tracksContributionBasis ? { contributionBasis: 0 } : {}),
     behaviour,
   });
 }
@@ -543,7 +541,6 @@ function defaultAccountName(type: AccountType, ctx: Ctx): string {
 
 export function newRealAsset(type: RealAssetType, ctx: Ctx, financed = false): RealAsset {
   const me = primary(ctx.household);
-  const gb = ctx.household.location.country === "GB";
   const isProperty = [
     "house",
     "rental-property",
@@ -554,37 +551,31 @@ export function newRealAsset(type: RealAssetType, ctx: Ctx, financed = false): R
   const behaviour: Record<string, unknown> = {};
   if (type === "house") {
     behaviour.usage = "primary-residence";
-    behaviour.maintenance = { kind: "percentOfValue", rate: 0.01 };
-    behaviour.insurance = { kind: "amountPerYear", amount: { value: 400, basis: "real" } };
-    if (!gb) behaviour.propertyTax = { cost: { kind: "percentOfValue", rate: 0.01 } };
   } else if (type === "rental-property" || type === "commercial-property") {
     behaviour.usage = "investment";
-    behaviour.maintenance = { kind: "percentOfValue", rate: 0.01 };
-    behaviour.rental = { enabled: true, income: { kind: "percentOfValue", rate: 0.05 } };
   } else if (["car", "motorcycle", "boat"].includes(type)) {
     behaviour.appreciation = { kind: "rate", rate: -0.15 };
   } else if (["furniture", "machinery", "instrument"].includes(type)) {
     behaviour.appreciation = { kind: "rate", rate: -0.05 };
   }
-  const value = isProperty ? 300_000 : type === "car" ? 15_000 : 5_000;
+
   return RealAsset.parse({
     id: newId("ra"),
     name: type === "house" ? "Home" : (labelFor(type) ?? "Asset"),
     type,
     owner: isProperty && ctx.household.people.length > 1 ? JOINT : me.id,
-    currentValue: value,
-    purchasePrice: value,
+    currentValue: 0,
     ...(financed
       ? {
           loan: {
             id: newId("loan"),
-            balance: Math.round(value * 0.6),
+            balance: 0,
             interest: {
-              apr: isProperty ? 0.045 : 0.079,
+              apr: 0,
               method: "compound",
               compounding: "monthly",
             },
-            monthlyPayment: { value: isProperty ? 1_000 : 300, basis: "nominal" },
+            monthlyPayment: { value: 0, basis: "nominal" },
           },
         }
       : {}),
@@ -613,23 +604,22 @@ const labelFor = (t: string) =>
 
 export function newDebt(type: Debt["type"], ctx: Ctx): Debt {
   const me = primary(ctx.household);
-  const presets: Record<string, { name: string; apr: number; balance: number; payment: number }> = {
-    "credit-card": { name: "Credit card", apr: 0.229, balance: 2_000, payment: 150 },
-    "student-loan": { name: "Student loan", apr: 0.062, balance: 40_000, payment: 120 },
-    "auto-loan": { name: "Car finance", apr: 0.079, balance: 12_000, payment: 320 },
-    "personal-loan": { name: "Personal loan", apr: 0.069, balance: 8_000, payment: 250 },
-    heloc: { name: "Home equity line", apr: 0.075, balance: 20_000, payment: 300 },
-    medical: { name: "Medical debt", apr: 0, balance: 3_000, payment: 100 },
-    "tax-debt": { name: "Tax owed", apr: 0.07, balance: 3_000, payment: 250 },
+  const names: Partial<Record<Debt["type"], string>> = {
+    "credit-card": "Credit card",
+    "student-loan": "Student loan",
+    "auto-loan": "Car finance",
+    "personal-loan": "Personal loan",
+    heloc: "Home equity line",
+    medical: "Medical debt",
+    "tax-debt": "Tax owed",
   };
-  const p = presets[type] ?? { name: "Loan", apr: 0.06, balance: 5_000, payment: 200 };
   return Debt.parse({
     id: newId("debt"),
-    name: p.name,
+    name: names[type] ?? "Loan",
     type,
     owner: me.id,
-    balance: p.balance,
-    interest: { apr: p.apr, method: "compound", compounding: "monthly" },
-    monthlyPayment: { value: p.payment, basis: "nominal" },
+    balance: 0,
+    interest: { apr: 0, method: "compound", compounding: "monthly" },
+    monthlyPayment: { value: 0, basis: "nominal" },
   });
 }

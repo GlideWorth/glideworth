@@ -31,6 +31,8 @@ export interface SetupAccount {
   balance: number;
   owner: OwnerChoice;
   includeEmpty?: boolean;
+  /** Purchase cost or contributions to date. A known zero differs from an unknown amount. */
+  basis?: number;
 }
 
 export interface SetupPerson {
@@ -54,13 +56,15 @@ export interface SetupAnswers {
   retirementAge: number;
   partnerRetirementAge?: number;
   useSavingsSuggestions?: boolean;
+  bondShare?: number;
+  usFilingStatus?: Plan["tax"]["filingStatus"];
   /** Preserve the public calculator's single-account model. */
   investSurplus?: boolean;
   lifeExpectancy: number;
   planName: string;
   assumptions?: { inflation: number; stockReturn: number; bondReturn: number };
   monteCarloTrials?: number;
-  /** The public estimate cannot assume eligibility for a government pension. */
+  /** A full pension requires an explicit choice or calculator handoff. */
   includeStatePension?: boolean;
 }
 
@@ -195,6 +199,7 @@ export function defaultAnswers(country = "US", now = new Date()): SetupAnswers {
     spending: { essential: 0, discretionary: 0, frequency: "monthly" },
     retirementAge: cd.retirementAge,
     lifeExpectancy: 92,
+    includeStatePension: false,
     planName: "My plan",
   };
 }
@@ -243,6 +248,8 @@ export function validateAnswers(a: SetupAnswers, now = new Date()): Record<strin
     e.lifeExpectancy = "Life expectancy must be later than your current age.";
   if (a.accounts.some((x) => !Number.isFinite(x.balance) || x.balance < 0))
     e.accounts = "Balances must be zero or more.";
+  if (a.accounts.some((x) => x.basis !== undefined && (!Number.isFinite(x.basis) || x.basis < 0)))
+    e.accounts = "Purchase costs and contributions must be zero or more.";
   if (a.planName.trim().length > 120) e.planName = "Use 120 characters or fewer.";
   if (!a.planName.trim()) e.planName = "Give the plan a name.";
   return e;
@@ -331,8 +338,12 @@ export function buildSetupDocument(
       name: x.name.trim() || acc.name,
       balance: x.balance,
       owner,
-      ...(acc.costBasis !== undefined ? { costBasis: x.balance } : {}),
-      ...(acc.contributionBasis !== undefined ? { contributionBasis: x.balance } : {}),
+      ...(ACCOUNT_TYPE_INFO[x.type].tracksCostBasis && (x.basis !== undefined || a.investSurplus)
+        ? { costBasis: x.basis ?? x.balance }
+        : {}),
+      ...(ACCOUNT_TYPE_INFO[x.type].tracksContributionBasis && x.basis !== undefined
+        ? { contributionBasis: x.basis }
+        : {}),
     };
   });
 
@@ -346,8 +357,11 @@ export function buildSetupDocument(
 
   // Salaries: the template adds one per person; set the amounts (drop zero salaries).
   const salaryFor = (owner: string) => (owner === PARTNER ? a.salary.partner : a.salary.me);
+  const pensionSelected =
+    a.includeStatePension === true &&
+    a.currency === countryDefaultsFor(a.country, a.region).currency;
   const income = plan.income
-    .filter((i) => a.includeStatePension !== false || i.type === "salary")
+    .filter((i) => pensionSelected || i.type === "salary")
     .map((i) =>
       i.type === "salary"
         ? {
@@ -444,10 +458,20 @@ export function buildSetupDocument(
   const fullPlan: Plan = {
     ...plan,
     isMain: true,
+    tax:
+      a.country === "US" && a.usFilingStatus
+        ? { ...plan.tax, filingStatus: a.usFilingStatus }
+        : plan.tax,
     income,
     expenses,
     milestones,
-    assumptions,
+    assumptions:
+      a.bondShare === undefined
+        ? assumptions
+        : {
+            ...assumptions,
+            bondAllocation: { ...assumptions.bondAllocation, kind: "fixed", share: a.bondShare },
+          },
     flows,
     monteCarlo: {
       ...plan.monteCarlo,
@@ -467,7 +491,10 @@ export function buildSetupDocument(
 }
 
 export function pensionSummary(a: SetupAnswers) {
-  const sp = countryDefaultsFor(a.country, a.region).statePension;
+  const preset = countryDefaultsFor(a.country, a.region);
+  const sp = preset.statePension;
+  if (sp?.annualAmount != null && preset.currency !== a.currency)
+    return `State Pension is excluded. Add it in ${preset.currency} after setup and check the exchange rate.`;
   const name =
     sp?.label ??
     (sp?.incomeType === "social-security"
@@ -475,7 +502,7 @@ export function pensionSummary(a: SetupAnswers) {
       : sp?.incomeType === "ca-cpp"
         ? "CPP"
         : "State Pension");
-  if (a.includeStatePension !== false && sp?.annualAmount != null)
+  if (a.includeStatePension === true && sp?.annualAmount != null)
     return `We include the full ${name} for each person. Check your entitlement and adjust it in Income.`;
   return `${sp ? name : "Government pension income"} is excluded. Add your own estimate in Income after setup.`;
 }

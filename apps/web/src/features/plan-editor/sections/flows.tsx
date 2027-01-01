@@ -446,8 +446,13 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
           shown,
         )
       : [];
+  const method = fl.kind === "transfer" ? fl.amount : fl.method;
   const fName = (
     <>
+      {((method.kind === "amount" && method.amount.value === 0) ||
+        ("share" in method && method.share === 0)) && (
+        <p className="text-[12px] text-ink-2">Enter how much to move. This rule starts at zero.</p>
+      )}
       <FormField label="Name" error={issues.get("name")}>
         {(fid) => (
           <Input
@@ -517,7 +522,7 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                   {
                     strategy:
                       k === "target"
-                        ? { kind: "target", target: { value: 10_000, basis: "real" } }
+                        ? { kind: "target", target: { value: 0, basis: "real" } }
                         : { kind: "indefinite" },
                   } as Partial<Flow>,
                   "Change goal",
@@ -578,7 +583,7 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
               {
                 limit:
                   k === "custom"
-                    ? { kind: "custom", amount: { value: 20_000, basis: "real" } }
+                    ? { kind: "custom", amount: { value: 0, basis: "real" } }
                     : { kind: k },
               } as Partial<Flow>,
               "Change limit",
@@ -689,7 +694,7 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                       employer: {
                         ...fl.employer!,
                         fixed: on
-                          ? { amount: { value: 1_000, basis: "nominal" }, frequency: "yearly" }
+                          ? { amount: { value: 0, basis: "nominal" }, frequency: "yearly" }
                           : undefined,
                       },
                     } as Partial<Flow>,
@@ -911,12 +916,12 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                         k === "amount"
                           ? {
                               kind: "amount",
-                              amount: { value: 200, basis: "real" },
+                              amount: { value: 0, basis: "real" },
                               frequency: "monthly",
                             }
                           : k === "max"
                             ? { kind: "max" }
-                            : { kind: k, share: 0.5 },
+                            : { kind: k, share: 0 },
                     } as Partial<Flow>,
                     "Change method",
                   )
@@ -1076,12 +1081,12 @@ function FlowSheetBody({ id, onClose }: { id: string; onClose: () => void }) {
                         k === "amount"
                           ? {
                               kind: "amount",
-                              amount: { value: 1000, basis: "real" },
+                              amount: { value: 0, basis: "real" },
                               frequency: "yearly",
                             }
                           : k === "all"
                             ? { kind: "all" }
-                            : { kind: "percentOfBalance", share: 0.1 },
+                            : { kind: "percentOfBalance", share: 0 },
                     } as Partial<Flow>,
                     "Change amount",
                   )
@@ -1375,12 +1380,12 @@ function ContributionMethodEditor({
             {
               method:
                 k === "amount"
-                  ? { kind: "amount", amount: { value: 400, basis: "real" }, frequency: "monthly" }
+                  ? { kind: "amount", amount: { value: 0, basis: "real" }, frequency: "monthly" }
                   : k === "max"
                     ? { kind: "max" }
                     : k === "percentOfIncome"
-                      ? { kind: "percentOfIncome", incomeId: incomes[0]?.value ?? "", share: 0.05 }
-                      : { kind: "percentOfRemaining", share: 1 },
+                      ? { kind: "percentOfIncome", incomeId: incomes[0]?.value ?? "", share: 0 }
+                      : { kind: "percentOfRemaining", share: 0 },
             } as Partial<Flow>,
             "Change method",
           )

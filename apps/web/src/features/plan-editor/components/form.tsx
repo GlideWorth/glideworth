@@ -645,7 +645,7 @@ export function AssetCostEditor({
                 k === "none"
                   ? { kind: "none" }
                   : k === "percentOfValue"
-                    ? { kind: "percentOfValue", rate: 0.01 }
+                    ? { kind: "percentOfValue", rate: 0 }
                     : { kind: k, amount: { value: 0, basis: "real" } },
               )
             }

@@ -19,3 +19,11 @@ export function taxAssumption(tax: TaxConfig, pct: (rate: number) => string) {
   }
   return "Flat rates of " + items.join(", ");
 }
+
+export const US_FILING_LABELS: Record<TaxConfig["filingStatus"], string> = {
+  single: "Single",
+  "married-joint": "Married, filing jointly",
+  "married-separate": "Married, filing separately",
+  "head-of-household": "Head of household",
+  "qualifying-surviving-spouse": "Qualifying surviving spouse",
+};

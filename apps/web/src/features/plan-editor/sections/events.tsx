@@ -97,12 +97,7 @@ import {
 } from "../state/loan-payments";
 import { usePreview } from "../preview/use-live-projection";
 import { useEditorStore } from "../state/doc-store";
-import {
-  defaultsToReplace,
-  nextBonusRate,
-  sourceOptionLabel,
-  uniqueEventName,
-} from "../state/event-edit";
+import { nextBonusRate, sourceOptionLabel, uniqueEventName } from "../state/event-edit";
 import {
   amountUnit,
   EXPENSE_TYPES,
@@ -175,8 +170,10 @@ export function useAddEvent() {
     if (!ctx || !plan) return null;
     if (kind === "income") {
       const made = newIncome(type as IncomeType, ctx, plan);
+      // Templates can illustrate a scenario. A new item in a live plan must not add a sample salary or windfall.
       const e = {
         ...made,
+        amount: { ...made.amount, value: 0 },
         name: uniqueEventName(
           made.name,
           plan.income.map((i) => i.name),
@@ -188,6 +185,7 @@ export function useAddEvent() {
     const made = newExpense(type as ExpenseType, ctx, plan.assumptions.healthcareInflationPremium);
     const e = {
       ...made,
+      amount: { ...made.amount, value: 0 },
       name: uniqueEventName(
         made.name,
         plan.expenses.map((i) => i.name),
@@ -400,8 +398,7 @@ const EXPENSE_COMMON = [
 ] as const;
 
 /**
- * Switch an event's type. Name and amount move to the new type's defaults when the user has not
- * edited them, and the resulting name is not one a sibling already has.
+ * Retitle a default name on type change. A number matching a sample can be real, so always keep it.
  */
 export function replaceEventType(
   kind: Kind,
@@ -419,12 +416,10 @@ export function replaceEventType(
     kind === "income"
       ? newIncome(event.type as IncomeType, ctx, plan)
       : newExpense(event.type as ExpenseType, ctx, plan.assumptions.healthcareInflationPremium);
-  const reset = defaultsToReplace(event, prior);
+  const defaultName = event.name === prior.name;
   const keep = Object.fromEntries(
     (kind === "income" ? INCOME_COMMON : EXPENSE_COMMON)
-      .filter(
-        (k) => k in event && !(k === "name" && reset.name) && !(k === "amount" && reset.amount),
-      )
+      .filter((k) => k in event && !(k === "name" && defaultName))
       .map((k) => [k, (event as Record<string, unknown>)[k]]),
   );
   const schema = kind === "income" ? IncomeSchema : ExpenseSchema;
@@ -432,7 +427,12 @@ export function replaceEventType(
   const next = (
     parsed.success
       ? parsed.data
-      : { ...fresh, id: event.id, name: reset.name ? fresh.name : event.name }
+      : {
+          ...fresh,
+          id: event.id,
+          amount: event.amount,
+          name: defaultName ? fresh.name : event.name,
+        }
   ) as AnyEvent;
   return { ...next, name: uniqueEventName(next.name, siblingNames) };
 }
@@ -1037,13 +1037,15 @@ function EventSheetBody({ kind, id, onClose, onOpenCopy }: EventSheetProps & { i
               : undefined)
           }
           hint={
-            !rejected &&
-            !event.recurrence &&
-            (months === null || months >= 12) &&
-            yr !== null &&
-            (event.frequency !== "yearly" || event.type === "hourly")
-              ? `≈ ${f.moneyIn(yr, yrCurrency)} a year`
-              : undefined
+            event.amount.value === 0
+              ? "Enter your amount. This line starts at zero."
+              : !rejected &&
+                  !event.recurrence &&
+                  (months === null || months >= 12) &&
+                  yr !== null &&
+                  (event.frequency !== "yearly" || event.type === "hourly")
+                ? `≈ ${f.moneyIn(yr, yrCurrency)} a year`
+                : undefined
           }
         >
           {(fid) => (

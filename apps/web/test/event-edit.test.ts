@@ -1,5 +1,5 @@
 import { ExpenseEvent, IncomeEvent } from "@glideworth/core";
-import { createUkSampleDocument } from "@glideworth/core/samples";
+import { createSampleDocument, createUkSampleDocument } from "@glideworth/core/samples";
 import { describe, expect, it } from "vitest";
 import { eventFigureRejected, replaceEventType } from "../src/features/plan-editor/sections/events";
 import { newExpense, newIncome } from "../src/features/plan-editor/state/defaults";
@@ -20,7 +20,7 @@ describe("adding and retitling income", () => {
     expect(order[order.indexOf("salary") + 1]).toBe("bonus");
   });
 
-  it("turns an untouched salary into a bonus with its own name and amount", () => {
+  it("renames a salary when changing its type and preserves an amount matching an example", () => {
     const salary = newIncome("salary", ctx, plan);
     expect(salary.name).toBe("Sam's salary");
     expect(salary.amount.value).toBe(45_000);
@@ -28,7 +28,16 @@ describe("adding and retitling income", () => {
     expect(bonus.type).toBe("bonus");
     expect(bonus.id).toBe(salary.id);
     expect(bonus.name).toBe("Annual bonus");
-    expect(bonus.amount.value).toBe(5_000);
+    expect(bonus.amount).toEqual(salary.amount);
+  });
+  it("preserves a zero when switching from Social Security to a pension", () => {
+    const item = {
+      ...newIncome("social-security", ctx, plan),
+      amount: { value: 0, basis: "real" as const },
+    };
+    const us = createSampleDocument();
+    const next = replaceEventType("income", item, "pension", us, us.plans[0]!, []);
+    expect(next.amount.value).toBe(0);
   });
 
   it("keeps a name or amount the user has edited", () => {

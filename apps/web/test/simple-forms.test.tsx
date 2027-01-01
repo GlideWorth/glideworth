@@ -17,7 +17,7 @@ import {
 import { ScopeProvider } from "../src/features/plan-editor/components/form";
 import { timeContext } from "../src/features/plan-editor/state/resolve";
 import { PlanIdContext } from "../src/features/plan-editor/components/plan-context";
-import { EventSheet } from "../src/features/plan-editor/sections/events";
+import { EventSheet, useAddEvent } from "../src/features/plan-editor/sections/events";
 import { FlowSheet } from "../src/features/plan-editor/sections/flows";
 import { newExpense, newFlow, newIncome } from "../src/features/plan-editor/state/defaults";
 import {
@@ -317,3 +317,32 @@ it("keeps a valid name when the original is already at the schema limit", () => 
   fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
   expect(plan().expenses.at(-1)!.name).toEqual("A".repeat(113) + " (copy)");
 });
+
+it.each([
+  ["income", "inheritance"],
+  ["income", "salary"],
+  ["expense", "living"],
+] as const)("never inserts sample money for a new %s %s", (kind, type) => {
+  function Add() {
+    const add = useAddEvent();
+    return (
+      <button type="button" onClick={() => add(kind, type)}>
+        Create entry
+      </button>
+    );
+  }
+  show(<Add />);
+  fireEvent.click(screen.getByRole("button", { name: "Create entry" }));
+  const created = (kind === "income" ? plan().income : plan().expenses).at(-1)!;
+  expect(created.type).toBe(type);
+  expect(created.amount.value).toBe(0);
+});
+
+it.each(["contribution", "debtPaydown", "transfer"] as const)(
+  "starts a new %s without a scheduled example payment",
+  (kind) => {
+    const flow = newFlow(kind, ctx(), plan());
+    const method = flow.kind === "transfer" ? flow.amount : flow.method;
+    expect(method).toMatchObject({ kind: "amount", amount: { value: 0 } });
+  },
+);

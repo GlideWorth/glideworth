@@ -578,3 +578,44 @@ describe("more distribution and asset cases", () => {
     expect(p.totals.expenses).toBeCloseTo(4_000, 6);
   });
 });
+
+// IRS Publication 527, chapters 1 (Rental Expenses) and 2 (Table 2-1), read 2027-01-02.
+// https://www.irs.gov/publications/p527
+it.each([true, false])(
+  "US rental deducts this year's interest, management and optional depreciation (net only %s)",
+  (taxNetIncomeOnly) => {
+    const result = simulate(
+      sim({
+        years: 1,
+        location: { country: "US" },
+        plan: { tax: { mode: "estimate" } },
+        finances: {
+          realAssets: [
+            house({
+              type: "rental-property",
+              currentValue: 400_000,
+              loan: {
+                id: "mortgage",
+                balance: 100_000,
+                interest: { apr: 0.06 },
+                monthlyPayment: { value: 500, basis: "nominal" },
+              },
+              behaviour: {
+                rental: {
+                  enabled: true,
+                  income: { kind: "percentOfValue", rate: 0.1 },
+                  management: { kind: "percentOfValue", rate: 0.1 },
+                  taxSettings: { buildingValue: 110_000, taxNetIncomeOnly },
+                },
+              },
+            }),
+          ],
+        },
+      }),
+    );
+    expect(period(result, 2027).taxes.facts.agi).toBeCloseTo(
+      40_000 - 4_000 - 6_000 - (taxNetIncomeOnly ? 0 : 4_000),
+      6,
+    );
+  },
+);

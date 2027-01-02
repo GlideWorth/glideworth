@@ -836,8 +836,8 @@ export function AssetBehaviourSections({
               }
             />
             <SwitchField
-              label="Tax net income only"
-              hint="Common outside the US: tax rent after allowable costs."
+              label="Deduct costs without depreciation"
+              hint="Include running costs and interest even with estimates off. UK tax always uses allowable costs and applies residential interest relief separately."
               checked={b.rental!.taxSettings.taxNetIncomeOnly}
               onCheckedChange={(v) =>
                 set(

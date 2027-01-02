@@ -70,8 +70,9 @@ import {
  * payments in full by default; `withdrawalRate` leaves cash accounts out of the numerator as it
  * already did the denominator; `summary.retirementMonth`.
  * 0.8.1: preserve original-currency income across mid-period FX changes. Base amounts are unchanged.
+ * 0.8.2: UK rental profits and finance-cost relief; current-period interest on lets.
  */
-export const ENGINE_VERSION = "0.8.1";
+export const ENGINE_VERSION = "0.8.2";
 
 export interface SimulateDeps {
   /** Tax registry; defaults to createDefaultTaxRegistry(). Inject to add/replace jurisdictions. */

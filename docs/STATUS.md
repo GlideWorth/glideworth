@@ -178,7 +178,7 @@ that is wrong whenever the rules change. Someone must add new years each spring.
 
 | Country              | Years in the tables                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| UK                   | 2025/26, 2026/27; 2027/28 as announced (Budgets 2025 and 2026, Finance Bill 2026-27, Scottish Budget 2027-28); 2029/30   |
+| UK                   | 2025/26, 2026/27 including rental relief; 2027/28 as announced (Finance Bill 2026-27, Scottish Budget 2027-28); 2029/30  |
 | US federal, payroll  | 2026 and 2027 (OBBBA; Rev. Proc. 2025-32 and 2026-35); a TCJA-sunset what-if is an **estimate** (2017 law x 1.33)        |
 | US states, cities    | 2026; 2027 changes enacted or published by 12 states (list below)                                                        |
 | Canada               | 2026; base CPP 4.75% from 2027 (Bill C-30)                                                                               |
@@ -320,6 +320,13 @@ Figures that could not be confirmed or are provisional:
   2028 (irishstatutebook.ie), so 2028 uses 4.55% (the average by months) and 2029 on 4.7%; the Act sets no later rise. The State Pension (Contributory) is €299.30 a week in 2026 and €309.30 in
   2027 (Citizens Information); it is an income you enter. ARF imputed distribution rates and the standard fund
   threshold are not modelled. The exit-tax figures (38% in 2026, 35% for 2027, s. 34 of the Bill as passed) are cited but not modelled.
+- UK rental income (checked 2027-01-02) follows [HMRC allowable expenses](https://www.gov.uk/guidance/income-tax-when-you-rent-out-a-property-working-out-your-rental-income)
+  and [PIM2058 steps 1–5](https://www.gov.uk/hmrc-internal-manuals/property-income-manual/pim2058).
+  [Schedule 1 paragraph 40](https://bills-api.parliament.uk/api/v1/Publications/65354/Documents/8003/Download)
+  ties residential interest relief to the property basic rate from 2027/28, so its value depends on the
+  provisional rates below. No opening balances, rental loss carry-forward, partnerships or unequal joint shares.
+  Cross-border `tax_report` uses residence-only `taxableIncome` to avoid double-counting. Use
+  `view=breakdown` with `detail=lines` for `ukRentals` by owner, including source-country profit and credit.
 - UK (checked 2026-11-19; rechecked 2026-12-14): the 2027/28 savings and property rates of 24%, 44% and 49% are
   clause 3 of the Finance Bill 2026-27 (Bill 173, published 4 November 2026, in Commons committee on 2026-12-14; **not
   enacted**; Finance Act 2026 enacted 22%, 42% and 47%). The Bill was read from an Internet Archive copy of the

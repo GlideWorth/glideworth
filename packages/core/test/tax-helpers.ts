@@ -69,6 +69,7 @@ export function taxInput(opts: {
       exemptIn: i.exemptIn ?? [],
       ...(i.dividendTreatment ? { dividendTreatment: i.dividendTreatment } : {}),
       ...(i.frankedShare !== undefined ? { frankedShare: i.frankedShare } : {}),
+      ...(i.rental ? { rental: i.rental } : {}),
       ...(i.incomeType ? { incomeType: i.incomeType } : {}),
     })),
     withdrawals: (opts.withdrawals ?? []).map((w, n) => ({

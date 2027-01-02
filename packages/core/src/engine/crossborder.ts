@@ -405,11 +405,22 @@ function share(owner: string, ids: readonly string[], alive: readonly string[]):
   return Math.min(1, s);
 }
 
+function scaleIncome(item: TaxIncomeItem, factor: number): TaxIncomeItem {
+  const scaled = { ...item, amount: item.amount * factor };
+  if (item.rental)
+    scaled.rental = {
+      ...item.rental,
+      costs: item.rental.costs * factor,
+      residentialInterest: item.rental.residentialInterest * factor,
+    };
+  return scaled;
+}
+
 function scaleInput(input: TaxYearInput, k: number): TaxYearInput {
   if (k === 1) return input;
   return {
     ...input,
-    income: input.income.map((i) => ({ ...i, amount: i.amount * k })),
+    income: input.income.map((i) => scaleIncome(i, k)),
     withdrawals: input.withdrawals.map((w) => ({
       ...w,
       amount: w.amount * k,
@@ -679,7 +690,8 @@ export function crossBorderTaxes(
     for (const o of r.outputs)
       for (const [k, v] of Object.entries(o.facts)) {
         if (k === "uk.reliefAtSourceTopUp") rasTopUp += v * rate;
-        else facts[k] = v;
+        // Breakdown amounts are displayed in household currency. Carry facts stay in GBP.
+        else facts[k] = k.startsWith("uk.rental.") ? v * rate : v;
       }
   };
   const people = (ids: string[]): TaxPerson[] => alivePeople.filter((p) => ids.includes(p.id));
@@ -697,7 +709,7 @@ export function crossBorderTaxes(
     input.income.forEach((it, i) => {
       const s = share(it.owner, ids, alive);
       if (!(s > 0) || !keepIncome(incomeInfo[i]!)) return;
-      income.push({ ...it, owner: owner(it.owner), amount: it.amount * s });
+      income.push({ ...scaleIncome(it, s), owner: owner(it.owner) });
     });
     const withdrawals: TaxWithdrawalItem[] = [];
     input.withdrawals.forEach((w0, i) => {

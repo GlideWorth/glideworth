@@ -4,8 +4,8 @@
  * Per asset and period (in order): planned purchase (down payment from accounts or the pool,
  * financed remainder becomes a loan) -> ownership costs (property tax with reassessment caps,
  * maintenance, insurance, improvements, HOA; rented share is 'not-spending', personal share counts
- * as spending) -> rental income (vacancy, management, estimated deductions) -> loan amortisation
- * (offset accounts reduce interest; payments stop at the term end with a balloon payoff) ->
+ * as spending) -> loan amortisation (offset accounts reduce interest; payments stop at the
+ * term end with a balloon payoff) -> rental income (vacancy, management, estimated deductions) ->
  * scheduled sale (broker fee, gain reduction, loan payoff, proceeds to the pool or accounts) ->
  * appreciation over the owned months -> recurrence (next purchase after `yearsBetween`).
  *
@@ -392,16 +392,16 @@ function buy(ctx: EngineContext, ps: PeriodState, r: AssetState, m: MonthIndex):
   if (pl.holdMonths !== null) pl.saleAt = m + pl.holdMonths;
 }
 
-function costLines(ctx: EngineContext, ps: PeriodState, r: AssetState, months: number): void {
+function costLines(ctx: EngineContext, ps: PeriodState, r: AssetState, months: number): number {
   const b = r.behaviour;
   const rented = b.rental?.enabled ? b.rental.rentedShare : 0;
   const value = r.value;
   const fx = assetFx(ctx, ps, r);
-  const costs: [string, number, boolean][] = [
+  const costs: [label: string, amount: number, deductible: boolean][] = [
     ["Maintenance", assetCost(b.maintenance, value, ps, months, fx), true],
-    ["Insurance", assetCost(b.insurance, value, ps, months, fx), false],
-    ["Improvements", assetCost(b.improvements, value, ps, months, fx), true],
-    ["HOA", assetCost(b.hoa, value, ps, months, fx), false],
+    ["Insurance", assetCost(b.insurance, value, ps, months, fx), true],
+    ["Improvements", assetCost(b.improvements, value, ps, months, fx), false],
+    ["HOA", assetCost(b.hoa, value, ps, months, fx), true],
   ];
   if (b.propertyTax)
     costs.push([
@@ -410,7 +410,7 @@ function costLines(ctx: EngineContext, ps: PeriodState, r: AssetState, months: n
       true,
     ]);
   let rentalCosts = 0;
-  for (const [label, amount] of costs) {
+  for (const [label, amount, deductible] of costs) {
     if (!(amount > 0)) continue;
     r.p.ownershipCosts += amount;
     const slug = label.toLowerCase().replace(/\s+/g, "-");
@@ -432,9 +432,10 @@ function costLines(ctx: EngineContext, ps: PeriodState, r: AssetState, months: n
         funded: amt,
         spendingType,
       });
-    rentalCosts += amount * rented;
+    // Capital improvements are cash outflows, not running costs.
+    if (deductible) rentalCosts += amount * rented;
   }
-  if (b.rental?.enabled) rental(ctx, ps, r, months, rentalCosts);
+  return rentalCosts;
 }
 
 function grossRent(
@@ -476,20 +477,21 @@ function rental(
   r: AssetState,
   months: number,
   rentalCosts: number,
+  loanInterest: number,
 ): void {
   const rs = r.behaviour.rental!;
   const gross = grossRent(rs, r.value, ps, months, assetFx(ctx, ps, r));
-  if (!(gross > 0)) return;
-  r.p.rentalIncome += gross;
+  const interest = loanInterest * rs.rentedShare;
+  const commercial = rs.taxSettings.classification === "commercial";
   const character = rs.taxSettings.selfEmployment ? "self-employment" : "rental";
-  ps.incomeLines.push({
-    sourceId: `rental:${r.def.id}`,
-    sourceKind: "rental",
-    label: `${r.def.name} rent`,
-    owner: r.owner,
-    amount: gross,
-    taxCharacter: character,
-  });
+  // Management: an AssetCost on the GROSS RENT (percentOfValue = share of rent).
+  const mg = rs.management;
+  const management =
+    mg.kind === "percentOfValue"
+      ? gross * mg.rate
+      : gross <= 0 || mg.kind === "none"
+        ? 0
+        : assetCost(mg, 0, ps, months, assetFx(ctx, ps, r));
   ps.taxIncome.push({
     sourceId: `rental:${r.def.id}`,
     owner: r.owner,
@@ -497,6 +499,26 @@ function rental(
     amount: gross,
     exemptIn: [],
     incomeType: "rental",
+    ...(character === "rental"
+      ? {
+          rental: {
+            costs: rentalCosts + management + (commercial ? interest : 0),
+            residentialInterest: commercial ? 0 : interest,
+            overseas: (r.def.country ?? ctx.household.location.country) !== "GB",
+          },
+        }
+      : {}),
+  });
+  // A vacant property can still incur costs and accrue unrelieved interest.
+  if (!(gross > 0)) return;
+  r.p.rentalIncome += gross;
+  ps.incomeLines.push({
+    sourceId: `rental:${r.def.id}`,
+    sourceKind: "rental",
+    label: `${r.def.name} rent`,
+    owner: r.owner,
+    amount: gross,
+    taxCharacter: character,
   });
   ps.poolInflow += gross;
   const node = addNode(ps, {
@@ -506,14 +528,6 @@ function rental(
     refId: r.def.id,
   });
   addLedger(ctx, ps, { from: node, to: POOL, amount: gross, kind: "income", causeId: r.def.id });
-  // Management: an AssetCost on the GROSS RENT (percentOfValue = share of rent).
-  const mg = rs.management;
-  const management =
-    mg.kind === "percentOfValue"
-      ? gross * mg.rate
-      : mg.kind === "none"
-        ? 0
-        : assetCost(mg, 0, ps, months, assetFx(ctx, ps, r));
   if (management > 0)
     pushRequiredExpense(ps, {
       sourceId: `asset-cost:${r.def.id}:management`,
@@ -526,15 +540,16 @@ function rental(
       spendingType: "not-spending",
     });
   if (rs.taxSettings.estimateDeductions || rs.taxSettings.taxNetIncomeOnly) {
-    const life = rs.taxSettings.classification === "commercial" ? 39 : 27.5;
+    const life = commercial ? 39 : 27.5;
     const depreciation = rs.taxSettings.taxNetIncomeOnly
       ? 0
       : (rs.taxSettings.buildingValue / life) * (months / 12);
-    const interest = r.p.loanInterest * rs.rentedShare;
+
     const amount = Math.min(gross, rentalCosts + management + interest + depreciation);
     if (amount > 0)
       ps.taxDeductions.push({
         sourceId: `rental-deductions:${r.def.id}`,
+        ...(character === "rental" ? { rentalEstimate: true } : {}),
         kind: "deduction",
         amount,
         itemized: false,
@@ -550,8 +565,8 @@ function loanPayments(
   r: AssetState,
   from: MonthIndex,
   to: MonthIndex,
-): void {
-  if (!r.loan || r.loanBalance <= 0 || to <= from) return;
+): number {
+  if (!r.loan || r.loanBalance <= 0 || to <= from) return 0;
   const loan: ActiveLoan = r.loan;
   const term = loan.termEnd ? resolveRef(ctx, loan.termEnd) : null;
   const termAt = typeof term === "number" ? term : Number.POSITIVE_INFINITY;
@@ -594,6 +609,7 @@ function loanPayments(
     funded: paid,
     spendingType: "essential",
   });
+  return res.interest;
 }
 
 export function runRealAssets(ctx: EngineContext, ps: PeriodState): void {
@@ -637,14 +653,17 @@ export function runRealAssets(ctx: EngineContext, ps: PeriodState): void {
       }
       const sellNow = saleAt !== null && saleAt < end;
       const ownedTo = sellNow ? Math.max(cursor, saleAt!) : end;
-      if (ownedTo > cursor) costLines(ctx, ps, r, ownedTo - cursor);
-      loanPayments(ctx, ps, r, cursor, ownedTo);
+      const months = ownedTo - cursor;
+      const costs = months > 0 ? costLines(ctx, ps, r, months) : 0;
+      // Only this ownership interval's interest belongs to this rent, even on recurrence.
+      const interest = loanPayments(ctx, ps, r, cursor, ownedTo);
+      if (months > 0 && r.behaviour.rental?.enabled) rental(ctx, ps, r, months, costs, interest);
       r.value = appreciate(ctx, r, r.value, cursor, ownedTo);
       cursor = ownedTo;
       if (!sellNow) break;
       // A tenancy that is not cancelled on sale keeps paying rent to the end of the period.
       if (r.behaviour.rental?.enabled && r.behaviour.rental.cancelOnSale === false && end > ownedTo)
-        rental(ctx, ps, r, end - ownedTo, 0);
+        rental(ctx, ps, r, end - ownedTo, 0, 0);
       ps.poolInflow += sellAsset(ctx, ps, r, rec ? "recurrence" : "scheduled");
       if (pl && rec) {
         pl.cycle += 1;

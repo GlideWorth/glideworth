@@ -117,13 +117,15 @@ const BEFORE: Record<string, string> = {
   "sample-uk:uk-plan-main": "557874701927927f",
   "sample-de:de-plan-main": "601a96a5196b9a75",
   "sample-nl:nl-plan-main": "0b9fd2c0e067e181",
-  "GB-ENG-single": "579914c459738f0e",
+  // 2027-01-02: the four GB lets gain per-owner rental facts. Removing just those
+  // new facts restores all 31 previous hashes. These lets have no expenses or loans.
+  "GB-ENG-single": "688cb044d9caca5c",
   // Re-recorded 2026-12-08: Class 1 NI stops in the month of State Pension age (SSCBA 1992 s.6(3)).
   // Partner b reaches 67 in September 2037; the first difference is b's 2037 Class 1 line (8 months
   // instead of 12), and everything that differs later follows from that year's cash.
-  "GB-ENG-couple": "4fb4184cb1f27ad2",
-  "GB-SCT-single": "6b945f26d9de4743",
-  "GB-SCT-couple": "399bdd70363cb5a0",
+  "GB-ENG-couple": "eecf5b02f3b2c6a1",
+  "GB-SCT-single": "c92ac3d0f6a8ce01",
+  "GB-SCT-couple": "8dbdc81b53d76e1a",
   "US-CA-single": "2462b8b50440c366",
   "US-CA-couple": "b51f926ed0af435d",
   "US-TX-single": "7f218500e4a47aef",

@@ -42,6 +42,8 @@ export interface TaxIncomeItem {
    * Lets CA apply the OAS recovery tax and AU/UK identify government benefits.
    */
   incomeType?: string;
+  /** Asset expenses in the same currency and ownership share as the rent. */
+  rental?: { costs: number; residentialInterest: number; overseas: boolean };
   /** OPTIONAL (engine): sale details of a real asset gain (non-resident rebasing). */
   sale?: { assetId: string; month: number; proceeds: number; costBasis: number; gain: number };
 }
@@ -77,6 +79,8 @@ export interface TaxDeductionItem {
   sourceId: string;
   kind: "deduction" | "credit" | "pre-tax-contribution";
   amount: number;
+  /** Generic rental estimate. Jurisdictions computing profit from the asset ignore this. */
+  rentalEstimate?: boolean;
   itemized: boolean;
   levels: ("federal" | "state" | "local")[];
   owner: string;

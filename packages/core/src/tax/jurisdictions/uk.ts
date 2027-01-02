@@ -117,7 +117,48 @@ function factors(input: TaxYearInput): Factors {
   };
 }
 
+// HMRC, "Types of property ownership" and "Allowable expenses" (read 2027-01-02):
+// https://www.gov.uk/guidance/income-tax-when-you-rent-out-a-property-working-out-your-rental-income
+// HMRC PIM2054 (dwelling-related loans) and PIM2058 steps 1-5 (read 2027-01-02):
+// https://www.gov.uk/hmrc-internal-manuals/property-income-manual/pim2054
+// https://www.gov.uk/hmrc-internal-manuals/property-income-manual/pim2058
+function propertyBusiness(input: TaxYearInput, pid: string, people: TaxPerson[], gross: number) {
+  const domestic = { gross, costs: 0, interest: 0 };
+  const overseas = { gross: 0, costs: 0, interest: 0 };
+  for (const item of input.income) {
+    if (!item.rental || item.exemptIn.includes(ID)) continue;
+    const share = ownerShare(item.owner, pid, people);
+    const business = item.rental.overseas ? overseas : domestic;
+    if (item.rental.overseas) {
+      domestic.gross -= item.amount * share;
+      overseas.gross += item.amount * share;
+    }
+    business.costs += item.rental.costs * share;
+    business.interest += item.rental.residentialInterest * share;
+  }
+  const calculate = (business: typeof domestic, key: string) => {
+    const profit = clamp0(business.gross - business.costs);
+    const available = business.interest + (lastFact(input, key) ?? 0);
+    return { profit, available, limit: Math.min(profit, available) };
+  };
+  const uk = calculate(domestic, `uk.financeCarry.${pid}`);
+  const abroad = calculate(overseas, `uk.overseasFinanceCarry.${pid}`);
+  return {
+    gross,
+    costs: domestic.costs + overseas.costs,
+    profit: uk.profit + abroad.profit,
+    interest: domestic.interest + overseas.interest,
+    uk,
+    abroad,
+  };
+}
+
 interface PersonResult {
+  rental: ReturnType<typeof propertyBusiness>;
+  financeShare: number;
+  financeCredit: number;
+  taxableRent: number;
+  propertyTax: number;
   personId: string;
   netIncome: number;
   adjustedNetIncome: number;
@@ -176,7 +217,8 @@ function computePerson(
   let otherDeductions = 0;
   let credits = 0;
   for (const it of input.deductions) {
-    if (it.amount <= 0) continue;
+    // The generic estimate may include depreciation and residential interest.
+    if (it.rentalEstimate || it.amount <= 0) continue;
     const share = ownerShare(it.owner, pid, people);
     if (share === 0) continue;
     const amt = it.amount * share;
@@ -221,7 +263,8 @@ function computePerson(
     (lastFact(input, `uk.flexiblyAccessed.${pid}`) ?? 0) > 0 || b.deferredWithdrawals > 0;
 
   // ---- income by schedule
-  const property = b.rental;
+  const rental = propertyBusiness(input, pid, people, b.rental);
+  const property = rental.profit;
   const employment = clamp0(b.wage - salSac);
   let nonSavings =
     employment +
@@ -251,7 +294,7 @@ function computePerson(
     b.ordinary +
     b.deferredWithdrawals +
     b.deferredTaxFree +
-    property +
+    b.rental +
     savings +
     dividends +
     gains;
@@ -278,6 +321,15 @@ function computePerson(
   const savT = take(savings);
   const divT = take(dividends);
   const totalTaxable = nsT + propT + savT + divT;
+  // PIM2058 steps 4-5: exclude savings and dividends and apportion the ATI cap
+  // across UK and overseas businesses in proportion to each one's lower amount.
+  const limit = rental.uk.limit + rental.abroad.limit;
+  const used = Math.min(limit, nsT + propT);
+  const financeShare = limit > 0 ? used / limit : 0;
+  // From 2027/28 use the property basic rate. Finance Bill, HL Bill 177,
+  // Sch 1 para 40 (ITTOIA s274AA(5)), read 2027-01-02:
+  // https://bills-api.parliament.uk/api/v1/Publications/65354/Documents/8003/Download
+  const financeCredit = used * (I.property?.rates.basic ?? I.rates.basic);
 
   // ---- rUK band edges (extended by relief-at-source gross contributions)
   const B = I.basicRateBand * it + rasGross;
@@ -498,6 +550,11 @@ function computePerson(
 
   return {
     personId: pid,
+    rental,
+    financeShare,
+    financeCredit,
+    taxableRent: propT,
+    propertyTax: propT > 0 ? taxNonSavings - sliceTax(nsBands, 0, nsT).tax : 0,
     netIncome,
     adjustedNetIncome,
     personalAllowance: pa,
@@ -603,7 +660,26 @@ function computeUk(input: TaxYearInput, explain: boolean): UkResult {
     if (marriageAllowance && marriageAllowance.to === i) reducers += marriageAllowance.relief;
     const it = incomeTax(r);
     const reduction = Math.min(reducers, it);
-    const ptaUsed = Math.min(r.pta, it - reduction);
+    const financeUsed = Math.min(r.financeCredit, it - reduction);
+    const ptaUsed = Math.min(r.pta, it - reduction - financeUsed);
+    const { rental, personId } = r;
+    if (rental.gross || rental.uk.available || rental.abroad.available || rental.costs) {
+      facts[`uk.financeCarry.${personId}`] = rental.uk.available - rental.uk.limit * r.financeShare;
+      facts[`uk.overseasFinanceCarry.${personId}`] =
+        rental.abroad.available - rental.abroad.limit * r.financeShare;
+      const breakdown = {
+        gross: rental.gross,
+        costs: rental.costs,
+        profit: rental.profit,
+        personalAllowance: r.personalAllowance,
+        taxable: r.taxableRent,
+        taxBeforeCredit: r.propertyTax,
+        interest: rental.interest,
+        credit: financeUsed,
+      };
+      for (const [key, value] of Object.entries(breakdown))
+        facts[`uk.rental.${key}.${personId}`] = value;
+    }
     sink.add(
       "income",
       `Income tax${scot ? " (Scottish rates)" : ""}${sfx}`,
@@ -618,6 +694,7 @@ function computeUk(input: TaxYearInput, explain: boolean): UkResult {
         `${marriageAllowance?.to === i ? "Marriage allowance / tax reducers" : "Tax reducers"}${sfx}`,
         -reduction,
       );
+    sink.add("credit", `Residential finance-cost relief (Section 24)${sfx}`, -financeUsed);
     if (ptaUsed > 0) sink.add("credit", `Pension Tax Allowance${sfx}`, -ptaUsed);
     sink.add("capital-gains", `Capital gains tax${sfx}`, r.taxCgt);
     sink.add("other", `Pension annual allowance charge${sfx}`, r.aaCharge);

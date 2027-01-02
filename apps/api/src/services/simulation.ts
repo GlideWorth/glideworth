@@ -630,11 +630,27 @@ export class SimulationService {
           byBasis[r.basis] = (byBasis[r.basis] ?? 0) + v;
         }
         total += inBasis(p.taxes.total, p, q.basis, "flow");
+        const ukRentals = new Map<string, Record<string, number>>();
+        if (q.detail === "lines") {
+          for (const [key, amount] of Object.entries(p.taxes.facts)) {
+            const match = /^uk\.rental\.([^.]+)\.(.+)$/.exec(key);
+            if (!match) continue;
+            const [, field, personId] = match;
+            const row = ukRentals.get(personId!) ?? {};
+            row[field!] = m(amount, p);
+            ukRentals.set(personId!, row);
+          }
+        }
         return {
           year: p.year,
           total: m(p.taxes.total, p),
           grossIncome: m(p.taxes.grossIncome, p),
           taxableIncome: m(p.taxes.taxableIncome, p),
+          ...(ukRentals.size
+            ? {
+                ukRentals: Array.from(ukRentals, ([personId, values]) => ({ personId, ...values })),
+              }
+            : {}),
           effectiveRate: Math.round(p.taxes.effectiveRate * 10_000) / 10_000,
           marginalRate: Math.round(p.taxes.marginalRate * 10_000) / 10_000,
           byJurisdiction: Object.fromEntries(

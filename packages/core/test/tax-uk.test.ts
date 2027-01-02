@@ -645,3 +645,58 @@ describe("UK 2027/28 published rates", () => {
     expect(sumLabel(o, /Child Benefit/)).toBeCloseTo((28 + 18.55) * 52 * 0.5, 6);
   });
 });
+
+describe("residential finance-cost relief (HMRC PIM2058, steps 1–5)", () => {
+  const rent = (amount: number, costs: number, residentialInterest: number) => ({
+    character: "rental" as const,
+    amount,
+    rental: { costs, residentialInterest, overseas: false },
+  });
+  // GOV.UK example 4 (read 2027-01-02). Compare the reductions, as the example uses historical bands.
+  // https://www.gov.uk/guidance/changes-to-tax-relief-for-residential-landlords-how-its-worked-out-including-case-studies
+  it("caps relief at property profit and uses the remaining £2,000 next year", () => {
+    const first = salary(36_000, { income: [rent(20_000, 7_000, 15_000)] });
+    expect(first.facts["uk.rental.credit.p1"]).toBe(2_600);
+    expect(first.facts["uk.financeCarry.p1"]).toBe(2_000);
+    const second = salary(36_000, {
+      income: [rent(24_000, 2_000, 15_000)],
+      history: [first.facts],
+    });
+    expect(second.facts["uk.rental.credit.p1"]).toBe(3_400);
+    expect(second.facts["uk.financeCarry.p1"]).toBe(0);
+  });
+  it.each([-1, 0, 1])(
+    "limits interest either side of profit and adjusted total income (%i)",
+    (delta) => {
+      const interest = 5_000 + delta;
+      const cap = Math.min(5_000, interest);
+      const profitLimited = salary(30_000, { income: [rent(6_000, 1_000, interest)] });
+      const atiLimited = uk({
+        income: [
+          rent(18_570, 1_000, interest),
+          { character: "interest", amount: 3_000 },
+          { character: "ordinary-dividend", amount: 2_000 },
+        ],
+      });
+      for (const output of [profitLimited, atiLimited]) {
+        expect(output.facts["uk.rental.credit.p1"]).toBeCloseTo(cap * 0.2, 6);
+        expect(output.facts["uk.financeCarry.p1"]).toBe(interest - cap);
+      }
+    },
+  );
+  it("keeps overseas profits separate and shares the income cap proportionately", () => {
+    const foreign = rent(10_000, 0, 8_000);
+    foreign.rental.overseas = true;
+    // £2,570 + £10,000 profit uses up the PA. Another £5,000 of salary
+    // permits half of the two limits (£2,000 and £8,000) this year.
+    const result = salary(5_000, { income: [rent(2_570, 0, 2_000), foreign] });
+    expect(result.facts["uk.financeCarry.p1"]).toBe(1_000);
+    expect(result.facts["uk.overseasFinanceCarry.p1"]).toBe(4_000);
+    expect(result.facts["uk.rental.credit.p1"]).toBe(1_000);
+  });
+
+  it("uses the announced property basic rate in 2027/28", () => {
+    const o = uk({ year: 2027, income: [rent(30_000, 2_000, 10_000)] });
+    expect(incomeTax(o)).toBeCloseTo((28_000 - 12_570 - 10_000) * 0.24, 6);
+  });
+});

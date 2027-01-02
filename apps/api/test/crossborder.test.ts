@@ -3,7 +3,7 @@
  * lives in: explain-taxation, the list of foreign items, tax by country and basis, rule tables, MCP
  * tools and the engine-version cache. All households are synthetic.
  */
-import { ENGINE_VERSION, IncomeEvent } from "@glideworth/core";
+import { ENGINE_VERSION, IncomeEvent, RealAsset } from "@glideworth/core";
 import {
   createUaeSampleDocument,
   createUkSampleDocument,
@@ -219,4 +219,58 @@ describe("result cache", () => {
     expect(after.json.meta.cached).toBe(false);
     expect(after.json.meta.engineVersion).toBe(ENGINE_VERSION);
   });
+});
+
+it("reports UK rental profit and relief in household currency alongside the UAE tax base", () => {
+  const local = setup({ realEngine: true });
+  try {
+    const ae = createUaeSampleDocument();
+    ae.finances.realAssets.push(
+      RealAsset.parse({
+        id: "let",
+        name: "Test property",
+        type: "rental-property",
+        owner: "p-noor",
+        country: "GB",
+        currency: "GBP",
+        currentValue: 300_000,
+        loan: {
+          id: "loan",
+          balance: 100_000,
+          interest: { apr: 0.06 },
+          monthlyPayment: { value: 500, basis: "nominal" },
+        },
+        behaviour: {
+          rental: {
+            enabled: true,
+            income: { kind: "amountPerYear", amount: { value: 30_000, basis: "nominal" } },
+            management: { kind: "percentOfValue", rate: 0.1 },
+          },
+        },
+      }),
+    );
+    local.services.households.importDocument(ae, { kind: "system", label: "test" });
+    const result = local.services.sim.taxBreakdown(AE_PLAN, {
+      basis: "nominal",
+      detail: "lines",
+      fromYear: 2027,
+      toYear: 2027,
+    });
+    // Sample FX is AED 4.90 per GBP. The UAE taxes none of this income.
+    expect(result.years[0]).toMatchObject({
+      taxableIncome: 0,
+      ukRentals: [
+        {
+          personId: "p-noor",
+          gross: 147_000,
+          costs: 14_700,
+          profit: 132_300,
+          interest: 29_400,
+          credit: 7_056,
+        },
+      ],
+    });
+  } finally {
+    local.close();
+  }
 });

@@ -111,6 +111,96 @@ const ukFlat = (extra: Partial<RealAssetInput> = {}): RealAssetInput => ({
 });
 
 describe("UAE resident with UK items", () => {
+  it("taxes UK profit after agent fees and gives relief on actual interest even with estimates off", () => {
+    // Synthetic interest-only loan. HMRC PIM2058 steps 1-5, GOV.UK /tax-uk-income-live-abroad/personal-allowance.
+    const yearly = (value: number) => ({
+      kind: "amountPerYear" as const,
+      amount: { value, basis: "nominal" as const },
+    });
+    const r = simulate(
+      uk({
+        location: { country: "AE" },
+        fx: [AED_GBP],
+        realAssets: [
+          ukFlat({
+            loan: {
+              id: "mortgage",
+              balance: 260_000,
+              interest: { apr: 0.05 },
+              monthlyPayment: { value: 13_000 / 12, basis: "nominal" },
+            },
+          }),
+        ],
+        plan: {
+          realAssetSettings: {
+            flat: {
+              rental: {
+                enabled: true,
+                income: yearly(32_000),
+                management: yearly(3_500),
+                taxSettings: { estimateDeductions: false },
+              },
+            },
+          },
+        },
+      }),
+    );
+    const p = period(r, 2026);
+    expect(p.taxes.total).toBeCloseTo((28_500 - 12_570 - 13_000) * 0.2, 6);
+    expect(p.taxes.facts["uk.rental.profit.me"]).toBe(28_500);
+    expect(p.taxes.facts["uk.rental.credit.me"]).toBeCloseTo(2_600, 6);
+    expect(p.taxes.facts["uk.personalAllowance.me"]).toBe(12_570);
+    expect(period(r, 2027).taxes.total).toBeCloseTo((28_500 - 12_570 - 13_000) * 0.24, 6);
+  });
+
+  it("splits UK rent, running costs and interest equally before each non-resident's allowance", () => {
+    const p = period(
+      simulate(
+        uk({
+          location: { country: "AE" },
+          fx: [AED_GBP],
+          people: [
+            { id: "me", name: "Me", role: "primary", birthMonth: "1970-06", citizenships: ["GB"] },
+            {
+              id: "other",
+              name: "Partner",
+              role: "partner",
+              birthMonth: "1971-06",
+              citizenships: ["GB"],
+            },
+          ],
+          realAssets: [
+            ukFlat({
+              owner: "joint",
+              loan: {
+                id: "loan",
+                balance: 100_000,
+                interest: { apr: 0.06 },
+                monthlyPayment: { value: 500, basis: "nominal" },
+              },
+              behaviour: {
+                maintenance: { kind: "percentOfValue", rate: 0.005 },
+                insurance: { kind: "percentOfValue", rate: 0.005 },
+                improvements: { kind: "percentOfValue", rate: 0.01 },
+                rental: {
+                  enabled: true,
+                  income: { kind: "percentOfValue", rate: 0.1 },
+                  management: { kind: "percentOfValue", rate: 0.1 },
+                  taxSettings: { buildingValue: 110_000 },
+                },
+              },
+            }),
+          ],
+        }),
+      ),
+      2026,
+    );
+    for (const id of ["me", "other"]) {
+      expect(p.taxes.facts[`uk.rental.profit.${id}`]).toBe(16_000);
+      expect(linesOf(p, (l) => l.personId === id)).toBeCloseTo((16_000 - 12_570 - 3_000) * 0.2, 6);
+    }
+  });
+
   it("UK rent of a British non-resident: UK tax at UK rates with the Personal Allowance; UAE taxes nothing (gov.uk/tax-uk-income-live-abroad/rent and /personal-allowance)", () => {
     const r = simulate(
       uk({

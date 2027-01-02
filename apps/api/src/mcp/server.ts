@@ -1472,7 +1472,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: "Tax report",
         description:
-          "view=breakdown: taxes per year by jurisdiction and kind, with effective and marginal rates (detail=lines for the lines). view=by-country: per country and basis, lifetime and per year, for plans with items abroad (residence, source = another country's non-resident tax, citizenship = US citizens abroad, relief = foreign tax credit, negative), with the simplifications; one item: explain_item_taxation. view=by-rate: income in each marginal rate band per year (bracket filling, Roth conversions; optional jurisdictionId).",
+          "view=breakdown: taxes per year by jurisdiction and kind, with effective and marginal rates (detail=lines includes tax lines and UK rental calculations per owner). Cross-border taxableIncome is the residence tax base, which can be zero even when source tax is due. view=by-country: per country and basis, lifetime and per year, for plans with items abroad (residence, source = another country's non-resident tax, citizenship = US citizens abroad, relief = foreign tax credit, negative), with the simplifications; one item: explain_item_taxation. view=by-rate: income in each marginal rate band per year (bracket filling, Roth conversions; optional jurisdictionId).",
         input: {
           planId,
           view: z.enum(["breakdown", "by-country", "by-rate"]).default("breakdown"),

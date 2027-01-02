@@ -1015,6 +1015,7 @@
     "enum": [
      "us-stocks",
      "us-bonds",
+     "us-bond-yield",
      "us-cash",
      "us-inflation",
      "us-dividends",

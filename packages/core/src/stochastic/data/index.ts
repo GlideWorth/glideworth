@@ -311,6 +311,7 @@ export function datasetLength(ds: MarketDataset): number {
 const ENGINE_SERIES: Record<string, keyof MarketSeriesSet> = {
   "us-stocks": "stocks",
   "us-bonds": "bonds",
+  "us-bond-yield": "bondYield",
   "us-cash": "cash",
   "us-inflation": "inflation",
   "us-dividends": "dividendYield",
@@ -323,7 +324,7 @@ export const HISTORICAL_SERIES_DATASET: MarketDatasetId = "us-1928";
  * The engine's `HistoricalDataset` contract (deterministic `RateSpec.historical` sequences):
  * pass it as `simulate(input, { historical: HISTORICAL_SERIES })`. The stochastic runners inject it
  * automatically. `us-bonds` is the bond PRICE component (total return minus coupon), matching
- * `MarketPeriod.bonds`; every series covers 1928-2025 (`us-1928`); `crypto` has no history.
+ * `MarketPeriod.bonds`. `us-bond-yield` supplies the corresponding coupon income; every series covers 1928-2025 (`us-1928`); `crypto` has no history.
  * A sequence that asks for years before 1928 starts in 1928 instead, with a warning (engine/growth.ts).
  */
 export const HISTORICAL_SERIES: HistoricalDataset = {

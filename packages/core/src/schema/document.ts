@@ -11,7 +11,7 @@ import { Timestamp } from "./primitives.js";
 import { dailySnapshots, ProgressSnapshot, UserSettings } from "./progress-settings.js";
 
 /** Bump when a breaking schema change ships, and add a migration below. */
-export const SCHEMA_VERSION = 9 as const;
+export const SCHEMA_VERSION = 10 as const;
 
 /** The `app` marker every document is written with. */
 export const DOCUMENT_APP = "glideworth" as const;
@@ -126,7 +126,53 @@ export const MIGRATIONS: Migration[] = [
       "Snapshots retain account currencies and rates. Keep one record per day without guessing missing exchange rates.",
     up: (raw) => raw,
   },
+  {
+    from: 9,
+    describe: "Use coupon income for historical US bond yield, preserving bond price growth.",
+    up: (raw) =>
+      Array.isArray(raw.plans) ? { ...raw, plans: raw.plans.map(migrateBondYield) } : raw,
+  },
 ];
+
+function couponRate(value: unknown): unknown {
+  const rate = record(value);
+  return rate?.kind === "historical" && rate.series === "us-bonds"
+    ? { ...rate, series: "us-bond-yield" }
+    : value;
+}
+
+function couponAssumptions(value: unknown): unknown {
+  const a = record(value);
+  return a && "bondYield" in a ? { ...a, bondYield: couponRate(a.bondYield) } : value;
+}
+
+function couponPatch(value: unknown): unknown {
+  const op = record(value);
+  if (!op || !("value" in op)) return value;
+  switch (op.path) {
+    case "":
+    case "/":
+      return { ...op, value: migrateBondYield(op.value) };
+    case "/assumptions":
+      return { ...op, value: couponAssumptions(op.value) };
+    case "/assumptions/bondYield":
+      return { ...op, value: couponRate(op.value) };
+    case "/assumptions/bondYield/series":
+      return op.value === "us-bonds" ? { ...op, value: "us-bond-yield" } : value;
+    default:
+      return value;
+  }
+}
+
+function migrateBondYield(value: unknown): unknown {
+  const plan = record(value);
+  if (!plan) return value;
+  const lineage = record(plan.lineage);
+  const out = { ...plan, assumptions: couponAssumptions(plan.assumptions) };
+  if (lineage && Array.isArray(lineage.patch))
+    return { ...out, lineage: { ...lineage, patch: lineage.patch.map(couponPatch) } };
+  return out;
+}
 
 function record(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;

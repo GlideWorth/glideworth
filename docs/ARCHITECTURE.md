@@ -45,7 +45,7 @@ omitted). The API generates its OpenAPI 3.1 document from these same schemas, na
 254 named components in self-host mode. The web client validates responses with them too.
 
 ```
-GlideworthDocument (schemaVersion = 4)       ← export/backup/import unit; what the web loads
+GlideworthDocument (schemaVersion = 10)       ← export/backup/import unit; what the web loads
 ├── household: Household               people (1–2, primary/partner; citizenships, US green card), dependents,
 │                                      location (where the household lives for the whole plan), currency, locale
 ├── finances: CurrentFinances          asOf month; accounts[], realAssets[], debts[]  (starting conditions)
@@ -194,6 +194,8 @@ SimulationInput = { household, finances, plan, options: { trace, strict, market?
   `RateSpec.historical` sequences (with an optional additive `modifier`) need no wiring. A sequence
   that starts before the data (the schema still accepts 1871 for old plans) starts at the first year
   with data instead, with an `ASSUMPTION` warning; it is never padded by repeating that year.
+  `us-bonds` supplies price growth and `us-bond-yield` supplies coupon income. Schema 10 switches
+  older historical `bondYield` settings using `us-bonds` to the coupon series, including branch edits.
   `assumptions.rateOverrides` sets a series to a rate over a time range on top of any RateSpec
   (the market-crash what-if); Monte Carlo trials keep their sampled rates.
 - `options.strict` defaults to true: if the plan uses a feature whose phase isn't implemented, the

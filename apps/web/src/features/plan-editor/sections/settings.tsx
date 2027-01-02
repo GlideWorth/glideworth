@@ -41,6 +41,7 @@ import {
   DateRefField,
   EnumField,
   FormField,
+  type HISTORICAL_SERIES,
   RateSpecEditor,
   SchedulePointsEditor,
 } from "../components/form";
@@ -85,7 +86,7 @@ export function AssumptionsSection() {
     keyof Plan["assumptions"],
     string,
     string,
-    "us-stocks" | "us-bonds" | "us-cash" | "us-inflation" | "us-dividends" | "crypto",
+    (typeof HISTORICAL_SERIES)[number]["value"],
   ][] = [
     [
       "inflation",
@@ -106,7 +107,7 @@ export function AssumptionsSection() {
       "us-dividends",
     ],
     ["bondReturn", "Bond growth", "Price growth of the bond portion.", "us-bonds"],
-    ["bondYield", "Bond yield", "Interest paid by the bond portion.", "us-bonds"],
+    ["bondYield", "Bond yield", "Interest paid by the bond portion.", "us-bond-yield"],
     [
       "cashReturn",
       "Cash interest",

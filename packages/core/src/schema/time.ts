@@ -95,7 +95,15 @@ export const ChangeLimit = z
 
 /** Historical market series identifiers shipped with the stochastic datasets. */
 export const HistoricalSeries = z
-  .enum(["us-stocks", "us-bonds", "us-cash", "us-inflation", "us-dividends", "crypto"])
+  .enum([
+    "us-stocks",
+    "us-bonds",
+    "us-bond-yield",
+    "us-cash",
+    "us-inflation",
+    "us-dividends",
+    "crypto",
+  ])
   .meta({ id: "HistoricalSeries" });
 
 /** A rate over time (growth, inflation, dividend yield...). */

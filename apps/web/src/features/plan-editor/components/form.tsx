@@ -470,7 +470,8 @@ export function ChangeEditor({
 
 export const HISTORICAL_SERIES = [
   { value: "us-stocks", label: "US stocks" },
-  { value: "us-bonds", label: "US bonds" },
+  { value: "us-bonds", label: "US bond price growth" },
+  { value: "us-bond-yield", label: "US bond yield" },
   { value: "us-cash", label: "US cash" },
   { value: "us-inflation", label: "US inflation" },
   { value: "us-dividends", label: "US dividends" },

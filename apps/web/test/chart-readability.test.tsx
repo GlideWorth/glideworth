@@ -24,7 +24,7 @@ import { assetSaleNote } from "../src/features/taxes/tax-model";
 import { firstFullPeriod } from "../src/lib/period";
 
 type Option = Record<string, unknown> & {
-  legend?: { show?: boolean; data?: string[] };
+  legend?: { show?: boolean; data?: (string | { name: string; icon: string })[] };
   yAxis?: { max?: number };
 };
 const options: Option[] = [];
@@ -199,6 +199,39 @@ describe("Chance of success: percentile fan range", () => {
     expect(fanYMax({ p75: [0], p95: [0], others: [] })).toBeUndefined();
   });
 
+  it("shows each fan line once with its actual stroke in the legend and hover key", async () => {
+    const doc = createSampleDocument();
+    const det = simulate(buildSimulationInput(doc, doc.plans[0]!.id));
+    const years = det.periods.slice(1, 4).map((p) => p.year);
+    const mc = {
+      years,
+      percentiles: [
+        {
+          metric: "netWorth",
+          years,
+          bands: [0.05, 0.25, 0.5, 0.75, 0.95].map((p) => ({
+            p,
+            values: years.map(() => p * 1e6),
+          })),
+        },
+      ],
+    };
+    render(withWorkspace(<FanChart mc={mc as never} det={det} metric="netWorth" basis="real" />));
+    await waitFor(() => expect(options.length).toBeGreaterThan(0));
+    const o = options.at(-1)!;
+    const html = (o.tooltip as { formatter: (params: unknown) => string }).formatter([
+      { seriesIndex: 4, dataIndex: 0, value: 500000 },
+      { seriesIndex: 5, dataIndex: 0, value: 700000 },
+    ]);
+    for (const name of ["Median", "Plan assumptions", "95th percentile"])
+      expect(html.split(name).length).toBe(2);
+    expect(html).toContain("2px dashed");
+    expect(html).toContain("2px solid");
+    expect(o.legend?.show).toBe(true);
+    const icons = o.legend!.data as { name: string; icon: string }[];
+    expect(icons[0]!.icon).not.toBe(icons[1]!.icon);
+    expect(icons[1]!.icon).toContain("path://");
+  });
   it("caps the chart by default and offers the full range", async () => {
     const p = (v: number) => [v, v * 2, v * 4];
     const mc = {

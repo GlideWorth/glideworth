@@ -33,6 +33,20 @@ vi.mock("@posthog/react", async (original) => ({
   usePostHog: () => posthog,
 }));
 
+// jsdom has no canvas. Keep the real chart components and page effects, but stop at the
+// renderer boundary so navigating away cannot dispose a partially initialized ECharts view.
+vi.mock("../src/components/charts/echarts-runtime", () => ({
+  init: () => ({
+    setOption() {},
+    resize() {},
+    on() {},
+    off() {},
+    dispose() {},
+    dispatchAction() {},
+    getZr: () => ({ on() {}, off() {} }),
+  }),
+}));
+
 /** A real workspace on the server: it must never appear in, or be requested by, the demo. */
 const REAL_MARKER = "Real-Workspace-Person";
 function realDocument() {

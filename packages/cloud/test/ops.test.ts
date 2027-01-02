@@ -320,7 +320,13 @@ describe("pages and actions", () => {
     await c.get(`/workspaces/${id}`);
     expect((await c.post(`/workspaces/${id}/unsuspend`)).status).toBe(303);
     expect((await c.post(`/workspaces/${id}/extend-trial`, { days: "7" })).status).toBe(303);
-    expect((await c.post(`/workspaces/${id}/comp`, { until: "2027-01-01" })).status).toBe(303);
+    expect(
+      (
+        await c.post(`/workspaces/${id}/comp`, {
+          until: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+        })
+      ).status,
+    ).toBe(303);
     const events = cloud.db
       .select()
       .from(auditEvents)

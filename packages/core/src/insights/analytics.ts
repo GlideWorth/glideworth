@@ -6,6 +6,7 @@
  *  - `netLegacyAtEnd`: net legacy (after estate tax, heirs' tax and costs) of a projection's year.
  * Pure functions; money is reported in today's money unless a field says nominal.
  */
+import { accountInfo } from "../engine/context.js";
 import { simulate as coreSimulate } from "../engine/simulate.js";
 import {
   type PeriodResult,
@@ -14,7 +15,6 @@ import {
   toBasis,
 } from "../engine/types.js";
 import { isNotImplemented, ScenarioError } from "../errors.js";
-import { ACCOUNT_TYPE_INFO } from "../schema/account-types.js";
 import type { ValueBasis } from "../schema/primitives.js";
 import type { SolverDeps } from "../solvers/contracts.js";
 import { checkAbort, isAbortError, makeMetric } from "../solvers/search.js";
@@ -71,9 +71,19 @@ export function netLegacyAtEnd(
   let ukPensions = 0;
   for (const a of p.accounts) {
     const def = defs.get(a.accountId);
-    const t = def ? ACCOUNT_TYPE_INFO[def.type].taxTreatment : "cash";
+    const info = def && accountInfo(def);
+    const t = info?.taxTreatment;
     if (t === "tax-deferred") {
-      taxDeferred += a.closing;
+      // Use the same plan override as withdrawals. UK pension cash has separate allowance rules.
+      const freeShare =
+        info?.country === "US"
+          ? (input.plan.accountSettings[a.accountId]?.taxFreeWithdrawalShare ??
+            def?.behaviour.taxFreeWithdrawalShare ??
+            0)
+          : 0;
+      const free = a.closing * freeShare;
+      taxFree += free;
+      taxDeferred += a.closing - free;
       if (def?.type.startsWith("uk-")) ukPensions += a.closing;
     } else if (t === "tax-free") taxFree += a.closing;
     else if (t === "taxable") {

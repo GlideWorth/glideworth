@@ -175,6 +175,7 @@ export function runTaxStrategy(ctx: EngineContext, ps: PeriodState): void {
   // 2. Conversions into a tax-free account with the remaining room.
   if (ts.modules.rothConversions) {
     for (const src of sources(ctx, ps)) {
+      if (src.info.taxTreatment !== "tax-deferred" || taxFreeShareOf(src) >= 1) continue;
       const dst = destinationFor(ctx, ps, src);
       if (!dst || dst === src) continue;
       const uk = PENSION_TYPES.has(src.def.type);
@@ -191,7 +192,7 @@ export function runTaxStrategy(ctx: EngineContext, ps: PeriodState): void {
         causeId: "tax-strategy",
         asTransfer: true,
         penaltyFree: !uk,
-        ...(uk ? {} : { forceTaxable: true, isConversion: true }),
+        isConversion: !uk,
       });
       if (uk) {
         // Pension cash re-invested in the ISA counts toward the ISA allowance.

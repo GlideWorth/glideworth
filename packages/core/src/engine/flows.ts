@@ -765,7 +765,7 @@ function transfer(
     asTransfer: true,
     penaltyFree: conversion,
     taxExempt: handling === "tax-exempt" || (handling === "auto" && (rollover || sameTaxable)),
-    forceTaxable: handling === "taxable" || (handling === "auto" && conversion),
+    forceTaxable: handling === "taxable",
     isConversion: conversion,
   });
   if (dst) {
